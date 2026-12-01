@@ -12,6 +12,8 @@ without the LLM or the camera. The top bar has an **arm/disarm** switch, and a r
 |---|---|---|---|
 | ![](docs/plan-review.png) | ![](docs/detections.png) | ![](docs/setup.png) | ![](docs/phone.png) |
 
+▶️ **Demo video:** https://youtu.be/ula6TBf8P14
+
 - **Frontend:** React 18 + Vite, JSX only, CSS Modules.
 - **Backend:** FastAPI + pymavlink + OpenCV.
 - **Flight logic:** none of its own. Planning uses `drone_agent`'s own planner and
