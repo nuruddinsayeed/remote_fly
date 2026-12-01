@@ -12,7 +12,9 @@ without the LLM or the camera. The top bar has an **arm/disarm** switch, and a r
 |---|---|---|---|
 | ![](docs/plan-review.png) | ![](docs/detections.png) | ![](docs/setup.png) | ![](docs/phone.png) |
 
-▶️ **Demo video:** https://youtu.be/ula6TBf8P14
+[![Watch the demo video](https://img.youtube.com/vi/ula6TBf8P14/hqdefault.jpg)](https://youtu.be/ula6TBf8P14)
+
+▶️ *Click the thumbnail to watch the demo on YouTube.*
 
 - **Frontend:** React 18 + Vite, JSX only, CSS Modules.
 - **Backend:** FastAPI + pymavlink + OpenCV.
