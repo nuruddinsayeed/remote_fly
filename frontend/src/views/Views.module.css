@@ -1,0 +1,83 @@
+/* Flight: mission | video + log | telemetry.
+   The middle column stays in view at full height (sticky): the log keeps its
+   own scroll at the bottom and the video takes the space above it. */
+.flight {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-areas: "left center right";
+  gap: var(--gap);
+  align-items: start;
+}
+.colLeft { grid-area: left; }
+.colCenter { grid-area: center; }
+.colRight { grid-area: right; }
+.colLeft, .colCenter, .colRight { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.colCenter {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
+  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--gap) - 24px);
+  height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--gap) - 24px);
+  min-height: 520px;
+}
+.fpv { flex: 1 1 0; min-height: 240px; display: flex; }
+.fpv > * { flex: 1 1 auto; min-width: 0; }
+.log { flex: 0 0 clamp(220px, 36%, 460px); display: flex; min-height: 0; }
+.log > section { flex: 1 1 auto; min-height: 0; }
+/* the in-page emergency button stays in view while the page scrolls; its
+   column is stretched to the row so it can stick the whole way down */
+.elandBig { position: sticky; top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap)); z-index: 6; }
+.elandBig > button { width: 100%; height: 64px; font-size: 17px; }
+.elandBig > button small { font-size: 12px; letter-spacing: 0.04em; }
+.colRight, .stretch { align-self: stretch; }
+.elandMid { display: none; }
+
+/* Mission: planner | progress + video | log */
+.mission {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.mCol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.mLog {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
+  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - 2 * var(--gap));
+}
+.mLog > section { height: 100%; }
+
+/* Setup: two columns */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.sCol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+
+@media (max-width: 1320px) {
+  /* two columns: mission above telemetry on the left, video + log on the right */
+  .flight {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "left center" "right center";
+  }
+  .mission { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mLog { grid-column: 1 / -1; position: static; height: 420px; }
+  /* the right column sits below the mission here: the button goes above the video */
+  .elandSide { display: none; }
+  .elandMid { display: block; position: static; flex: none; }
+  .elandMid > button { height: 52px; font-size: 15px; }
+}
+@media (max-width: 1000px) {
+  /* one column, page scroll: video, mission, telemetry, then the log */
+  .flight { display: flex; flex-direction: column; align-items: stretch; }
+  .colCenter { display: contents; }
+  .fpv { order: 0; flex: none; min-height: 0; display: block; }
+  .colLeft { order: 1; }
+  .colRight { order: 2; }
+  .log { order: 3; flex: none; height: 360px; }
+  .elandBig, .elandMid { display: none; }   /* the bottom bar has the emergency button */
+  .colRight, .stretch { align-self: auto; }
+  .mission, .setup { grid-template-columns: 1fr; }
+}

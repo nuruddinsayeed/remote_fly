@@ -1,0 +1,397 @@
+"""RemoteFly Mission Control: FastAPI backend.
+
+Run:  uvicorn app.main:app --host 0.0.0.0 --port 8000      (from backend/)
+      DRONE_SIM=1 uvicorn app.main:app --port 8000           (no drone)
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import platform
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import agent, cameras, drones, llm, quick, voice
+from .bus import BUS
+from .cameras import CAMERA
+from .mavlink_link import HUB
+from .mission import MISSION
+from .settings import SETTINGS, SIM
+
+DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+async def _telemetry_pump() -> None:
+    while True:
+        BUS.publish("telemetry", HUB.telemetry())
+        BUS.publish("camera", CAMERA.status())
+        await asyncio.sleep(0.2)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    BUS.bind(asyncio.get_running_loop())
+    try:
+        HUB.start()
+    except OSError:
+        pass                      # logged; the UI shows "no link"
+    idx = SETTINGS.get()["camera"]["index"]
+    if SIM and idx is None:
+        SETTINGS.update({"camera": {"index": 0}})
+        idx = 0
+    if idx is not None:
+        await asyncio.to_thread(CAMERA.open, idx)
+    task = asyncio.create_task(_telemetry_pump())
+    BUS.logline("system", f"backend up ({'SIMULATOR' if SIM else 'live'}, {cameras.host_os()})")
+    yield
+    task.cancel()
+    MISSION.abort("backend shutting down")
+    CAMERA.close()
+    HUB.stop()
+
+
+app = FastAPI(title="RemoteFly Mission Control", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+# ───────────────────────── system & settings
+@app.get("/api/system")
+def system() -> Dict[str, Any]:
+    py, how = agent.stack_python()
+    return {"host_os": cameras.host_os(), "platform": platform.platform(),
+            "python": platform.python_version(), "sim": SIM,
+            "drone_agent": agent.info(), "stack_python": {"path": py, "how": how},
+            "voice": voice.status(), "time": time.time()}
+
+
+@app.get("/api/stack/check")
+async def stack_check(refresh: bool = False) -> Dict[str, Any]:
+    """Can the stack's Python import what run_mission.py needs?"""
+    return await asyncio.to_thread(agent.check_stack, refresh)
+
+
+@app.get("/api/settings")
+def get_settings() -> Dict[str, Any]:
+    return SETTINGS.public()
+
+
+async def _reopen_if_resized(before: Any) -> None:
+    """A new intrinsics file or size: reopen the camera at the new size."""
+    if (cameras.requested_size() != before and CAMERA.index is not None
+            and MISSION.state["status"] not in ("starting", "running", "landing")):
+        await asyncio.to_thread(CAMERA.open, CAMERA.index)
+
+
+@app.put("/api/settings")
+async def put_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
+    before = cameras.requested_size()
+    SETTINGS.update(patch)
+    await _reopen_if_resized(before)
+    return SETTINGS.public()
+
+
+# ───────────────────────── drone profiles
+def _drone_call(fn: Any, *args: Any) -> Any:
+    try:
+        return fn(*args)
+    except drones.DroneError as e:
+        raise HTTPException(400, str(e))
+    except drones.NotFound:
+        raise HTTPException(404, "no such drone (it may have been deleted)")
+
+
+def _not_while_flying(drone_id: str) -> None:
+    if MISSION.active() and drones.selected_id() == drone_id:
+        raise HTTPException(409, "A mission is flying with this drone: change it after the landing.")
+
+
+@app.get("/api/drones")
+async def list_drones() -> Dict[str, Any]:
+    return await asyncio.to_thread(drones.overview)
+
+
+@app.post("/api/drones")
+async def create_drone(body: Dict[str, Any]) -> Dict[str, Any]:
+    before = cameras.requested_size()
+    new_id = _drone_call(drones.create, body)
+    BUS.logline("operator", f"drone added: {body.get('name')}")
+    await _reopen_if_resized(before)
+    return dict(await asyncio.to_thread(drones.overview), created=new_id)
+
+
+@app.put("/api/drones/{drone_id}")
+async def update_drone(drone_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    _not_while_flying(drone_id)
+    before = cameras.requested_size()
+    _drone_call(drones.update, drone_id, body)
+    await _reopen_if_resized(before)
+    return await asyncio.to_thread(drones.overview)
+
+
+@app.delete("/api/drones/{drone_id}")
+async def delete_drone(drone_id: str) -> Dict[str, Any]:
+    _not_while_flying(drone_id)
+    _drone_call(drones.delete, drone_id)
+    BUS.logline("operator", f"drone deleted: {drone_id}")
+    return await asyncio.to_thread(drones.overview)
+
+
+@app.post("/api/drones/{drone_id}/select")
+async def select_drone(drone_id: str) -> Dict[str, Any]:
+    if MISSION.active():
+        raise HTTPException(409, "A mission is flying: change the drone after the landing.")
+    before = cameras.requested_size()
+    _drone_call(drones.select, drone_id)
+    BUS.logline("operator", f"drone in use: {drone_id}")
+    await _reopen_if_resized(before)
+    return await asyncio.to_thread(drones.overview)
+
+
+@app.get("/api/intrinsics/check")
+async def check_intrinsics(file: str = "") -> Dict[str, Any]:
+    return await asyncio.to_thread(drones.intrinsics_info, file)
+
+
+# ───────────────────────── LLM
+class LlmTest(BaseModel):
+    url: str
+    model: str
+    api_key: Optional[str] = ""
+    chat: bool = True
+
+
+@app.post("/api/llm/test")
+async def llm_test(body: LlmTest) -> Dict[str, Any]:
+    key = body.api_key or SETTINGS.get()["llm"].get("api_key", "")
+    return await asyncio.to_thread(llm.test_connection, body.url, body.model, key, body.chat)
+
+
+class PlanRequest(BaseModel):
+    instruction: str
+
+
+@app.post("/api/plan")
+async def make_plan(body: PlanRequest) -> Dict[str, Any]:
+    text = body.instruction.strip()
+    if not text:
+        raise HTTPException(400, "the instruction is empty")
+    if MISSION.state["status"] in ("starting", "running", "landing", "aborting"):
+        raise HTTPException(409, "a mission is running")
+    BUS.logline("operator", f"instruction: {text}")
+    BUS.publish("planning", {"instruction": text, "started": time.time()})
+    try:
+        res = await asyncio.to_thread(llm.plan, text)
+    except RuntimeError as e:
+        BUS.logline("planner", str(e), "error")
+        BUS.publish("planning", None)
+        raise HTTPException(502, str(e))
+    MISSION.present(res)
+    return MISSION.snapshot()
+
+
+# ───────────────────────── mission
+class PlanId(BaseModel):
+    plan_id: str
+
+
+@app.get("/api/mission")
+def mission_state() -> Dict[str, Any]:
+    return MISSION.snapshot()
+
+
+@app.post("/api/mission/approve")
+def approve(body: PlanId) -> Dict[str, Any]:
+    try:
+        return MISSION.approve(body.plan_id)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/mission/reject")
+def reject(body: PlanId) -> Dict[str, Any]:
+    try:
+        return MISSION.reject(body.plan_id)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/mission/abort")
+def abort() -> Dict[str, Any]:
+    return MISSION.abort()
+
+
+@app.get("/api/logs")
+def logs(n: int = 300):
+    return BUS.recent_log(n)
+
+
+# ───────────────────────── emergency landing (no LLM, no planner)
+@app.post("/api/emergency/land")
+async def emergency_land() -> Dict[str, Any]:
+    """LAND to the flight controller, and stop the mission process right
+    after it goes out. Nothing is sent (200, skipped) when the drone reports
+    disarmed and no mission is running."""
+    res = await asyncio.to_thread(HUB.emergency_land, MISSION.active(), MISSION.emergency)
+    if res.get("skipped"):
+        return res
+    if not res.get("sent"):
+        raise HTTPException(503, res.get("error", "not sent"))
+    return res
+
+
+@app.post("/api/arm")
+async def arm() -> Dict[str, Any]:
+    """Arm from the top bar. Not while a mission runs: the stack arms itself."""
+    if MISSION.active():
+        raise HTTPException(409, "A mission is running and controls arming. Use Stop or Emergency Land.")
+    res = await asyncio.to_thread(HUB.arm)
+    if not res.get("ok"):
+        raise HTTPException(422, f"Arming refused: {res.get('error')}")
+    return res
+
+
+@app.post("/api/disarm")
+async def disarm() -> Dict[str, Any]:
+    """Disarm without forcing: ArduCopter refuses it while flying."""
+    if MISSION.active():
+        raise HTTPException(409, "A mission is running and controls arming. Use Stop or Emergency Land.")
+    res = await asyncio.to_thread(HUB.disarm)
+    if not res.get("ok"):
+        raise HTTPException(422, f"Disarm refused: {res.get('error')}")
+    return res
+
+
+# ───────────────────────── quick missions (no LLM, no camera)
+@app.get("/api/quick")
+async def quick_missions() -> Dict[str, Any]:
+    return {"missions": quick.catalogue(float(SETTINGS.get()["mission"]["alt_max"]))}
+
+
+@app.post("/api/quick/{qid}")
+async def run_quick(qid: str) -> Dict[str, Any]:
+    try:
+        return MISSION.start_quick(qid)
+    except KeyError:
+        raise HTTPException(404, "no such quick mission")
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/emergency/cancel")
+async def cancel_emergency_land() -> Dict[str, Any]:
+    """Leave LAND after an emergency landing: a mode that holds altitude if
+    the drone is in the air, the previous mode (or STABILIZE) on the ground.
+    The mission stays stopped."""
+    res = await asyncio.to_thread(HUB.cancel_land)
+    if not res.get("sent"):
+        raise HTTPException(409 if res.get("not_in_land") else 503, res.get("error", "not sent"))
+    return res
+
+
+# ───────────────────────── telemetry
+@app.get("/api/telemetry")
+def telemetry() -> Dict[str, Any]:
+    return HUB.telemetry()
+
+
+# ───────────────────────── cameras
+@app.get("/api/cameras")
+async def list_cameras(os: str = "auto", probe: bool = False) -> Dict[str, Any]:
+    if probe and CAMERA.index is not None:
+        # a device that is open cannot be probed reliably on every OS
+        pass
+    return await asyncio.to_thread(cameras.discover, os, probe)
+
+
+class CameraSelect(BaseModel):
+    index: Optional[int]
+
+
+@app.post("/api/camera/select")
+async def select_camera(body: CameraSelect) -> Dict[str, Any]:
+    if MISSION.state["status"] in ("starting", "running", "landing"):
+        raise HTTPException(409, "the camera cannot be changed during a mission")
+    SETTINGS.update({"camera": {"index": body.index}})
+    return await asyncio.to_thread(CAMERA.open, body.index)
+
+
+@app.get("/api/camera/status")
+def camera_status() -> Dict[str, Any]:
+    return CAMERA.status()
+
+
+@app.get("/api/camera/snapshot.jpg")
+def snapshot() -> Response:
+    if not CAMERA.jpeg:
+        raise HTTPException(404, "no frame")
+    return Response(CAMERA.jpeg, media_type="image/jpeg")
+
+
+@app.get("/api/camera/stream.mjpg")
+async def stream(request: Request) -> StreamingResponse:
+    async def gen():
+        last = -1
+        while True:
+            if await request.is_disconnected():
+                break
+            fid, jpg = await asyncio.to_thread(CAMERA.wait_frame, last, 1.0)
+            if jpg is None or fid == last:
+                continue
+            last = fid
+            yield (b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                   + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
+    return StreamingResponse(gen(), media_type="multipart/x-mixed-replace; boundary=frame",
+                             headers={"Cache-Control": "no-store"})
+
+
+# ───────────────────────── voice
+@app.get("/api/voice/status")
+def voice_status() -> Dict[str, Any]:
+    return voice.status()
+
+
+@app.post("/api/voice/transcribe")
+async def transcribe(audio: UploadFile = File(...)) -> Dict[str, Any]:
+    data = await audio.read()
+    try:
+        return await asyncio.to_thread(voice.transcribe, data, audio.filename or "speech.webm")
+    except LookupError as e:
+        raise HTTPException(501, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"transcription failed: {e}")
+
+
+# ───────────────────────── live updates
+@app.websocket("/ws")
+async def ws(socket: WebSocket) -> None:
+    await socket.accept()
+    q = BUS.subscribe()
+    try:
+        await socket.send_json({"type": "hello", "t": time.time(),
+                                "data": {"mission": MISSION.snapshot(), "log": BUS.recent_log(200),
+                                         "telemetry": HUB.telemetry(), "camera": CAMERA.status()}})
+        while True:
+            await socket.send_json(await q.get())
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        BUS.unsubscribe(q)
+
+
+# ───────────────────────── the built frontend (npm run build)
+if DIST.is_dir():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}")
+    def spa(path: str):
+        f = DIST / path
+        return FileResponse(f if path and f.is_file() else DIST / "index.html")

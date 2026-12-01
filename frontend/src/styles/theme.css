@@ -1,0 +1,76 @@
+/* RemoteFly Mission Control: design tokens and base styles.
+   Dark, low-glare palette for a ground station; one warm accent (the same
+   orange as the thesis figures) and one cool accent for live data. */
+:root {
+  --bg: #070b10;
+  --bg-2: #0a1017;
+  --panel: #0e151e;
+  --panel-2: #121b26;
+  --panel-3: #172231;
+  --line: #1c2836;
+  --line-2: #273648;
+  --text: #e6edf3;
+  --text-2: #a3b3c3;
+  --text-3: #6d7f92;
+
+  --accent: #ff8a1f;        /* action, active step */
+  --accent-soft: rgba(255, 138, 31, 0.14);
+  --live: #3dd6f5;          /* live data, telemetry */
+  --live-soft: rgba(61, 214, 245, 0.12);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.13);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.13);
+  --danger: #ef4444;
+  --danger-2: #b91c1c;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+
+  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --gap: 14px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --topbar-h: 64px;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 70% -10%, rgba(61, 214, 245, 0.05), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(255, 138, 31, 0.04), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+::selection { background: var(--accent-soft); }
+
+:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
+}
+
+/* thin scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 8px; }
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

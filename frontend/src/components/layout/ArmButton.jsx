@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from 'react'
+import { useDrone } from '../../context/DroneContext'
+import { MISSION_ACTIVE } from '../../lib/status'
+import Icon from '../common/Icon'
+import styles from './ArmButton.module.css'
+
+const CONFIRM_MS = 4000
+
+// Top-bar arm switch. It shows what the flight controller reports: ARMED
+// (green, glowing) or DISARMED. A click asks for confirmation and a second
+// click within 4 s sends it: arming spins the props, and this corner used to
+// hold the emergency button. Locked while a mission runs (the stack arms and
+// disarms itself). Disarm is not forced: ArduCopter refuses it in the air.
+export default function ArmButton() {
+  const { telemetry: t, mission, armDrone, disarmDrone } = useDrone()
+  const known = !!t?.state_known
+  const armed = !!t?.armed
+  const locked = MISSION_ACTIVE.has(mission?.status)
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const timer = useRef(null)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+  // a pending confirmation does not survive a change of state
+  useEffect(() => { setConfirm(false); clearTimeout(timer.current) }, [armed, known, locked])
+
+  const click = async () => {
+    if (!known || locked || busy) return
+    if (!confirm) {
+      setConfirm(true)
+      timer.current = setTimeout(() => setConfirm(false), CONFIRM_MS)
+      return
+    }
+    clearTimeout(timer.current)
+    setConfirm(false)
+    setBusy(true)
+    try { await (armed ? disarmDrone() : armDrone()) } catch { /* the toast says why */ }
+    setBusy(false)
+  }
+
+  const label = !known ? 'NO LINK'
+    : busy ? (armed ? 'DISARMING…' : 'ARMING…')
+      : confirm ? (armed ? 'CONFIRM DISARM' : 'CONFIRM ARM')
+        : armed ? 'ARMED' : 'DISARMED'
+  const sub = !known ? 'state unknown'
+    : locked ? 'mission in control'
+      : confirm ? 'click again to send' : armed ? 'click to disarm' : 'click to arm'
+  const tone = !known ? styles.unknown : confirm ? styles.confirm : armed ? styles.armed : styles.disarmed
+  const title = !known ? 'No fresh heartbeat from the flight controller'
+    : locked ? 'A mission is running: the stack arms and disarms. Use Stop or Emergency Land.'
+      : armed ? 'Armed. Click, then click again within 4 s, to disarm (refused by the FC while flying).'
+        : 'Disarmed. Click, then click again within 4 s, to arm. Keep clear of the props.'
+
+  return (
+    <button type="button" onClick={click} disabled={!known || locked || busy}
+      className={`${styles.btn} ${tone}`} aria-pressed={armed} title={title}>
+      <span className={styles.icon}><Icon name="power" size={17} strokeWidth={2.4} /></span>
+      <span className={styles.text}>
+        <strong>{label}</strong>
+        <small>{sub}</small>
+      </span>
+      {confirm && <span className={styles.bar} style={{ animationDuration: `${CONFIRM_MS}ms` }} />}
+    </button>
+  )
+}

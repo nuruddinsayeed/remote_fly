@@ -1,0 +1,104 @@
+.wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #030507;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  min-height: 0;
+}
+/* tall: fill the parent's height; the picture keeps its aspect ratio and is
+   as large as fits (width = min(available width, available height x ratio)) */
+.tall { height: 100%; container-type: size; }
+
+.frame {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  background: #000;
+  container-type: inline-size;
+}
+.tall .frame { width: min(100cqw, calc(100cqh * var(--ratio))); height: auto; max-height: none; }
+@media (max-width: 1000px) {     /* stacked layout: no height to fill */
+  .tall { height: auto; container-type: normal; }
+  .tall .frame { width: 100%; }
+}
+
+.video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+
+.placeholder {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--text-3); text-align: center; padding: 24px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 4px),
+    radial-gradient(circle at 50% 45%, #0e1620, #05080c 70%);
+}
+.placeholder strong { color: var(--text-2); font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; }
+.placeholder span { max-width: 360px; font-size: 13px; }
+
+.boxes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.boxes rect { fill: rgba(52, 211, 153, 0.08); stroke: var(--ok); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.boxLabel {
+  position: absolute; transform: translateY(-100%);
+  padding: 2px 6px; border-radius: 4px 4px 4px 0;
+  background: var(--ok); color: #03140d; font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+
+/* HUD */
+.hud {
+  position: absolute; inset: 0; pointer-events: none;
+  color: #eaffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  font-size: clamp(10px, 1.6cqi, 14px);
+}
+.topRow, .bottomRow {
+  position: absolute; left: 12px; right: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.topRow { top: 10px; }
+.bottomRow { bottom: 10px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(3, 6, 10, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 700; letter-spacing: 0.06em; font-size: 0.86em; white-space: nowrap;
+}
+.badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+.live i { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: rec 1.2s steps(2) infinite; }
+.armed { color: var(--accent); border-color: rgba(255, 138, 31, 0.5); }
+.step { color: var(--accent); border-color: rgba(255, 138, 31, 0.5); }
+@keyframes rec { 50% { opacity: 0.2; } }
+
+.tape { flex: 1; max-width: 46%; height: 2.4em; overflow: visible; }
+.tape line { stroke: rgba(234, 255, 255, 0.85); stroke-width: 0.25; vector-effect: non-scaling-stroke; }
+.tape text { fill: #eaffff; font-size: 3px; text-anchor: middle; font-family: var(--font-mono); }
+.caret { fill: var(--accent); }
+
+.headingNum {
+  position: absolute; top: calc(10px + 2.6em); left: 50%; transform: translateX(-50%);
+  padding: 2px 8px; border-radius: 5px; border: 1px solid var(--accent);
+  background: rgba(3, 6, 10, 0.7); color: var(--accent); font-weight: 700;
+}
+
+.reticle { position: absolute; left: 50%; top: 50%; width: 9%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.reticle span { position: absolute; background: rgba(234, 255, 255, 0.85); }
+.reticle span:nth-child(1) { left: 0; top: 50%; width: 32%; height: 2px; }
+.reticle span:nth-child(2) { right: 0; top: 50%; width: 32%; height: 2px; }
+.reticle span:nth-child(3) { top: 0; left: 50%; width: 2px; height: 22%; }
+.reticle span:nth-child(4) { left: 50%; top: 50%; width: 5px; height: 5px; border-radius: 50%; transform: translate(-40%, -40%); background: var(--accent); }
+
+.side {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  min-width: 4.6em; padding: 6px 8px; border-radius: 6px;
+  background: rgba(3, 6, 10, 0.55); border: 1px solid rgba(61, 214, 245, 0.45);
+}
+.side small { font-size: 0.72em; letter-spacing: 0.1em; color: #9be9f8; }
+.side strong { font-size: 1.5em; color: var(--live); }
+.left { left: 12px; }
+.right { right: 12px; }

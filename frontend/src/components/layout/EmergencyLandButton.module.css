@@ -1,0 +1,52 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: var(--r);
+  border: 2px solid #ff6b6b;
+  background: linear-gradient(180deg, #e53935, #b71c1c);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16), 0 8px 24px rgba(183, 28, 28, 0.45);
+  white-space: nowrap;
+  transition: transform 0.05s, box-shadow 0.15s, filter 0.15s;
+}
+.btn:hover { filter: brightness(1.1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.22), 0 8px 28px rgba(183, 28, 28, 0.55); }
+.btn:active { transform: scale(0.98); }
+.btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.text small { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.85; }
+
+/* disarmed on the ground: still clearly the emergency button, but switched off */
+.off,
+.off:hover {
+  background: linear-gradient(180deg, #3a1414, #2a0f0f);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: rgba(254, 202, 202, 0.55);
+  box-shadow: none;
+  filter: none;
+  cursor: not-allowed;
+}
+.off:active { transform: none; }
+
+.compact { height: 40px; padding: 0 14px; font-size: 12.5px; }
+.nav { height: 46px; padding: 0 10px; gap: 6px; font-size: 13px; letter-spacing: 0.1em; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14); }
+.nav.off { box-shadow: none; }
+
+.landing { animation: blink 1s steps(2) infinite; }
+.failed { background: linear-gradient(180deg, #7f1d1d, #450a0a); border-color: var(--warn); color: var(--warn); }
+.skipped { background: linear-gradient(180deg, #7f1d1d, #5b1414); border-color: #fca5a5; }
+
+@keyframes blink { 50% { filter: brightness(1.35); } }
+
+@media (max-width: 520px) {
+  .compact .text { display: none; }
+  .compact { width: 44px; padding: 0; }
+}

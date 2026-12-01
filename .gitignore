@@ -1,0 +1,10 @@
+node_modules/
+frontend/dist/
+backend/settings.json
+__pycache__/
+*.pyc
+.DS_Store
+
+
+older_versions/
+drone_agent_spine_*/

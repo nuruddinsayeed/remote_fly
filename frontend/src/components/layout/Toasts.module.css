@@ -1,0 +1,22 @@
+.stack {
+  position: fixed; right: 18px; bottom: 18px; z-index: 50;
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: min(440px, calc(100vw - 36px));
+}
+.toast {
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--panel-3);
+  border: 1px solid var(--line-2);
+  border-left: 4px solid var(--live);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  font-size: 13px;
+  animation: in 0.18s ease-out;
+}
+.ok { border-left-color: var(--ok); }
+.warn { border-left-color: var(--warn); }
+.error { border-left-color: var(--danger); background: #2a1215; }
+@keyframes in { from { transform: translateY(8px); opacity: 0; } }
+
+@media (max-width: 1000px) { .stack { bottom: 78px; } }
+@media (max-width: 760px) { .stack { bottom: 78px; left: 12px; right: 12px; max-width: none; } }

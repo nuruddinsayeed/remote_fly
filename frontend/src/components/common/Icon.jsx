@@ -1,0 +1,44 @@
+// A small inline icon set (24x24, stroke-based) so the app has no icon dependency.
+const PATHS = {
+  drone: 'M5 5h3M16 5h3M5 19h3M16 19h3M6.5 6.5l3.5 3.5M17.5 6.5L14 10M6.5 17.5L10 14M17.5 17.5L14 14M10 10h4v4h-4z',
+  flight: 'M2 12h4l2-5 4 10 2-5h8',
+  mission: 'M4 6h11M4 12h8M4 18h11M17 15l2 2 3-4',
+  setup: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  land: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  stop: 'M7 7h10v10H7z',
+  send: 'M4 12l16-8-6 16-2-7-8-1z',
+  check: 'M5 12l5 5 9-10',
+  x: 'M6 6l12 12M18 6L6 18',
+  camera: 'M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  battery: 'M3 8h15v8H3zM20 11v2',
+  altitude: 'M12 20V4M7 9l5-5 5 5M5 20h14',
+  speed: 'M12 14l4-4M4 18a9 9 0 1 1 16 0',
+  gps: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  heading: 'M12 2l4 10-4-2-4 2zM12 22a8 8 0 1 0 0-16',
+  link: 'M2 16a14 14 0 0 1 20 0M5.5 19.5a9 9 0 0 1 13 0M12 22h.01M8.5 12.5a14 14 0 0 1 7 0',
+  brain: 'M9 4a3 3 0 0 0-3 3v.5A3 3 0 0 0 4 13a3 3 0 0 0 2 5 3 3 0 0 0 6 0V4.5A2.5 2.5 0 0 0 9 4zM15 4a3 3 0 0 1 3 3v.5a3 3 0 0 1 2 5.5 3 3 0 0 1-2 5 3 3 0 0 1-6 0',
+  play: 'M7 5l12 7-12 7z',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  log: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+  warn: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  plane: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6M12 7.5h.01',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  power: 'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0',
+}
+
+export default function Icon({ name, size = 18, strokeWidth = 1.8, className, title }) {
+  const d = PATHS[name] || PATHS.drone
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
+      {title && <title>{title}</title>}
+      <path d={d} />
+    </svg>
+  )
+}

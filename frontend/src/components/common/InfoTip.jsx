@@ -1,0 +1,35 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import Icon from './Icon'
+import styles from './InfoTip.module.css'
+
+// An (i) that explains a field: shown on hover or keyboard focus, and pinned
+// open by a click or tap (click again, Escape or a click elsewhere closes it).
+export default function InfoTip({ children, label }) {
+  const [hover, setHover] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const ref = useRef(null)
+  const id = useId()
+  const open = hover || pinned
+
+  useEffect(() => {
+    if (!pinned) return undefined
+    const away = (e) => { if (!ref.current?.contains(e.target)) setPinned(false) }
+    const esc = (e) => { if (e.key === 'Escape') setPinned(false) }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc) }
+  }, [pinned])
+
+  return (
+    <span ref={ref} className={styles.wrap}
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <button type="button" className={`${styles.btn} ${open ? styles.on : ''}`}
+        aria-label={`About ${label || 'this field'}`} aria-expanded={open} aria-describedby={open ? id : undefined}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPinned((p) => !p) }}
+        onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
+        <Icon name="info" size={14} strokeWidth={2} />
+      </button>
+      {open && <span id={id} role="tooltip" className={styles.pop}>{children}</span>}
+    </span>
+  )
+}

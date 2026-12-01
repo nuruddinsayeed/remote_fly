@@ -1,0 +1,14 @@
+.app { min-height: 100%; display: flex; flex-direction: column; }
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1880px;
+  margin: 0 auto;
+  padding: var(--gap) 18px 24px;
+}
+@media (max-width: 1000px) {
+  .main { padding-bottom: 84px; }    /* room for the bottom bar */
+}
+@media (max-width: 760px) {
+  .main { padding: 10px 10px 84px; }
+}

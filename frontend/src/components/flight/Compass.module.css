@@ -1,0 +1,10 @@
+.dial { display: block; }
+.ring { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1.2; }
+.card { transition: transform 0.25s linear; }
+.minor { stroke: var(--text-3); stroke-width: 0.6; }
+.major { stroke: var(--text-2); stroke-width: 1.1; }
+.cardinal, .north { font-size: 8px; font-weight: 700; text-anchor: middle; fill: var(--text-2); font-family: var(--font-ui); }
+.north { fill: var(--accent); }
+.lubber { fill: var(--accent); }
+.plane { fill: var(--live); opacity: 0.9; }
+.value { font-size: 9px; font-weight: 700; text-anchor: middle; fill: var(--text); font-family: var(--font-mono); }

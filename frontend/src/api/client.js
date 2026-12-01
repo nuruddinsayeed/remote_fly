@@ -1,0 +1,76 @@
+// Thin wrappers around the FastAPI backend. Every call returns parsed JSON or
+// throws an Error whose message is the backend's explanation.
+
+async function request(method, path, body) {
+  const opts = { method, headers: {} }
+  if (body instanceof FormData) {
+    opts.body = body
+  } else if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json'
+    opts.body = JSON.stringify(body)
+  }
+  const res = await fetch(path, opts)
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok) {
+    const detail = data && typeof data === 'object' ? data.detail : data
+    throw new Error(typeof detail === 'string' ? detail : `HTTP ${res.status}`)
+  }
+  return data
+}
+
+export const api = {
+  // system & settings
+  system: () => request('GET', '/api/system'),
+  settings: () => request('GET', '/api/settings'),
+  saveSettings: (patch) => request('PUT', '/api/settings', patch),
+
+  // LLM
+  testLlm: (cfg) => request('POST', '/api/llm/test', cfg),
+  plan: (instruction) => request('POST', '/api/plan', { instruction }),
+
+  // mission
+  mission: () => request('GET', '/api/mission'),
+  approve: (planId) => request('POST', '/api/mission/approve', { plan_id: planId }),
+  reject: (planId) => request('POST', '/api/mission/reject', { plan_id: planId }),
+  abort: () => request('POST', '/api/mission/abort'),
+
+  // safety: goes straight to the flight controller, never through the LLM
+  emergencyLand: () => request('POST', '/api/emergency/land'),
+  // leave LAND after an emergency landing (altitude-holding mode in the air)
+  cancelLanding: () => request('POST', '/api/emergency/cancel'),
+
+  // arming from the top bar (never during a mission: the stack arms itself)
+  arm: () => request('POST', '/api/arm'),
+  disarm: () => request('POST', '/api/disarm'),
+
+  // drone profiles (Setup > Drones)
+  drones: () => request('GET', '/api/drones'),
+  addDrone: (d) => request('POST', '/api/drones', d),
+  updateDrone: (id, d) => request('PUT', `/api/drones/${encodeURIComponent(id)}`, d),
+  deleteDrone: (id) => request('DELETE', `/api/drones/${encodeURIComponent(id)}`),
+  selectDrone: (id) => request('POST', `/api/drones/${encodeURIComponent(id)}/select`),
+  checkIntrinsics: (file) => request('GET', `/api/intrinsics/check?file=${encodeURIComponent(file)}`),
+
+  // quick missions: fixed plans, no LLM, no camera
+  quickMissions: () => request('GET', '/api/quick'),
+  runQuick: (id) => request('POST', `/api/quick/${encodeURIComponent(id)}`),
+
+  // cameras
+  cameras: (os, probe = false) =>
+    request('GET', `/api/cameras?os=${encodeURIComponent(os)}&probe=${probe}`),
+  selectCamera: (index) => request('POST', '/api/camera/select', { index }),
+  streamUrl: '/api/camera/stream.mjpg',
+
+  // the stack's Python: can it import what run_mission.py needs?
+  stackCheck: (refresh = true) => request('GET', `/api/stack/check?refresh=${refresh}`),
+
+  // voice
+  voiceStatus: () => request('GET', '/api/voice/status'),
+  transcribe: (blob) => {
+    const fd = new FormData()
+    fd.append('audio', blob, 'speech.webm')
+    return request('POST', '/api/voice/transcribe', fd)
+  },
+}
