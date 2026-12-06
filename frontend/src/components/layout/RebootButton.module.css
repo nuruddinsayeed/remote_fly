@@ -1,0 +1,45 @@
+/* Sits beside the arm switch, deliberately quieter than it: restarting the
+   board is routine after a parameter change, arming is not. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-2);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.btn:disabled { cursor: not-allowed; opacity: 0.45; }
+.btn:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
+
+.text { display: flex; flex-direction: column; line-height: 1.15; }
+.text strong { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+.text small { font-size: 10px; color: var(--text-3); letter-spacing: 0.02em; }
+
+.confirm {
+  border-color: var(--warn);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warn);
+}
+.confirm .text small { color: var(--warn); }
+
+.busy { border-color: var(--live); color: var(--live); }
+.busy .text small { color: var(--live); }
+
+/* the sub-label is the first thing to go when the bar narrows */
+@media (max-width: 1480px) {
+  .text small { display: none; }
+  .btn { height: 38px; }
+}
+@media (max-width: 1120px) {
+  .text { display: none; }
+  .btn { padding: 0 10px; }
+}

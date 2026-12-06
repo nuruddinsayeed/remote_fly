@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
 import { useDrone } from '../../context/DroneContext'
 import Icon from '../common/Icon'
 import StatusPill from '../common/StatusPill'
 import ArmButton from './ArmButton'
+import RebootButton from './RebootButton'
 import styles from './TopBar.module.css'
 
 export const TABS = [
@@ -13,12 +13,6 @@ export const TABS = [
   { id: 'logs', label: 'Logs', icon: 'log' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
 ]
-
-function Clock() {
-  const [now, setNow] = useState(new Date())
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t) }, [])
-  return <span className={`${styles.clock} mono`}>{now.toLocaleTimeString([], { hour12: false })}</span>
-}
 
 export default function TopBar({ tab, onTab }) {
   const { wsUp, telemetry: t, system, mission } = useDrone()
@@ -63,11 +57,11 @@ export default function TopBar({ tab, onTab }) {
         <StatusPill tone={missionTone} label="Mission" value={(ms || 'idle').replace('_', ' ').toUpperCase()}
           pulse={ms === 'running'} />
         {system?.sim && <StatusPill tone="warn" label="Simulator" />}
-        <Clock />
       </div>
 
       {/* the emergency button is in each view (and in the bottom bar on narrow screens) */}
       <div className={styles.arm}>
+        <RebootButton />
         <ArmButton />
       </div>
     </header>

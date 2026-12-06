@@ -289,7 +289,15 @@ Sections down the left:
   thing its own Spin button had just armed. Arming for real still blocks the
   test, and still raises the emergency-landing button; a motor test does
   neither.
-- **Motor direction** — ArduPilot can reverse a motor the way Betaflight does,
+- **Checked against ArduPilot's own tool.** The same flight log read by both
+  gives the same numbers: at 317 Hz on gyro 1's Y axis, post-filter, their
+  Filter Review reads −91.87 dB and this reads −91.99 dB, the difference
+  being windowing rather than arithmetic.
+
+- **Motor direction** — with **Guided reverse**, the frame diagram itself is
+  the control: click a propeller and it flips, and the arrow redraws to show
+  which way that motor will really turn. The table beside it does the same
+  thing by motor number. ArduPilot can reverse a motor the way Betaflight does,
   with no rewiring: `SERVO_BLH_RVMASK` is a bitmask of channels whose ESCs are
   told to run backwards, sent over DShot at startup. The bits are output
   channels rather than motor numbers, so the rows here are motors, each
@@ -299,7 +307,8 @@ Sections down the left:
   with a Spin button to check. Two conditions, both stated on the page:
   `MOT_PWM_TYPE` must be DShot (ArduPilot ANDs the mask with the digital
   outputs), and the board has to be rebooted, because the command only goes
-  out at boot.
+  out at boot. Staging a change raises a reminder saying exactly that, and
+  **REBOOT** is in the top bar next to the arm switch.
 - **ESC passthrough** — the fallback when the ESCs are not on DShot:
   `SERVO_BLH_AUTO`, `SERVO_BLH_MASK` and `SERVO_BLH_PORT` bridge them to
   BLHeliSuite, ESC Configurator or AM32 over USB so direction can be set in
@@ -336,6 +345,19 @@ Sections down the left:
 
 ---
 
+## Rebooting the flight controller
+
+**REBOOT** sits in the top bar beside the arm switch. A good share of
+ArduPilot's parameters are read once at startup and do nothing at all until
+the board restarts — the notch filters, the ESC protocol, the reversed-motor
+mask, everything the parameter list marks REBOOT — so writing one and flying
+on is a reliable way to spend an afternoon wondering why nothing changed.
+
+It takes two clicks, and is refused while armed or while a mission is running.
+The board never acknowledges the command (it is gone before an ack could be
+sent), so the dashboard watches for the heartbeat to drop and come back rather
+than waiting for an answer, and says so if it does not return within 30 s.
+
 ## Parameters
 
 **Params** reads the flight controller's own parameter table, shows what each
@@ -350,6 +372,24 @@ again individually until the table is whole. If some never arrive the panel
 says *INCOMPLETE* and names how many; reading again fills them in. Telemetry
 stream requests pause while a read runs, and a read is refused during a
 mission: the mission is flying on that link.
+
+**Descriptions arrive by themselves.** As soon as the first read finishes the
+backend fetches ArduPilot's definitions for the firmware that is actually
+connected — the units, the option names, which parameters need a reboot. It
+happens once per session, on its own thread, and the list is complete and
+usable without it, so a slow or absent internet connection costs nothing but
+the descriptions.
+
+**When the list changes shape.** Writing an enable-style parameter makes
+ArduPilot grow a whole subtree that did not exist a moment ago —
+`INS_HNTC2_ENABLE` brings eight new parameters with it — or take one away.
+The list on screen then has holes in it, or rows for parameters the aircraft
+no longer has, and nothing in the MAVLink protocol announces either. What does
+change is the parameter count, which rides along on every `PARAM_VALUE`, so
+after any write that could have moved it the backend reads one parameter by
+name, compares the count, and marks the table stale. A banner on both Params
+and Configure then offers the re-read. Rebooting marks it stale for the same
+reason. Ordinary writes skip the check, so a quick tune change stays quick.
 
 **Finding a parameter.** The left column lists the firmware's own sections by
 name prefix. The search box matches names and descriptions, so *vibration* or
@@ -418,7 +458,12 @@ work.
 
 ## Logs
 
-**Logs** fetches the flight controller's own `.bin` dataflash logs — the IMU,
+Two pages, on a vertical rail like Configure: **Flight controller logs**, and
+**Filter review**.
+
+### Flight controller logs
+
+Fetches the flight controller's own `.bin` dataflash logs — the IMU,
 estimator and vibration data the ground-station log does not carry, and what
 the analysis tools in `drone_agent/tools/` read.
 
@@ -443,6 +488,71 @@ running the backend, with a Save button to pull one into the browser.
 
 **Erasing** is two clicks and is refused while the drone is armed, as
 downloading is.
+
+### Filter review
+
+Work out the notch filters on the ground instead of flying the aircraft once
+per guess. Drop a `.bin` on the page, or pick one already pulled over the
+radio. **The log never leaves the browser** — it is parsed and transformed
+here, in a Web Worker so a 40 MB log does not freeze the page.
+
+- **Flight data** — roll, pitch, throttle and altitude over the flight, with
+  the analysed slice shaded. Drag across it to move the window. A spectrum
+  averaged over a takeoff, a hover and a landing is three different aircraft
+  smeared together; the useful one is a steady hover, and this is how you find
+  it.
+- **IMU spectrum** — the gyro as the sensor saw it, as the filters left it,
+  and **as a different set of filters would leave it**. That third trace is
+  the point of the page: the pre-filter samples multiplied by the frequency
+  response of whatever is in the configuration panel, so a setting can be
+  changed and judged against this flight's real vibration. Per axis, in dB or
+  linear, against Hz or RPM, with the notch centres marked.
+- **Filter configuration** — all four harmonic notches and `INS_GYRO_FILTER`,
+  under their real parameter names. **Recalculate** redraws every graph on the
+  page for the new settings; **Write to the flight controller** sends them
+  through the same verified path as any other parameter change, each one read
+  back and compared, then reboot to apply.
+- **IMU spectrogram** — frequency against time, amplitude as colour, with the
+  notch tracking drawn over it. A dynamic notch chases the motors from one
+  loop to the next, so each line is **one notch following one motor through
+  the flight** — on a quad tracking three harmonics off ESC telemetry that is
+  twelve lines, and they wiggle, because the motors do. Drawing them at the
+  window's average frequency instead puts a straight line through a sloping
+  band, which is indistinguishable from a notch that is missing the noise.
+  Coloured by harmonic, with a dark edge so they read over pale heat; the
+  colour range follows each flight's own distribution rather than a fixed
+  floor. Drag vertically to zoom, with the selection marked the way a
+  screenshot tool marks one — everything outside dimmed, a hard
+  black-on-white edge, and the range in a chip — because a translucent fill
+  is invisible over a plot that is already every colour.
+
+The filter arithmetic is ArduPilot's own, reimplemented from the firmware's
+algorithms rather than copied: `NotchFilter::init_with_A_and_Q` and
+`calculate_A_and_Q` for the biquads, `HarmonicNotchFilter::update` and
+`set_center_frequency` for how harmonics and composite notches are placed, and
+`DigitalBiquadFilter::compute_params` for the low-pass. The details that are
+easy to miss are the ones that decide whether the estimate is worth anything,
+so they are tested: A and Q come from the bandwidth divided by the number of
+composite notches; the spread is applied last so the group stays symmetric; a
+notch at or above 0.48 of the sample rate is not run at all; and below
+`FM_RAT` of the reference the attenuation fades out linearly rather than
+switching off. See `lib/dsp.js`, `lib/notch.js` and `testtools/test_dsp.mjs`.
+
+A log needs batch IMU data in it — `INS_LOG_BAT_MASK`, and
+`INS_LOG_BAT_OPT` = 4 (`BATCH_OPT_PRE_POST_FILTER`) to record both the raw
+gyro and the filtered one. Without any of it there is nothing to transform,
+and the page says so rather than drawing an empty chart.
+
+**Telling pre from post is the subtle part**, and getting it wrong is silent.
+ArduPilot writes a post-filter batch under `instance + gyro_count`
+(`Write_ISBH`), and only when the logging mode is pre-and-post, or
+post-plus-sensor-rate — with post-filter logging alone there is no offset and
+*every* batch is post-filter. Both numbers come out of the log rather than
+being assumed: the gyro count from the distinct `IMU` instances the board
+recorded, and the mode from `INS_LOG_BAT_OPT`. Assuming three gyros on a
+two-IMU board reads the post-filter batches as a third gyro's raw data and
+reports that the log has no post-filter samples at all, which is exactly what
+this did before the count was read properly.
 
 **The live log panel is a different thing.** The panel beside the video on the
 Flight tab carries what is happening now, including everything the flight
@@ -611,6 +721,54 @@ These were tested on Linux:
   options and chips for bitmask bits; a bad value blocking the write and naming
   itself; review-then-write; the written state read back; the layout and the
   staged-changes bar at phone width.
+
+- **Rebooting and a parameter list that changes shape**
+  (`testtools/test_reboot_grow.py`, 23 checks, all passing): the reboot
+  command reaches a board that never acknowledges it, the link drops and comes
+  back, the board identifies itself again afterwards, and rebooting is refused
+  while armed; writing `INS_HNTC2_ENABLE` is noticed through the parameter
+  count, the table is marked stale, re-reading picks up the eight new
+  parameters, turning it off again is noticed too, and an ordinary write is
+  not count-checked at all; the descriptions are fetched after the first read
+  with nobody asking for them.
+
+- **The filter arithmetic** (`testtools/test_dsp.mjs`, 47 checks, all
+  passing): a pure tone reads its own amplitude in its own bin and nothing
+  anywhere else; a constant signal has no spectrum; an impulse transforms
+  flat; a 40 dB notch is 40 dB down at its centre and flat at DC; the gyro
+  low-pass is 3 dB down at its cutoff; A and Q match ArduPilot's
+  `calculate_A_and_Q` worked by hand; double, triple and quintuple notches
+  produce two, three and five biquads with their minima at the spread points;
+  harmonics at or above 0.48 of the sample rate are dropped; the low-frequency
+  fade and cut-off behave as the firmware does; and throttle tracking scales
+  by the square root of throttle over the reference.
+
+- **Reading a .bin** (`testtools/test_binlog.mjs`, 56 checks, all passing),
+  against a log built by `gen_binlog.py` whose samples are named sine waves,
+  so there is an answer to check against rather than a plausible-looking
+  picture: the parameters, the attitude trace, the sample rate off the header,
+  the pre-filter batches at their own instance and the post-filter ones offset
+  by the gyro count, every batch stitched back to its full sample count, and
+  each tone at its own frequency and amplitude in both sets. A log with a torn
+  block spliced into it loses at most one batch rather than the rest of the
+  flight, and a file that is not a log at all comes back empty instead of
+  throwing. The gyro count and the logging mode are checked on logs built for
+  both shapes — a three-IMU board and a two-IMU one — including the failure
+  that this had on real hardware: assuming three gyros on a two-IMU board
+  invents a third gyro, reads the post-filter batches as its raw data, and
+  reports that the log has no post-filter samples. A post-filter-only log,
+  where there is no instance offset at all, is read as post-filter rather
+  than pre.
+
+- **The filter review in a browser** (`testtools/browser/filter.js`, 38
+  checks, all passing): the vertical rail, a log loaded through the file
+  picker, the sample sets and rate read off it, all three spectrum sets with
+  their axes, the configuration seeded from the log's own `PARM` records,
+  Recalculate disabled until something changes and alive after, the
+  spectrogram with its notch tracking, and an edited bandwidth written to the
+  flight controller and read back from it — with nothing refused, because the
+  write set is narrowed to the parameters the aircraft actually reported and
+  the rest are named as left out rather than offered and rejected.
 
 - **Motor direction and the quiet link** (`testtools/test_quiet.py`, 37 unit
   checks; `testtools/test_quiet_live.py`, 15 over a real MAVLink socket;

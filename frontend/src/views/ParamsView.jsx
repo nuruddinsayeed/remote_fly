@@ -7,6 +7,7 @@ import ParamGroups from '../components/params/ParamGroups'
 import ParamTable from '../components/params/ParamTable'
 import ParamsStatus from '../components/params/ParamsStatus'
 import PendingBar from '../components/params/PendingBar'
+import StaleBanner from '../components/params/StaleBanner'
 import { badEdits, fmtValue, stagedChanges } from '../components/params/paramlib'
 import { MISSION_ACTIVE } from '../lib/status'
 import styles from './Views.module.css'
@@ -145,10 +146,16 @@ export default function ParamsView() {
       setGroup((g) => (g === CHANGED ? '' : g))
       setBackupKey((k) => k + 1)
       const refused = (res.results || []).filter((r) => !r.ok)
+      // writing an enable-style parameter changes which parameters exist; the
+      // backend checks the count and the banner offers the re-read
+      const grew = res.table?.changed
+        ? ` The flight controller now reports ${res.table.after} parameters, not ${res.table.before} — read the list again.`
+        : ''
       if (!refused.length) {
         const reboot = (res.results || []).filter((r) => r.reboot).length
         notify(`${res.written} parameter${res.written === 1 ? '' : 's'} written and read back from the flight controller.`
-          + (reboot ? ` ${reboot} of them take effect after a reboot.` : ''), 'ok', 7000)
+          + (reboot ? ` ${reboot} of them take effect after a reboot — use REBOOT in the top bar.` : '')
+          + grew, grew ? 'warn' : 'ok', grew || reboot ? 11000 : 7000)
       } else {
         notify(`${res.written} of ${res.asked} written. ${refused.length} not written; each row says why.`, 'error', 14000)
       }
@@ -180,6 +187,7 @@ export default function ParamsView() {
       </div>
 
       <div className={styles.pCol}>
+        <StaleBanner />
         <ParamTable rows={rows} total={params.length} group={group} query={query} onQuery={setQuery}
           edits={edits} results={results} open={open} onEdit={onEdit} onRevert={onRevert}
           onToggle={onToggle} reading={reading} onRead={read} metaNote={table?.meta?.source} />

@@ -246,6 +246,7 @@ export default function MotorsSection({ form, telemetry, notify }) {
       {/* after Motor test: reversing a direction is what the test tells you
           to do, and it is checked by spinning the motor again */}
       <MotorDirection form={form} layout={layout} outs={outs} motors={motors}
+        cls={cls} type={type}
         onSpin={spin} spinning={spinning} canSpin={propsOff && !gate} />
     </>
   )

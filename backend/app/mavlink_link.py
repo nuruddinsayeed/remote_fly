@@ -887,6 +887,40 @@ class MavlinkHub:
             0,                   # one motor, not a sequence
             0, 0))
 
+    def reboot(self) -> Dict[str, Any]:
+        """Reboot the flight controller.
+
+        A good many parameters -- the notch filters, the ESC protocol, the
+        reversed-motor mask, anything marked RebootRequired -- are only read at
+        startup, so writing them changes nothing until the board restarts.
+
+        The board does not answer this: it is already gone by the time an ack
+        would be sent. So the link is expected to drop, and the dashboard
+        watches for the heartbeat coming back instead. Refused while armed,
+        which would drop a flying aircraft out of the sky.
+        """
+        armed, mode, fresh = self._state()
+        if armed:
+            return {"ok": False, "error": "the drone is armed: disarm before rebooting"}
+        if SIM:
+            BUS.logline("fc", "SIM: reboot requested")
+            return {"ok": True, "sent": True, "simulated": True}
+        if not self._drone_addr:
+            return {"ok": False, "error": "no MAVLink link to the drone"}
+        BUS.logline("operator", "reboot requested: the link will drop for a few seconds", "warn")
+        sysid, comp = self._target
+        for _ in range(3):           # it may be gone before the second arrives
+            self._send(self._enc.command_long_encode(
+                sysid, comp, ml.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, 0,
+                1,                   # 1 = reboot the autopilot
+                0, 0, 0, 0, 0, 0))
+            time.sleep(0.08)
+        # the parameter table belongs to the firmware that is on its way out
+        self.params.invalidate("the flight controller is rebooting")
+        with self._lock:
+            self._last_hb = 0.0      # so the heartbeat coming back reads as new
+        return {"ok": True, "sent": True}
+
     def motor_test_stop(self) -> bool:
         """End the test now: a zero timeout stops it on the next output."""
         sysid, comp = self._target

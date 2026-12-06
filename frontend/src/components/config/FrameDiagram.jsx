@@ -10,6 +10,10 @@ import styles from './Config.module.css'
 export default function FrameDiagram({
   frameClass, frameType, size = 150, spinning = null, onPick = null,
   highlight = null, labels = true,
+  // motors whose ESC has been told to run backwards (SERVO_BLH_RVMASK): the
+  // arrow then shows the direction the propeller really turns, not the one
+  // the frame table asks for
+  reversed = null,
 }) {
   const motors = withRings(layoutFor(frameClass, frameType))
   if (!motors) {
@@ -55,7 +59,8 @@ export default function FrameDiagram({
 
       {motors.map((m) => {
         const [x, y] = pos(m.deg, m.ring)
-        const cw = m.dir === 'CW'
+        const rev = !!reversed && (reversed.has ? reversed.has(m.m) : reversed.includes(m.m))
+        const cw = (m.dir === 'CW') !== rev
         const on = spinning === m.m
         const hi = highlight === m.m
         const sweep = cw ? 1 : 0
@@ -68,7 +73,7 @@ export default function FrameDiagram({
         const p1 = [x + r * Math.cos(a1 * Math.PI / 180), y + r * Math.sin(a1 * Math.PI / 180)]
         return (
           <g key={`m${m.m}-${m.ring}`}
-            className={`${styles.motor} ${cw ? styles.cw : styles.ccw} ${on ? styles.spinning : ''} ${hi ? styles.hi : ''} ${onPick ? styles.pickable : ''}`}
+            className={`${styles.motor} ${cw ? styles.cw : styles.ccw} ${on ? styles.spinning : ''} ${hi ? styles.hi : ''} ${rev ? styles.reversed : ''} ${onPick ? styles.pickable : ''}`}
             onClick={onPick ? (e) => { e.preventDefault(); onPick(m.m) } : undefined}
             role={onPick ? 'button' : undefined}
             tabIndex={onPick ? 0 : undefined}
@@ -83,7 +88,9 @@ export default function FrameDiagram({
               style={{ fontSize: rotor * 1.05 }}>{m.m}</text>
             {labels && rings === 1 && (
               <text x={x} y={y + rotor * 2.3} className={styles.mdir}
-                style={{ fontSize: rotor * 0.72 }}>{m.dir === 'NONE' ? '' : m.dir}</text>
+                style={{ fontSize: rotor * 0.72 }}>
+                {m.dir === 'NONE' ? '' : (cw ? 'CW' : 'CCW')}
+              </text>
             )}
           </g>
         )

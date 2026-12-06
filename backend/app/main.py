@@ -260,6 +260,22 @@ async def arm() -> Dict[str, Any]:
     return res
 
 
+@app.post("/api/reboot")
+async def reboot() -> Dict[str, Any]:
+    """Restart the flight controller.
+
+    Parameters marked RebootRequired -- the notch filters, the ESC protocol,
+    the reversed-motor mask -- are read once at startup and do nothing until
+    then. Refused while armed or while a mission is running.
+    """
+    if MISSION.active():
+        raise HTTPException(409, "A mission is running. Stop it before rebooting.")
+    res = await asyncio.to_thread(HUB.reboot)
+    if not res.get("ok"):
+        raise HTTPException(422, res.get("error", "reboot refused"))
+    return res
+
+
 @app.post("/api/disarm")
 async def disarm() -> Dict[str, Any]:
     """Disarm without forcing: ArduCopter refuses it while flying."""

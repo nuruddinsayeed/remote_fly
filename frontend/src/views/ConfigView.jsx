@@ -6,6 +6,7 @@ import Icon from '../components/common/Icon'
 import Panel from '../components/common/Panel'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
 import PendingBar from '../components/params/PendingBar'
+import StaleBanner from '../components/params/StaleBanner'
 import { badEdits, fmtValue, stagedChanges } from '../components/params/paramlib'
 import { useParamForm } from '../components/config/useParamForm'
 import FrameSection from '../components/config/sections/FrameSection'
@@ -95,9 +96,15 @@ export default function ConfigView() {
       setConfirm(false)
       const refused = (res.results || []).filter((r) => !r.ok)
       const reboot = (res.results || []).filter((r) => r.reboot).length
+      // enable-style writes change which parameters exist: say so, and the
+      // banner above offers the re-read
+      const grew = res.table?.changed
+        ? ` The flight controller now reports ${res.table.after} parameters, not ${res.table.before} — read the list again.`
+        : ''
       if (!refused.length) {
         notify(`${res.written} parameter${res.written === 1 ? '' : 's'} written and read back.`
-          + (reboot ? ` ${reboot} take effect after a reboot.` : ''), 'ok', 8000)
+          + (reboot ? ` ${reboot} take effect after a reboot — use REBOOT in the top bar.` : '')
+          + grew, grew ? 'warn' : 'ok', grew || reboot ? 11000 : 8000)
       } else {
         notify(`${res.written} of ${res.asked} written. ${refused.length} not written: ${refused.map((r) => `${r.name} — ${r.error}`).join('; ')}`, 'error', 16000)
       }
@@ -155,6 +162,7 @@ export default function ConfigView() {
           </Panel>
         ) : (
           <>
+            <StaleBanner />
             {Object.keys(results).length > 0 && (
               <p className={cfg.resultLine}>
                 <Icon name="check" size={14} />

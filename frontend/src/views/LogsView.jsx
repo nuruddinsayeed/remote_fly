@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useDrone } from '../context/DroneContext'
+import Icon from '../components/common/Icon'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
+import FilterReview from '../components/filter/FilterReview'
 import FcLogList from '../components/logs/FcLogList'
 import LogTransfer from '../components/logs/LogTransfer'
 import SavedLogs from '../components/logs/SavedLogs'
 import { MISSION_ACTIVE } from '../lib/status'
+import cfg from '../components/config/Config.module.css'
 import styles from './Views.module.css'
+
+// Vertical, like the Configure tab, because the horizontal row at the top is
+// already the main navigation and a second one under it reads as a mistake.
+const PAGES = [
+  { id: 'fc', label: 'Flight controller logs', icon: 'download' },
+  { id: 'filter', label: 'Filter review', icon: 'sliders' },
+]
 
 // The flight controller's own `.bin` logs: the IMU, the estimator and the
 // vibration data that the ground-station log does not carry, and that the
@@ -21,6 +31,7 @@ export default function LogsView() {
   const [state, setState] = useState(null)
   const [busy, setBusy] = useState('')
   const [confirmErase, setConfirmErase] = useState(false)
+  const [page, setPage] = useState('fc')
 
   const missionActive = MISSION_ACTIVE.has(mission?.status)
   const transfer = logProgress?.transfer || state?.transfer
@@ -66,18 +77,37 @@ export default function LogsView() {
   const showLand = !!telemetry?.armed || missionActive
 
   return (
-    <div className={styles.logs}>
-      <div className={`${styles.pCol} ${styles.pSide}`}>
-        {showLand && <div className={styles.elandBig}><EmergencyLandButton /></div>}
-        <LogTransfer transfer={transfer} onCancel={cancel} busy={busy === 'cancel'} />
-        <SavedLogs files={state?.files || []} dir={state?.dir} />
-      </div>
-      <div className={styles.pCol}>
-        <FcLogList state={state} transfer={transfer} running={running} busy={busy}
-          missionActive={missionActive} telemetry={telemetry}
-          confirmErase={confirmErase} onConfirmErase={setConfirmErase}
-          onRefresh={refresh} onDownload={download} onErase={erase} onCancel={cancel} />
-      </div>
+    <div className={page === 'fc' ? styles.logs : styles.config}>
+      <nav className={cfg.sideNav} aria-label="Log pages">
+        {PAGES.map((p) => (
+          <button key={p.id} type="button"
+            className={`${cfg.navItem} ${page === p.id ? cfg.navOn : ''}`}
+            onClick={() => setPage(p.id)}>
+            <Icon name={p.icon} size={17} />
+            <span>{p.label}</span>
+          </button>
+        ))}
+        {showLand && <div className={cfg.navLand}><EmergencyLandButton /></div>}
+      </nav>
+
+      {page === 'fc' ? (
+        <>
+          <div className={`${styles.pCol} ${styles.pSide}`}>
+            <LogTransfer transfer={transfer} onCancel={cancel} busy={busy === 'cancel'} />
+            <SavedLogs files={state?.files || []} dir={state?.dir} />
+          </div>
+          <div className={styles.pCol}>
+            <FcLogList state={state} transfer={transfer} running={running} busy={busy}
+              missionActive={missionActive} telemetry={telemetry}
+              confirmErase={confirmErase} onConfirmErase={setConfirmErase}
+              onRefresh={refresh} onDownload={download} onErase={erase} onCancel={cancel} />
+          </div>
+        </>
+      ) : (
+        <div className={styles.pCol}>
+          <FilterReview />
+        </div>
+      )}
     </div>
   )
 }

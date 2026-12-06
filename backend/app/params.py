@@ -37,6 +37,7 @@ nothing is written that was not named in the request.
 from __future__ import annotations
 
 import math
+import re
 import struct
 import threading
 import time
@@ -105,6 +106,31 @@ def same_value(got: Optional[float], want: float, ptype: int) -> bool:
     return abs(a - b) <= max(1e-6, abs(b) * 1e-6)
 
 
+# Parameters that make ArduPilot grow or shed a whole subtree when they
+# change. ArduPilot marks these internally with AP_PARAM_FLAG_ENABLE, which
+# is not carried over MAVLink and is in none of the metadata, so they are
+# recognised by name -- the naming is a firm convention across the codebase.
+# Getting this list wrong is cheap in one direction (an unnecessary count
+# check, one small packet) and merely means a missed prompt in the other.
+_GROWS = re.compile(
+    r"""^(
+        .*_ENABLE          # INS_HNTC2_ENABLE, EK3_ENABLE, FENCE_ENABLE...
+      | .*_TYPE            # RNGFND1_TYPE, GPS1_TYPE, FLOW_TYPE...
+      | .*_PROTOCOL        # SERIALn_PROTOCOL
+      | .*_MONITOR         # BATTn_MONITOR
+      | .*_DRIVER          # CAN_Pn_DRIVER
+      | FRAME_CLASS
+      | AHRS_EKF_TYPE
+      | SCR_ENABLE
+      | SIM_.*
+    )$""", re.X)
+
+
+def grows_the_table(name: str) -> bool:
+    """Would writing this parameter change which parameters exist?"""
+    return bool(_GROWS.match((name or "").strip().upper()))
+
+
 @dataclass
 class Param:
     name: str
@@ -160,6 +186,9 @@ class ParamStore:
         self._pdef: Dict[str, Dict[str, Any]] = {}
         self._pdef_note = ""
         self._pdef_from = "__unread__"
+        # the descriptions are fetched once, by themselves, after the first
+        # read; this stops a second read starting a second download
+        self._pdef_auto = False
 
     # ───────────── state the rest of the backend asks about
     def reading(self) -> bool:
@@ -229,6 +258,65 @@ class ParamStore:
         self._cancel.set()
         return {"cancelled": True}
 
+    def invalidate(self, why: str) -> None:
+        """The table in hand no longer describes the aircraft -- it rebooted,
+        or something changed underneath. Keep the values (they are still the
+        best guess, and the UI would otherwise go blank) but say plainly that
+        they are stale, so nothing is written against them unknowingly."""
+        self._mark_stale(why)
+
+    def _mark_stale(self, why: str) -> None:
+        """Say the table no longer matches the aircraft, keeping the values."""
+        with self._lock:
+            if self._prog.status in ("idle", "reading"):
+                return
+            self._prog.status = "stale"
+            self._prog.phase = why
+        BUS.logline("params", f"{why}. Read the table again.", "warn")
+        self._publish()
+
+    def recount(self, wait: float = 2.0) -> Dict[str, Any]:
+        """Ask the aircraft how many parameters it has, and say whether that
+        is still the number in hand.
+
+        Enabling a subtree -- INS_HNTC2_ENABLE, a second battery monitor, a
+        rangefinder -- makes ArduPilot grow parameters that did not exist a
+        moment ago, and disabling one takes them away. The table then has
+        holes in it, or rows for parameters the aircraft no longer has, and
+        nothing in the protocol announces either. The count does change
+        though, and every PARAM_VALUE carries it, so one parameter read by
+        name is enough to find out.
+        """
+        with self._lock:
+            before, have = self._count, len(self._p)
+            probe = min(self._p) if self._p else None
+            t0 = self._t_last
+        if probe is None or SIM or not self._link.link_ready():
+            return {"checked": False, "changed": False, "before": before,
+                    "after": before, "have": have}
+        deadline, sent = time.monotonic() + wait, 0.0
+        answered = False
+        while time.monotonic() < deadline:
+            now = time.monotonic()
+            if now - sent > 0.6:
+                self._link.param_request_read_name(probe)
+                sent = now
+            with self._lock:
+                if self._t_last > t0:
+                    answered = True
+                    break
+            time.sleep(0.05)
+        with self._lock:
+            after = self._count
+        changed = bool(answered and before and after and after != before)
+        if changed:
+            grew = after > before
+            self._mark_stale(
+                f"the flight controller now reports {after} parameters, not "
+                f"{before}: {'new ones appeared' if grew else 'some went away'}")
+        return {"checked": answered, "changed": changed, "before": before,
+                "after": after, "have": have}
+
     def _finish(self, status: str, phase: str, level: str = "info") -> None:
         with self._lock:
             self._prog.status = status
@@ -238,6 +326,45 @@ class ParamStore:
             self._prog.finished = time.time()
         BUS.logline("params", phase, level)
         self._publish()
+        if status in ("ready", "partial"):
+            self._descriptions_once()
+
+    def _descriptions_once(self) -> None:
+        """Pull ArduPilot's parameter descriptions as soon as there is a table
+        to attach them to.
+
+        They are what makes the list readable -- the units, the option names,
+        which parameters need a reboot -- and until they arrive every row is
+        just a name and a number. Nobody wants to ask for that separately, so
+        it happens on the first read and then never again in this session:
+        the file is cached on disk and keyed to the firmware that is actually
+        connected. It runs on its own thread because it goes to the internet,
+        and a slow or absent connection must not hold up the parameter list,
+        which is already complete without it.
+        """
+        from . import params_meta as meta
+
+        # Already have a definitions file -- downloaded earlier, or named in
+        # Setup -- or tried once this session already. The test is the file,
+        # not the in-memory table: reading /api/params loads whatever is on
+        # disk as a side effect, so an in-memory sentinel would be cleared by
+        # the browser merely looking at the list.
+        if meta.cached_pdef(self.meta_dir()):
+            return
+        if (SETTINGS.get().get("params") or {}).get("pdef_file"):
+            return
+        with self._lock:
+            if self._pdef_auto:
+                return
+            self._pdef_auto = True
+        def go() -> None:
+            try:
+                self.fetch_descriptions()
+            except Exception as e:                      # never fatal
+                BUS.logline("params", f"descriptions not downloaded: {e}", "warn")
+            finally:
+                self._publish()
+        threading.Thread(target=go, name="pdef", daemon=True).start()
 
     def _publish(self) -> None:
         BUS.publish("params", self.progress())
@@ -540,9 +667,29 @@ class ParamStore:
             # refused before anything went out: "1 of 1" alongside three
             # rejections would be a lie about what happened
             asked = len(want) + len(rejected)
+            # Did any of that change which parameters exist?
+            #
+            # An enable-style parameter is enough on its own: ArduPilot caches
+            # its parameter count and only rebuilds it lazily, so asking a
+            # second later often still gets the old number even though the
+            # subtree has already appeared. Waiting for the count to move is
+            # how this came to say nothing at all on a real board. So the name
+            # decides, and the count is reported alongside as corroboration
+            # when it happens to have caught up.
+            table = {"checked": False, "changed": False}
+            gates = [r["name"] for r in done if grows_the_table(r["name"])]
+            if gates:
+                table = self.recount()
+                table["changed"] = True
+                table["because"] = gates
+                self._mark_stale(
+                    f"{', '.join(gates[:3])} changed which parameters exist"
+                    + (f" (+{len(gates) - 3} more)" if len(gates) > 3 else ""))
             return {"ok": len(done) == asked, "results": results,
                     "written": len(done), "asked": asked,
-                    "refused": asked - len(done), "backup": backup}
+                    "refused": asked - len(done), "backup": backup,
+                    "reboot": any(r.get("reboot") for r in done),
+                    "table": table}
         finally:
             with self._lock:
                 self._writing = False

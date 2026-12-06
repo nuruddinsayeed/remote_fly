@@ -44,6 +44,8 @@ export const api = {
   // arming from the top bar (never during a mission: the stack arms itself)
   arm: () => request('POST', '/api/arm'),
   disarm: () => request('POST', '/api/disarm'),
+  // restart the board, so parameters marked RebootRequired take effect
+  reboot: () => request('POST', '/api/reboot'),
 
   // drone profiles (Setup > Drones)
   drones: () => request('GET', '/api/drones'),
@@ -87,6 +89,9 @@ export const api = {
   cancelFcLog: () => request('POST', '/api/logs/fc/cancel'),
   eraseFcLogs: () => request('POST', '/api/logs/fc/erase'),
   fcLogFileUrl: (name) => `/api/logs/files/${encodeURIComponent(name)}`,
+  // the same files, for the filter review to read and analyse in the browser
+  savedLogs: async () => ({ files: (await request('GET', '/api/logs/fc')).files || [] }),
+  savedLogUrl: (name) => `/api/logs/files/${encodeURIComponent(name)}`,
 
   // cameras
   cameras: (os, probe = false) =>

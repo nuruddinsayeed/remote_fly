@@ -59,6 +59,8 @@ ap.add_argument("--fw", default="ArduCopter V4.7.1 (3eff1e1a)")
 # bound for it, including the boot banner, while telemetry and commands
 # carry on working. See GCS::statustext_send_channel_mask().
 ap.add_argument("--mute", action="store_true")
+# how long the board stays off the air after a reboot command
+ap.add_argument("--reboot-s", type=float, default=4.0)
 a = ap.parse_args()
 
 ml = mavutil.mavlink
@@ -77,6 +79,8 @@ ARMABLE = ("STABILIZE", "ACRO", "ALT_HOLD", "LOITER", "POSHOLD", "FLOWHOLD", "GU
 
 
 def send(m):
+    if down_until and time.time() < down_until:
+        return                     # rebooting: nothing leaves the board
     s.sendto(m.pack(mav), dst)
 
 
@@ -129,6 +133,12 @@ REAL = [("EK3_SRC1_POSXY", 0, 1), ("EK3_SRC1_VELXY", 5, 1), ("EK3_SRC1_POSZ", 2,
         ("FLOW_TYPE", 7, 1), ("FLOW_FXSCALER", 0, 4), ("FLOW_ORIENT_YAW", 0, 4),
         ("RNGFND1_TYPE", 7, 1), ("RNGFND1_MAX_CM", 800, 3), ("RNGFND1_ORIENT", 25, 1),
         ("INS_ACCEL_FILTER", 20, 1), ("INS_HNTCH_ENABLE", 1, 1),
+        # the first harmonic notch in full, so the filter review has
+        # something real to read and to write back to
+        ("INS_HNTCH_MODE", 3, 1), ("INS_HNTCH_FREQ", 80, 9),
+        ("INS_HNTCH_BW", 40, 9), ("INS_HNTCH_ATT", 40, 9),
+        ("INS_HNTCH_REF", 1, 9), ("INS_HNTCH_FM_RAT", 1, 9),
+        ("INS_HNTCH_HMNCS", 1, 6), ("INS_HNTCH_OPTS", 0, 6),
         ("ATC_RAT_RLL_P", 0.105, 9), ("ATC_RAT_PIT_P", 0.108, 9), ("ATC_ANG_RLL_P", 9.0, 9),
         ("PSC_VELXY_P", 2.0, 9), ("PSC_ACCZ_P", 0.35, 9), ("WPNAV_SPEED", 80, 9),
         ("FENCE_ENABLE", 1, 1), ("FENCE_ALT_MAX", 1.2, 9), ("FENCE_ACTION", 2, 1),
@@ -155,6 +165,35 @@ for n, v, ty in REAL[:a.params]:
 for i in range(len(names), a.params):                 # padding, so the table is big
     n = f"TEST_P{i:04d}"
     names.append(n); vals[n] = float(i) / 10.0; types[n] = 9
+# ArduPilot grows a whole subtree when an enable-style parameter goes to 1,
+# and sheds it again at 0, so the parameter count changes under the ground
+# station with nothing in the protocol announcing it. INS_HNTC2_ENABLE is the
+# one the operator hit; this reproduces it.
+GROWS = {"INS_HNTC2_ENABLE": ["INS_HNTC2_ATT", "INS_HNTC2_BW", "INS_HNTC2_FM_RAT",
+                              "INS_HNTC2_FREQ", "INS_HNTC2_HMNCS", "INS_HNTC2_MODE",
+                              "INS_HNTC2_OPTS", "INS_HNTC2_REF"]}
+for _gate in GROWS:
+    if _gate not in vals:
+        names.append(_gate); vals[_gate] = 0.0; types[_gate] = 1
+
+
+def regrow(gate):
+    """Add or remove the subtree this gate controls, like AP_Param does."""
+    kids = GROWS[gate]
+    on = vals.get(gate, 0) >= 0.5
+    have = kids[0] in vals
+    if on and not have:
+        for k in kids:
+            names.append(k); vals[k] = 0.0; types[k] = 9
+        print(f"FAKE FC: {gate}=1, {len(kids)} parameters appeared "
+              f"({len(names)} total)", flush=True)
+    elif not on and have:
+        for k in kids:
+            names.remove(k); vals.pop(k, None); types.pop(k, None)
+        print(f"FAKE FC: {gate}=0, {len(kids)} parameters went away "
+              f"({len(names)} total)", flush=True)
+
+
 CLAMP = dict([a.clamp.split("=")] if "=" in a.clamp else [])
 IGNORE = {x.strip().upper() for x in a.ignore.split(",") if x.strip()}
 queue = []                 # indices still to send for a PARAM_REQUEST_LIST
@@ -189,6 +228,8 @@ def set_param(m):
     else:
         vals[n] = want
     send_param(names.index(n), as_list=False)  # the echo, with what was stored
+    if n in GROWS:
+        regrow(n)
 
 
 # ── the dataflash logs. Content is generated from the offset, so a download
@@ -202,6 +243,7 @@ log_queue = []          # (log_id, ofs) still to send
 log_seq = 0
 rng = random.Random(a.seed)      # seeded, so a run can be repeated
 motor_test_until = 0.0           # ArduPilot arms the motors while a test runs
+down_until = 0.0                 # rebooting: off the air until then
 lstat = {"list": 0, "data": 0, "sent": 0, "dropped": 0, "erase": 0}
 
 
@@ -229,6 +271,11 @@ def send_banner():
 hb_next = 0.0
 while time.time() - t0 < a.seconds:
     now = time.time(); dt, last = now - last, now; t = now - t0
+    if down_until and now >= down_until:
+        down_until = 0.0
+        armed = False
+        print("FAKE FC: back up", flush=True)
+        send_banner()              # a real board prints it again on boot
     if armed and NAME[mode] == "LAND":
         alt = max(0.0, alt - 0.5 * dt)
         if alt <= 0.0:
@@ -327,6 +374,13 @@ while time.time() - t0 < a.seconds:
                     armed, armed_at = True, time.time()
                     say(f"starting motor test (seq {int(m.param1)})")
                 send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 246:
+                # PREFLIGHT_REBOOT_SHUTDOWN. The real board never acks this:
+                # it is already gone. It comes back a few seconds later having
+                # re-read its parameters, and prints its banner again.
+                if float(m.param1) >= 1:
+                    print(f"FAKE FC: rebooting for {a.reboot_s:g} s", flush=True)
+                    down_until = time.time() + a.reboot_s
             elif m.get_type() == "COMMAND_LONG" and m.command == 42428:
                 send_banner()                      # DO_SEND_BANNER
                 send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))

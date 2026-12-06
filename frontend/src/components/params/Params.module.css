@@ -278,3 +278,22 @@
   .sideCell { grid-area: side; }
   .detail { padding-left: 14px; }
 }
+
+/* the table on screen no longer matches the aircraft (StaleBanner.jsx) */
+.stale {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+}
+.stale > svg { color: var(--warn); flex: none; }
+.stale > div { flex: 1 1 auto; min-width: 0; }
+.stale strong { display: block; color: var(--warn); font-size: 13px; }
+.stale p { margin: 2px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.stale button { flex: none; }
+
+@media (max-width: 680px) {
+  .stale { flex-wrap: wrap; }
+  .stale button { margin-left: auto; }
+}

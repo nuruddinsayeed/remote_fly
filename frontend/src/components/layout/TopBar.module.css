@@ -43,7 +43,6 @@
 .active { color: var(--text); background: var(--panel-3); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .status { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; overflow: hidden; }
-.clock { color: var(--text-2); font-size: 13px; padding-left: 6px; }
 
 /* the flight controller's own identity: reference, not live state, so it is
    the first thing dropped when the bar runs out of room */
@@ -61,7 +60,9 @@
   color: var(--text-2); font-size: 11.5px; white-space: nowrap;
 }
 
-.arm { flex: none; }
+/* reboot sits beside the arm switch: a parameter marked REBOOT does
+   nothing until the board restarts, so the restart has to be to hand */
+.arm { flex: none; display: flex; align-items: center; gap: 8px; }
 
 /* The status row sheds items as it narrows. The indices count the flight
    controller's identity as the first child, which is why it is always in the
@@ -71,7 +72,6 @@
   .status > :nth-child(4) { display: none; }      /* mission */
 }
 @media (max-width: 1480px) {
-  .clock { display: none; }
   .status > :nth-child(3) { display: none; }      /* mode */
 }
 @media (max-width: 1280px) {

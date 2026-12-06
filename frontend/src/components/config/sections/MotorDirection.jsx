@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import Button from '../../common/Button'
 import Icon from '../../common/Icon'
 import Panel from '../../common/Panel'
+import FrameDiagram from '../FrameDiagram'
 import ParamField, { ParamBits } from '../ParamField'
 import { MAX_OUTPUTS } from '../motors'
 import styles from '../Config.module.css'
@@ -33,8 +35,9 @@ const CH_BITS = Object.fromEntries(
  * the ESCs to a configurator over USB so direction can be set in the ESC
  * itself instead.
  */
-export default function MotorDirection({ form, layout, outs, motors,
+export default function MotorDirection({ form, layout, outs, motors, cls, type,
                                          onSpin, spinning, canSpin }) {
+  const [guided, setGuided] = useState(false)
   const mask = 'SERVO_BLH_RVMASK'
   const hasMask = form.has(mask)
   const pwm = Math.round(form.value('MOT_PWM_TYPE', 0))
@@ -43,6 +46,14 @@ export default function MotorDirection({ form, layout, outs, motors,
   const knowPwm = form.has('MOT_PWM_TYPE')
   const isDshot = !knowPwm || pwm in DSHOT
   const rows = [...(layout || [])].sort((a, b) => a.m - b.m)
+
+  // which motors are currently set to run backwards, by motor number rather
+  // than by the output channel the mask is really indexed on
+  const bitOf = (m) => (outs.get(m) ? outs.get(m) - 1 : null)
+  const isRev = (m) => { const b = bitOf(m); return b === null ? false : form.bit(mask, b) }
+  const flip = (m) => { const b = bitOf(m); if (b !== null) form.setBit(mask, b, !form.bit(mask, b)) }
+  const revSet = new Set(rows.filter((m) => isRev(m.m)).map((m) => m.m))
+  const anyStaged = form.changed(mask)
 
   return (
     <>
@@ -54,7 +65,7 @@ export default function MotorDirection({ form, layout, outs, motors,
           wiring: it sends the reverse command to the ESC over DShot at
           startup. Tick the motors that spin the wrong way, write the change,
           then <strong>reboot the flight controller</strong> — the command only
-          goes out at boot.
+          goes out at boot, so nothing changes until it does.
         </p>
 
         {!hasMask && (
@@ -80,6 +91,68 @@ export default function MotorDirection({ form, layout, outs, motors,
 
         {hasMask && (
           <>
+            <div className={styles.dirBar}>
+              <Button icon={guided ? 'check' : 'setup'}
+                variant={guided ? 'primary' : 'secondary'}
+                disabled={!rows.length}
+                onClick={() => setGuided(!guided)}>
+                {guided ? 'Done' : 'Guided reverse'}
+              </Button>
+              <span className={styles.muted}>
+                {guided
+                  ? 'Click a motor on the diagram to flip it. The arrow shows which way it will turn.'
+                  : 'Or pick the motors off the frame diagram instead of the table.'}
+              </span>
+            </div>
+
+            {guided && (
+              <div className={styles.guidedRev}>
+                <FrameDiagram frameClass={cls} frameType={type} size={260}
+                  reversed={revSet} onPick={flip} spinning={spinning} />
+                <div className={styles.guidedSide}>
+                  <p className={styles.sectionHint}>
+                    Spin a motor, watch which way the bell turns, and click it
+                    here if it is wrong. The arrows redraw as you go, so the
+                    diagram always shows what the aircraft will actually do
+                    once this is written and the board has restarted.
+                  </p>
+                  <ul className={styles.guidedList}>
+                    {rows.map((m) => (
+                      <li key={m.m} className={isRev(m.m) ? styles.guidedOn : ''}>
+                        <button type="button" onClick={() => flip(m.m)}
+                          disabled={bitOf(m.m) === null}>
+                          <span className={styles.dirMotor}>Motor {m.m}</span>
+                          <span className="mono">
+                            {m.dir === 'NONE' ? '—'
+                              : isRev(m.m) ? (m.dir === 'CW' ? 'CCW' : 'CW') : m.dir}
+                          </span>
+                          {isRev(m.m) && <span className={styles.revTag}>reversed</span>}
+                        </button>
+                        {onSpin && (
+                          <Button size="sm" variant={spinning === m.m ? 'primary' : 'ghost'}
+                            icon="power" disabled={!canSpin}
+                            aria-label={`Spin motor ${m.m} from the diagram`}
+                            onClick={() => onSpin(m.order, m.m)}>Spin</Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {anyStaged && (
+              <p className={styles.rebootNote}>
+                <Icon name="refresh" size={15} />
+                <span>
+                  Once this is written, <strong>reboot the flight
+                  controller</strong> — the reverse command is only sent to the
+                  ESCs at startup, so until then the motors keep turning the
+                  way they do now. The REBOOT button is in the top bar.
+                </span>
+              </p>
+            )}
+
             <div className={styles.dirTable}>
               <div className={styles.dirHead}>
                 <span>Motor</span><span>Output</span><span>Frame wants</span>

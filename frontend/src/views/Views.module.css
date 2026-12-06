@@ -64,13 +64,18 @@
   gap: var(--gap);
   align-items: start;
 }
-/* Logs: the transfer and what has been fetched on the left, the flight
-   controller's list on the right. Same shape as Params. */
+/* Logs: the page rail, then the transfer and what has been fetched, then the
+   flight controller's list. The rail matches Configure's. */
 .logs {
   display: grid;
-  grid-template-columns: minmax(258px, 330px) minmax(0, 1fr);
+  grid-template-columns: minmax(170px, 196px) minmax(248px, 318px) minmax(0, 1fr);
   gap: var(--gap);
   align-items: start;
+}
+@media (max-width: 1240px) {
+  .logs { grid-template-columns: minmax(150px, 176px) minmax(0, 1fr); }
+  .logs > :nth-child(2) { grid-column: 2; }
+  .logs > :nth-child(3) { grid-column: 2; }
 }
 /* Configure: the section rail on the left, the section itself on the right */
 .config {
