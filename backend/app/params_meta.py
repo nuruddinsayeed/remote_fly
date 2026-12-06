@@ -24,6 +24,12 @@ Values are never changed here. This module only describes.
 """
 from __future__ import annotations
 
+import gzip
+import json
+import lzma
+import re
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -588,9 +594,17 @@ def describe(name: str, pdef: Optional[Dict[str, Dict[str, Any]]] = None
     the gaps, because the file that shipped with the firmware is right about
     that firmware and this module is only right about what it has checked."""
     info: Dict[str, Any] = {"group": group_of(name)}
-    for src in ((pdef or {}).get(name), EXPANDED.get(name)):
+    downloaded = (pdef or {}).get(name)
+    curated = EXPANDED.get(name)
+    for src in (downloaded, curated):
         for k, v in (src or {}).items():
             info.setdefault(k, v)
+    # Both have something to say: ArduPilot's text is authoritative and often
+    # terse, the entry here says what the parameter means on this aircraft.
+    # The second is kept beside the first rather than thrown away.
+    if downloaded and curated and curated.get("desc") \
+            and curated["desc"] != info.get("desc"):
+        info["note"] = curated["desc"]
     return info
 
 
@@ -609,8 +623,10 @@ def load_pdef(path: str) -> Tuple[Dict[str, Dict[str, Any]], str]:
     if not p.is_file():
         return {}, f"{p} not found: using the built-in descriptions"
     try:
-        root = ET.parse(p).getroot()
-    except (ET.ParseError, OSError) as e:
+        # the firmware server serves this gzipped, so it is decompressed here
+        # rather than parsed as if it were text
+        root = ET.fromstring(read_maybe_compressed(p))
+    except (ET.ParseError, OSError, ValueError) as e:
         return {}, f"{p.name} could not be read ({e}): using the built-in " \
                    f"descriptions"
     out: Dict[str, Dict[str, Any]] = {}
@@ -620,12 +636,15 @@ def load_pdef(path: str) -> Tuple[Dict[str, Dict[str, Any]], str]:
         if not name:
             continue
         info: Dict[str, Any] = {}
+        # the display name is shown next to the parameter, so it stays out of
+        # the description rather than being pasted on the front of it
         doc = (param.get("humanName") or "").strip()
         text = (param.findtext("field[@name='Description']")
                 or param.get("documentation") or "").strip()
-        desc = " ".join(x for x in (doc, text) if x)
-        if desc:
-            info["desc"] = " ".join(desc.split())
+        if text:
+            info["desc"] = " ".join(text.split())
+        if doc:
+            info["human"] = doc          # the heading the docs page uses
         for field in param.iter("field"):
             fname, val = field.get("name"), (field.text or "").strip()
             if not val:
@@ -677,3 +696,224 @@ def load_pdef(path: str) -> Tuple[Dict[str, Dict[str, Any]], str]:
     note = (f"{p.name}: {len(out)} parameters described" if out else
             f"{p.name} held no parameter definitions")
     return out, note
+
+
+def _pairs(raw: Any) -> Dict[int, str]:
+    """ArduPilot writes a parameter's options either as a mapping or as the
+    string "0:None,3:GPS". Both mean the same thing."""
+    out: Dict[int, str] = {}
+    if isinstance(raw, dict):
+        items = raw.items()
+    elif isinstance(raw, str):
+        items = (part.split(":", 1) for part in raw.split(",") if ":" in part)
+    else:
+        return out
+    for k, v in items:
+        try:
+            key = str(k).strip()
+            out[int(float(key))] = str(v).strip()
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _one_json_param(info: Dict[str, Any]) -> Dict[str, Any]:
+    got: Dict[str, Any] = {}
+    doc = str(info.get("DisplayName") or "").strip()
+    text = str(info.get("Description") or "").strip()
+    if text:
+        got["desc"] = " ".join(text.split())
+    if doc:
+        got["human"] = doc          # shown beside the name, not inside the text
+    unit = info.get("Units")
+    if unit:
+        got["unit"] = str(unit)
+    rng = info.get("Range")
+    try:
+        if isinstance(rng, dict):
+            got["range"] = (float(rng["low"]), float(rng["high"]))
+        elif isinstance(rng, str) and rng.strip():
+            lo, hi = rng.replace(",", " ").split()[:2]
+            got["range"] = (float(lo), float(hi))
+    except (KeyError, TypeError, ValueError):
+        pass
+    bits = _pairs(info.get("Bitmask"))
+    values = _pairs(info.get("Values"))
+    if bits:
+        got["bits"] = bits
+    elif values:
+        got["values"] = values
+    if str(info.get("RebootRequired", "")).lower().startswith("t"):
+        got["reboot"] = True
+    if str(info.get("ReadOnly", "")).lower().startswith("t"):
+        got["readonly"] = True
+    try:
+        if info.get("Increment"):
+            got["step"] = float(info["Increment"])
+    except (TypeError, ValueError):
+        pass
+    return got
+
+
+def load_pdef_json(path: Path) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """Parse ArduPilot's `apm.pdef.json`.
+
+    Its top level holds one entry per vehicle and per parameter group, each a
+    mapping of parameter name to that parameter's fields. Rather than relying
+    on which keys those are, this walks every mapping that looks like a
+    parameter and takes it, so a new group does not silently go missing.
+    """
+    try:
+        data = json.loads(read_maybe_compressed(path))
+    except (OSError, ValueError) as e:
+        return {}, f"{path.name} could not be read ({e})"
+    out: Dict[str, Dict[str, Any]] = {}
+    if not isinstance(data, dict):
+        return {}, f"{path.name} is not a parameter definition file"
+    for section, params in data.items():
+        if section == "json" or not isinstance(params, dict):
+            continue
+        for name, info in params.items():
+            if not isinstance(info, dict) or not NAME_RE.fullmatch(str(name)):
+                continue
+            got = _one_json_param(info)
+            if got:
+                out.setdefault(str(name), got)
+    return out, (f"{path.name}: {len(out)} parameters described" if out
+                 else f"{path.name} held no parameter definitions")
+
+
+NAME_RE = re.compile(r"[A-Z][A-Z0-9_]{1,15}")
+
+
+def read_maybe_compressed(path: Path) -> str:
+    raw = path.read_bytes()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    elif raw[:6] == b"\xfd7zXZ\x00":
+        raw = lzma.decompress(raw)
+    return raw.decode("utf-8", "replace")
+
+
+def load_any(path: str) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """Load a parameter definition file, XML or JSON, plain or compressed."""
+    if not path:
+        return {}, ""
+    p = Path(path).expanduser()
+    if not p.is_file():
+        return {}, f"{p} not found: using the built-in descriptions"
+    name = p.name.lower()
+    if ".json" in name:
+        return load_pdef_json(p)
+    if ".xml" in name:
+        return load_pdef(str(p))
+    # no useful extension: look at the first byte that is not whitespace
+    try:
+        head = read_maybe_compressed(p)[:200].lstrip()
+    except OSError as e:
+        return {}, f"{p.name} could not be read ({e})"
+    return (load_pdef_json(p) if head.startswith("{") else load_pdef(str(p)))
+
+
+# ── fetching ArduPilot's own definitions
+# The firmware build carries definitions for exactly that build; the autotest
+# server carries the latest for each vehicle and is the fallback. Both are
+# fetched by the backend, which runs on the operator's own computer, and
+# cached to disk. Nothing is fetched without being asked for.
+FIRMWARE_DIR = {"ArduCopter": "Copter", "ArduPlane": "Plane",
+                "ArduRover": "Rover", "Rover": "Rover", "ArduSub": "Sub",
+                "AntennaTracker": "AntennaTracker"}
+AUTOTEST_DIR = {"ArduCopter": "ArduCopter", "ArduPlane": "ArduPlane",
+                "ArduRover": "Rover", "Rover": "Rover", "ArduSub": "ArduSub",
+                "AntennaTracker": "AntennaTracker"}
+MAX_PDEF_BYTES = 24 * 1024 * 1024
+
+
+def pdef_urls(vehicle: Optional[str], version: Optional[str],
+              board: Optional[str]) -> List[Tuple[str, str]]:
+    """Where to look, best match first: (url, filename to cache it as)."""
+    v = vehicle or "ArduCopter"
+    out: List[Tuple[str, str]] = []
+    if version and board and FIRMWARE_DIR.get(v):
+        ver = version.split("-")[0].strip()
+        out.append((f"https://firmware.ardupilot.org/{FIRMWARE_DIR[v]}/"
+                    f"stable-{ver}/{board}/apm.pdef.xml.gz",
+                    "apm.pdef.xml.gz"))
+    d = AUTOTEST_DIR.get(v, "ArduCopter")
+    out.append((f"https://autotest.ardupilot.org/Parameters/{d}/"
+                f"apm.pdef.json.xz", "apm.pdef.json.xz"))
+    out.append((f"https://autotest.ardupilot.org/Parameters/{d}/"
+                f"apm.pdef.json", "apm.pdef.json"))
+    return out
+
+
+def fetch_pdef(cache_dir: Path, vehicle: Optional[str],
+               version: Optional[str], board: Optional[str],
+               timeout: float = 45.0) -> Dict[str, Any]:
+    """Download ArduPilot's parameter definitions and keep them.
+
+    Returns what happened, including every URL tried and why each failed, so
+    a machine with no route to the internet says so rather than leaving the
+    descriptions mysteriously empty.
+    """
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tried: List[Dict[str, str]] = []
+    for url, fname in pdef_urls(vehicle, version, board):
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "RemoteFly-Mission-Control"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read(MAX_PDEF_BYTES + 1)
+            if len(raw) > MAX_PDEF_BYTES:
+                tried.append({"url": url, "error": "larger than 24 MB"})
+                continue
+            if len(raw) < 1000:
+                tried.append({"url": url, "error": f"only {len(raw)} bytes"})
+                continue
+            path = cache_dir / fname
+            path.write_bytes(raw)
+            table, note = load_any(str(path))
+            if not table:
+                tried.append({"url": url, "error": note or "nothing in it"})
+                path.unlink(missing_ok=True)
+                continue
+            (cache_dir / "source.txt").write_text(url + "\n")
+            return {"ok": True, "url": url, "file": str(path),
+                    "count": len(table), "note": note, "tried": tried}
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError,
+                ValueError) as e:
+            tried.append({"url": url, "error": str(e)[:160]})
+    return {"ok": False, "tried": tried,
+            "error": "could not download the parameter definitions. The "
+                     "computer running this backend needs to reach "
+                     "ardupilot.org."}
+
+
+def cached_pdef(cache_dir: Path) -> Optional[str]:
+    """The definitions downloaded earlier, if any."""
+    if not cache_dir.is_dir():
+        return None
+    for name in ("apm.pdef.xml.gz", "apm.pdef.json.xz", "apm.pdef.json",
+                 "apm.pdef.xml"):
+        p = cache_dir / name
+        if p.is_file():
+            return str(p)
+    return None
+
+
+def docs_url(name: str, info: Dict[str, Any], vehicle: Optional[str]) -> str:
+    """A deep link into ArduPilot's parameter list.
+
+    Those pages are built by Sphinx from headings like `LOG_BITMASK: Log
+    bitmask`, and Sphinx makes an anchor by lowercasing and turning every run
+    of non-alphanumerics into a hyphen. With no human name to build it from,
+    the link goes to the top of the page rather than to a guess.
+    """
+    page = {"ArduPlane": "plane", "ArduRover": "rover", "Rover": "rover",
+            "ArduSub": "sub"}.get(vehicle or "", "copter")
+    base = f"https://ardupilot.org/{page}/docs/parameters.html"
+    human = info.get("human")
+    if not human:
+        return base
+    slug = re.sub(r"[^a-z0-9]+", "-", f"{name}: {human}".lower()).strip("-")
+    return f"{base}#{slug}"

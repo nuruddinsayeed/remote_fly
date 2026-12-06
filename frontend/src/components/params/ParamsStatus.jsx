@@ -20,7 +20,7 @@ export default function ParamsStatus({ progress, writable, count, telemetry, mis
         ? <Button size="sm" variant="ghost" icon="stop" onClick={onCancel}>Stop</Button>
         : <Button size="sm" variant="primary" icon="refresh" onClick={onRead}
             disabled={missionActive || !t?.connected}>
-            {count ? 'Read again' : 'Read from drone'}
+            {count ? 'Re-read' : 'Read'}
           </Button>}>
       <div className={styles.pills}>
         <StatusPill tone={link[0]} label="Link" value={link[1]} pulse={link[0] === 'danger'} />

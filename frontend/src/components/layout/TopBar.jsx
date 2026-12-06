@@ -8,7 +8,9 @@ import styles from './TopBar.module.css'
 export const TABS = [
   { id: 'flight', label: 'Flight', icon: 'flight' },
   { id: 'mission', label: 'Mission', icon: 'mission' },
+  { id: 'config', label: 'Configure', icon: 'wrench', full: 'Configure Flight Controller' },
   { id: 'params', label: 'Params', icon: 'sliders' },
+  { id: 'logs', label: 'Logs', icon: 'log' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
 ]
 
@@ -45,6 +47,17 @@ export default function TopBar({ tab, onTab }) {
       </nav>
 
       <div className={styles.status}>
+        {/* What the flight controller says it is. The board's name comes from
+            its boot banner, which nothing else carries. Always rendered, even
+            while empty, so the widths below stay predictable. */}
+        <span className={styles.fc}>
+          {t?.fc?.board && <span className={`${styles.board} mono`}>{t.fc.board}</span>}
+          {t?.fc?.version && (
+            <span className={styles.fw} title={t.fc.git ? `git ${t.fc.git}` : undefined}>
+              {t.fc.vehicle || 'ArduPilot'} v{t.fc.version}
+            </span>
+          )}
+        </span>
         <StatusPill tone={link[0]} label="Link" value={link[1]} pulse={link[0] === 'danger'} />
         <StatusPill tone={t?.armed ? 'accent' : 'idle'} label="Mode" value={t?.mode || '—'} />
         <StatusPill tone={missionTone} label="Mission" value={(ms || 'idle').replace('_', ' ').toUpperCase()}

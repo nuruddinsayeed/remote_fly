@@ -63,6 +63,7 @@ export const api = {
   readParams: () => request('POST', '/api/params/read'),
   cancelParamRead: () => request('POST', '/api/params/cancel'),
   writeParams: (changes) => request('POST', '/api/params/write', { changes }),
+  getParamDescriptions: () => request('POST', '/api/params/descriptions'),
   paramBackups: () => request('GET', '/api/params/backups'),
   compareParamBackup: (name) => request('GET', `/api/params/backups/${encodeURIComponent(name)}`),
   compareParamFile: (file) => {
@@ -71,6 +72,21 @@ export const api = {
     return request('POST', '/api/params/compare', fd)
   },
   paramExportUrl: '/api/params/export',
+
+  // Configure. Parameter changes go through writeParams like everything
+  // else; these two are the ones that are not parameters.
+  motorTest: (body) => request('POST', '/api/config/motor_test', body),
+  motorTestStop: () => request('POST', '/api/config/motor_test/stop'),
+  rcStream: (on) => request('POST', '/api/config/rc_stream', { on }),
+
+  // the flight controller's own .bin logs (Logs). Slow over this radio, so
+  // everything reports progress and can be stopped.
+  fcLogs: () => request('GET', '/api/logs/fc'),
+  refreshFcLogs: () => request('POST', '/api/logs/fc/refresh'),
+  downloadFcLog: (id) => request('POST', `/api/logs/fc/${encodeURIComponent(id)}/download`),
+  cancelFcLog: () => request('POST', '/api/logs/fc/cancel'),
+  eraseFcLogs: () => request('POST', '/api/logs/fc/erase'),
+  fcLogFileUrl: (name) => `/api/logs/files/${encodeURIComponent(name)}`,
 
   // cameras
   cameras: (os, probe = false) =>

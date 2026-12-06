@@ -1,0 +1,83 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '../api/client'
+import { useDrone } from '../context/DroneContext'
+import EmergencyLandButton from '../components/layout/EmergencyLandButton'
+import FcLogList from '../components/logs/FcLogList'
+import LogTransfer from '../components/logs/LogTransfer'
+import SavedLogs from '../components/logs/SavedLogs'
+import { MISSION_ACTIVE } from '../lib/status'
+import styles from './Views.module.css'
+
+// The flight controller's own `.bin` logs: the IMU, the estimator and the
+// vibration data that the ground-station log does not carry, and that the
+// analysis tools in drone_agent/tools/ read.
+//
+// Everything here is slow by nature — a log comes down 90 bytes at a time
+// over the same radio the aircraft flies on — so the view is built around
+// showing the real rate and letting a transfer be stopped and resumed rather
+// than pretending it is quick.
+export default function LogsView() {
+  const { telemetry, mission, logProgress, notify } = useDrone()
+  const [state, setState] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [confirmErase, setConfirmErase] = useState(false)
+
+  const missionActive = MISSION_ACTIVE.has(mission?.status)
+  const transfer = logProgress?.transfer || state?.transfer
+  const running = transfer?.status === 'running'
+
+  const load = useCallback(async () => {
+    try { setState(await api.fcLogs()) } catch (e) { notify(`Logs: ${e.message}`, 'error', 8000) }
+  }, [notify])
+  useEffect(() => { load() }, [load])
+
+  // when a transfer ends, re-read: the saved-file list has a new entry
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    if (wasRunning.current && !running) load()
+    wasRunning.current = running
+  }, [running, load])
+
+  const act = async (what, fn, okMsg) => {
+    setBusy(what)
+    try {
+      const r = await fn()
+      if (okMsg) notify(okMsg(r), 'ok', 6000)
+      await load()
+      return r
+    } catch (e) {
+      notify(e.message, 'error', 10000)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const refresh = () => act('refresh', api.refreshFcLogs,
+    (r) => (r.count ? `${r.count} log${r.count === 1 ? '' : 's'} on the flight controller.`
+      : 'The flight controller listed no logs.'))
+  const download = (id) => act(`dl${id}`, () => api.downloadFcLog(id))
+  const cancel = () => act('cancel', api.cancelFcLog)
+  const erase = async () => {
+    setConfirmErase(false)
+    await act('erase', api.eraseFcLogs,
+      (r) => `Erase sent. The flight controller now lists ${r.remaining} log(s).`)
+  }
+
+  const showLand = !!telemetry?.armed || missionActive
+
+  return (
+    <div className={styles.logs}>
+      <div className={`${styles.pCol} ${styles.pSide}`}>
+        {showLand && <div className={styles.elandBig}><EmergencyLandButton /></div>}
+        <LogTransfer transfer={transfer} onCancel={cancel} busy={busy === 'cancel'} />
+        <SavedLogs files={state?.files || []} dir={state?.dir} />
+      </div>
+      <div className={styles.pCol}>
+        <FcLogList state={state} transfer={transfer} running={running} busy={busy}
+          missionActive={missionActive} telemetry={telemetry}
+          confirmErase={confirmErase} onConfirmErase={setConfirmErase}
+          onRefresh={refresh} onDownload={download} onErase={erase} onCancel={cancel} />
+      </div>
+    </div>
+  )
+}

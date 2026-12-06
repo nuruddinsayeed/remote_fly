@@ -10,12 +10,19 @@ const FILTERS = [
 ]
 
 export default function MissionLog({ height }) {
-  const { logs } = useDrone()
+  const { logs, telemetry } = useDrone()
   const [filter, setFilter] = useState('all')
   const [follow, setFollow] = useState(true)
   const box = useRef(null)
 
   const rows = useMemo(() => (filter === 'all' ? logs : logs.filter((l) => l.source === filter)), [logs, filter])
+
+  // The flight controller has not said a word since the link came up. That is
+  // not a dashboard fault and not a quiet flight: ArduPilot refuses to send
+  // status messages to a link marked private or unicast, so the backend goes
+  // and reads the option parameters and names the one responsible.
+  const q = telemetry?.fc_quiet
+  const quiet = q?.quiet && (filter === 'all' || filter === 'fc')
 
   useEffect(() => {
     if (follow && box.current) box.current.scrollTop = box.current.scrollHeight
@@ -56,6 +63,32 @@ export default function MissionLog({ height }) {
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> follow
         </label>
       </div>
+      {quiet && (
+        <div className={styles.quiet} role="status">
+          <strong>Nothing from the flight controller on this link.</strong>
+          {q.suspects?.length ? (
+            <>
+              {' '}
+              {q.suspects.map((s) => (
+                <span key={s.param}>
+                  <span className="mono">{s.param}</span>
+                  {` = ${s.value} `}
+                </span>
+              ))}
+              stops ArduPilot sending status messages here — mode changes and
+              pre-arm reasons are dropped before they leave the board. Clear it
+              in <strong>Configure&nbsp;→&nbsp;Ports</strong>, then reboot.
+            </>
+          ) : q.checked ? (
+            <> No mode change or pre-arm message has arrived in {Math.round(q.since_s)} s,
+              and none of the MAVLink option bits explain it. Check that the link
+              is MAVLink 2 end to end.
+            </>
+          ) : (
+            <> Checking which parameter is blocking them…</>
+          )}
+        </div>
+      )}
       <div ref={box} className={styles.list} style={height ? { height } : undefined}
         onScroll={(e) => {
           const el = e.currentTarget

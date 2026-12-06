@@ -1,0 +1,1 @@
+https://autotest.ardupilot.org/Parameters/ArduCopter/apm.pdef.json.xz

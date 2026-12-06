@@ -391,6 +391,19 @@ async def params_compare(file: UploadFile = File(...)) -> Dict[str, Any]:
     return HUB.params.compare_file(raw.decode("utf-8", "replace"))
 
 
+@app.post("/api/params/descriptions")
+async def params_descriptions() -> Dict[str, Any]:
+    """Download ArduPilot's own parameter definitions for the connected
+    aircraft and use them from here on. The backend fetches them, so it is
+    the computer running this that needs to reach ardupilot.org."""
+    res = await asyncio.to_thread(HUB.params.fetch_descriptions)
+    if not res.get("ok"):
+        raise HTTPException(502, res.get("error", "download failed")
+                            + "".join(f"\n{t['url']}: {t['error']}"
+                                      for t in res.get("tried", [])))
+    return res
+
+
 @app.get("/api/params/backups")
 def params_backups() -> Dict[str, Any]:
     return {"dir": str(HUB.params.backup_dir()),
@@ -410,6 +423,146 @@ def params_backup(name: str) -> Dict[str, Any]:
         raise HTTPException(409, "read the parameters from the drone first")
     return dict(HUB.params.compare_file(path.read_text(errors="replace")),
                 file=name)
+
+
+# ───────────────────────── Configure: motor test and RC streaming
+# Everything else the Configure tab does is parameter writes, which go through
+# the Params endpoints above and get the same backup, read-back and refusal
+# while armed. These two are the exceptions: they move motors and they cost
+# link bandwidth.
+MOTOR_TEST_MAX_PCT = 25.0
+MOTOR_TEST_MAX_S = 8.0
+
+
+@app.post("/api/config/motor_test")
+def motor_test(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Spin one motor, named by its place in the frame's test order.
+
+    ArduPilot arms the motors for the duration of this and turns off the
+    throttle, GCS and EKF failsafes while it runs. So: refused during a
+    mission, refused if the aircraft is already armed, and refused unless the
+    request says the propellers are off. Throttle and duration are clamped
+    here as well, because a slip of a decimal point should not become a
+    minute at full power.
+    """
+    if MISSION.active():
+        raise HTTPException(409, "A mission is running.")
+    if not body.get("props_off"):
+        raise HTTPException(400, "the request must confirm the propellers are off")
+    armed, mode, fresh = HUB.state_for_params()
+    if armed:
+        raise HTTPException(409, "the drone is armed. Disarm before testing motors.")
+    if not SIM and not fresh:
+        raise HTTPException(409, "no fresh heartbeat from the flight controller")
+    if not SIM and not HUB.link_ready():
+        raise HTTPException(409, "no MAVLink link to the drone")
+    try:
+        seq = int(body["seq"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, "seq must be a motor test-order number")
+    if not 1 <= seq <= 32:
+        raise HTTPException(400, "seq is out of range")
+    pct = min(MOTOR_TEST_MAX_PCT, max(1.0, float(body.get("throttle_pct", 8))))
+    secs = min(MOTOR_TEST_MAX_S, max(0.5, float(body.get("timeout_s", 2))))
+    BUS.logline("config", f"motor test: spinning test-order motor {seq} at "
+                f"{pct:.0f}% for {secs:.0f} s", "warn")
+    # Recorded before it is sent: ArduPilot arms the motors for the duration,
+    # and the dashboard has to know that this is why, or it reports a bench
+    # test as an aircraft that has armed itself.
+    HUB.note_motor_test(seq, secs)
+    if SIM:
+        return {"ok": True, "seq": seq, "throttle_pct": pct, "timeout_s": secs,
+                "simulated": True}
+    if not HUB.motor_test(seq, pct, secs):
+        HUB.clear_motor_test()
+        raise HTTPException(502, "nothing could be sent to the drone")
+    return {"ok": True, "seq": seq, "throttle_pct": pct, "timeout_s": secs}
+
+
+@app.post("/api/config/motor_test/stop")
+def motor_test_stop() -> Dict[str, Any]:
+    if not SIM:
+        HUB.motor_test_stop()
+    HUB.clear_motor_test()
+    BUS.logline("config", "motor test stopped", "warn")
+    return {"ok": True}
+
+
+@app.post("/api/config/rc_stream")
+def rc_stream(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Turn RC_CHANNELS and SERVO_OUTPUT_RAW on or off. The RC page asks for
+    them while it is open and gives them back when it is not."""
+    on = bool(body.get("on"))
+    if not SIM:
+        HUB.rc_stream(on)
+    return {"ok": True, "on": on}
+
+
+# ───────────────────────── the flight controller's own logs (the Logs tab)
+# These are the `.bin` dataflash logs. They come down the same link the
+# aircraft flies on and a megabyte takes tens of minutes over this radio, so
+# everything here waits for the aircraft to be on the ground and idle.
+def _logs_need_idle_link() -> None:
+    if MISSION.active():
+        raise HTTPException(409, "A mission is flying on this link. Fetch "
+                                 "logs after the landing.")
+
+
+@app.get("/api/logs/fc")
+def fc_logs() -> Dict[str, Any]:
+    """The log list as last heard from the drone, the transfer in progress,
+    and the logs already saved here."""
+    return HUB.logs.snapshot()
+
+
+@app.post("/api/logs/fc/refresh")
+async def fc_logs_refresh() -> Dict[str, Any]:
+    _logs_need_idle_link()
+    res = await asyncio.to_thread(HUB.logs.refresh)
+    if not res.get("ok"):
+        raise HTTPException(409, res.get("error", "could not list the logs"))
+    return res
+
+
+@app.post("/api/logs/fc/{log_id}/download")
+async def fc_log_download(log_id: int) -> Dict[str, Any]:
+    """Start fetching one log. Returns at once; progress arrives on the
+    WebSocket, and what has already arrived is kept if it is stopped."""
+    _logs_need_idle_link()
+    res = await asyncio.to_thread(HUB.logs.start_download, log_id)
+    if not res.get("ok"):
+        raise HTTPException(409, res.get("error", "could not start"))
+    return res
+
+
+@app.post("/api/logs/fc/cancel")
+def fc_log_cancel() -> Dict[str, Any]:
+    res = HUB.logs.cancel()
+    if not res.get("ok"):
+        raise HTTPException(409, res.get("error", "nothing to stop"))
+    return res
+
+
+@app.post("/api/logs/fc/erase")
+async def fc_logs_erase() -> Dict[str, Any]:
+    """Erase every log on the flight controller. Refused while armed."""
+    _logs_need_idle_link()
+    res = await asyncio.to_thread(HUB.logs.erase)
+    if not res.get("ok"):
+        raise HTTPException(409, res.get("error", "not erased"))
+    return res
+
+
+@app.get("/api/logs/files/{name}")
+def fc_log_file(name: str) -> FileResponse:
+    """A log already fetched, for the browser to save."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}\.bin", name):
+        raise HTTPException(404, "no such log")
+    path = (HUB.logs.dir() / name).resolve()
+    if not path.is_file() or path.parent != HUB.logs.dir().resolve():
+        raise HTTPException(404, "no such log")
+    return FileResponse(path, media_type="application/octet-stream",
+                        filename=name)
 
 
 # ───────────────────────── cameras
@@ -489,6 +642,11 @@ async def ws(socket: WebSocket) -> None:
                                 "data": {"mission": MISSION.snapshot(), "log": BUS.recent_log(200),
                                          "telemetry": HUB.telemetry(), "camera": CAMERA.status(),
                                          "params": HUB.params.progress()}})
+        # the log tab's own channel, so a reconnecting browser sees a
+        # transfer that is already running
+        await socket.send_json({"type": "logs", "t": time.time(),
+                                "data": {"transfer": HUB.logs.snapshot()["transfer"],
+                                         "listing": False}})
         while True:
             await socket.send_json(await q.get())
     except (WebSocketDisconnect, RuntimeError):

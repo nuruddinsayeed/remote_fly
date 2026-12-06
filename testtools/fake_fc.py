@@ -22,6 +22,16 @@ be asked for on purpose:
                   clamps a value to a parameter's own limits
 --ignore NAME     never answer a PARAM_SET for NAME at all
 --burst N         PARAM_VALUEs per 100 ms tick (default 12)
+
+Logs (the Logs tab). A few `.bin` logs are offered and served the way
+ArduPilot does, 90 bytes per LOG_DATA, with the same chance to misbehave:
+
+--logs "N:SIZE,..."  the logs to offer (default "41:120000,42:48000")
+--log-drop N      lose every Nth LOG_DATA, so the gaps have to be noticed
+--log-rate N      LOG_DATA messages per 100 ms tick (default 40)
+
+It also answers MAV_CMD_DO_SEND_BANNER with a boot banner, so the board name
+and firmware version can be read the way the dashboard reads them.
 """
 import argparse, math, random, socket, time
 from pymavlink import mavutil
@@ -39,6 +49,16 @@ ap.add_argument("--drop-fill", action="store_true")
 ap.add_argument("--clamp", default="")
 ap.add_argument("--ignore", default="")
 ap.add_argument("--burst", type=int, default=12)
+ap.add_argument("--logs", default="41:120000,42:48000")
+ap.add_argument("--log-drop", type=int, default=5)
+ap.add_argument("--log-rate", type=int, default=40)
+ap.add_argument("--seed", type=int, default=7)
+ap.add_argument("--board", default="MicoAir743v2")
+ap.add_argument("--fw", default="ArduCopter V4.7.1 (3eff1e1a)")
+# a link ArduPilot considers private or unicast: it drops every STATUSTEXT
+# bound for it, including the boot banner, while telemetry and commands
+# carry on working. See GCS::statustext_send_channel_mask().
+ap.add_argument("--mute", action="store_true")
 a = ap.parse_args()
 
 ml = mavutil.mavlink
@@ -61,6 +81,9 @@ def send(m):
 
 
 def say(text, sev=6):
+    if a.mute:                    # a private/unicast link: never leaves the board
+        print("FAKE FC (muted):", text, flush=True)
+        return
     send(mav.statustext_encode(sev, text.encode()[:50]))
     print("FAKE FC:", text, flush=True)
 
@@ -111,7 +134,21 @@ REAL = [("EK3_SRC1_POSXY", 0, 1), ("EK3_SRC1_VELXY", 5, 1), ("EK3_SRC1_POSZ", 2,
         ("FENCE_ENABLE", 1, 1), ("FENCE_ALT_MAX", 1.2, 9), ("FENCE_ACTION", 2, 1),
         ("ARMING_CHECK", 1, 6), ("MOT_THST_HOVER", 0.31, 9), ("MOT_SPIN_ARM", 0.08, 9),
         ("BATT_CAPACITY", 1300, 6), ("GPS_TYPE", 0, 1), ("COMPASS_USE", 1, 1),
-        ("LOG_BITMASK", 180222, 6), ("SCHED_LOOP_RATE", 400, 4), ("ANGLE_MAX", 2000, 6)]
+        ("LOG_BITMASK", 180222, 6), ("SCHED_LOOP_RATE", 400, 4), ("ANGLE_MAX", 2000, 6),
+        ("FRAME_CLASS", 1, 1), ("FRAME_TYPE", 1, 1),
+        ("SERVO1_FUNCTION", 35, 2), ("SERVO2_FUNCTION", 36, 2),
+        ("SERVO3_FUNCTION", 33, 2), ("SERVO4_FUNCTION", 34, 2),
+        ("SERVO_BLH_BDMASK", 15, 6),
+        # motor direction (RVMASK) and the ESC-passthrough fallback
+        ("SERVO_BLH_RVMASK", 0, 6), ("SERVO_BLH_MASK", 0, 6),
+        ("SERVO_BLH_AUTO", 1, 1), ("SERVO_BLH_PORT", 0, 1),
+        ("MOT_PWM_TYPE", 6, 1),
+        ("SERIAL1_PROTOCOL", 2, 2), ("SERIAL1_BAUD", 115, 3), ("SERIAL1_OPTIONS", 0, 3),
+        ("SERIAL2_PROTOCOL", -1, 2), ("SERIAL2_BAUD", 57, 3), ("SERIAL2_OPTIONS", 0, 3),
+        ("SERIAL3_PROTOCOL", 5, 2), ("SERIAL3_BAUD", 230, 3), ("SERIAL3_OPTIONS", 0, 3),
+        ("SERIAL6_PROTOCOL", 2, 2), ("SERIAL6_BAUD", 460, 3), ("SERIAL6_OPTIONS", 0, 3),
+        ("SERIAL7_PROTOCOL", 16, 2), ("SERIAL7_BAUD", 115, 3), ("SERIAL7_OPTIONS", 0, 3),
+        ("MAV1_OPTIONS", 0, 6), ("MAV2_OPTIONS", 2, 6)]
 names, vals, types = [], {}, {}
 for n, v, ty in REAL[:a.params]:
     names.append(n); vals[n] = float(v); types[n] = ty
@@ -154,6 +191,41 @@ def set_param(m):
     send_param(names.index(n), as_list=False)  # the echo, with what was stored
 
 
+# ── the dataflash logs. Content is generated from the offset, so a download
+# can be checked byte for byte without keeping megabytes in memory.
+LOGS = {}
+for part in a.logs.split(","):
+    if ":" in part:
+        n, sz = part.split(":", 1)
+        LOGS[int(n)] = int(sz)
+log_queue = []          # (log_id, ofs) still to send
+log_seq = 0
+rng = random.Random(a.seed)      # seeded, so a run can be repeated
+motor_test_until = 0.0           # ArduPilot arms the motors while a test runs
+lstat = {"list": 0, "data": 0, "sent": 0, "dropped": 0, "erase": 0}
+
+
+def log_bytes(log_id, ofs, n):
+    """Deterministic filler: byte i of log L is (i*7 + L) mod 251."""
+    return bytes(((i * 7 + log_id) % 251) for i in range(ofs, ofs + n))
+
+
+def queue_log(log_id, ofs, count):
+    size = LOGS.get(log_id)
+    if size is None:
+        return
+    end = min(size, ofs + count) if count < 0xFFFFFFFF else size
+    for at in range(ofs, end, 90):
+        log_queue.append((log_id, at))
+
+
+def send_banner():
+    for line in (a.fw, "ChibiOS: 1c2b9a3f",
+                 f"{a.board} 002C0036 32375105 32333533",
+                 "RCOut: DS600:1-8"):
+        say(line)
+
+
 hb_next = 0.0
 while time.time() - t0 < a.seconds:
     now = time.time(); dt, last = now - last, now; t = now - t0
@@ -162,7 +234,11 @@ while time.time() - t0 < a.seconds:
         if alt <= 0.0:
             armed = False
             say("Landed, disarming")
-    if armed and alt <= 0.05 and now - armed_at > 10:
+    if motor_test_until and now >= motor_test_until:
+        motor_test_until = 0.0
+        armed = False
+        say("finished motor test")
+    if armed and not motor_test_until and alt <= 0.05 and now - armed_at > 10:
         armed = False
         say("Disarming: DISARM_DELAY on the ground")
     if now >= hb_next:                   # 1 Hz heartbeat, like ArduPilot
@@ -186,6 +262,26 @@ while time.time() - t0 < a.seconds:
             pstat["dropped"] += 1
             continue
         send_param(i)
+    # log data, the same way: a few per tick, some of them lost
+    for _ in range(max(1, a.log_rate)):
+        if not log_queue:
+            break
+        log_id, ofs = log_queue.pop(0)
+        size = LOGS.get(log_id, 0)
+        n = min(90, size - ofs)
+        if n <= 0:
+            continue
+        log_seq += 1
+        # Random, not every Nth. A strict modulo of a counter lines up with
+        # the re-stream: the ground station asks again for exactly the pieces
+        # that were dropped, and the counter drops exactly those again, so a
+        # correct implementation never finishes. Real loss does not conspire.
+        if a.log_drop > 0 and rng.random() < 1.0 / a.log_drop:
+            lstat["dropped"] += 1
+            continue
+        payload = log_bytes(log_id, ofs, n)
+        send(mav.log_data_encode(log_id, ofs, n, payload + b"\x00" * (90 - n)))
+        lstat["sent"] += 1
     try:
         data, _ = s.recvfrom(4096)
         for m in parser.parse_buffer(data) or []:
@@ -216,8 +312,46 @@ while time.time() - t0 < a.seconds:
                         send_param(names.index(n), as_list=False)
             elif m.get_type() == "PARAM_SET":
                 set_param(m)
+            elif m.get_type() == "COMMAND_LONG" and m.command == 209:
+                # DO_MOTOR_TEST. ArduPilot arms the motors for the duration of
+                # the test and disarms when it ends, which is exactly the
+                # behaviour a ground station has to expect rather than read as
+                # an aircraft arming itself.
+                secs = float(m.param4)
+                if secs <= 0:
+                    motor_test_until = 0.0
+                    armed = False
+                    say("finished motor test")
+                else:
+                    motor_test_until = time.time() + min(secs, 600)
+                    armed, armed_at = True, time.time()
+                    say(f"starting motor test (seq {int(m.param1)})")
+                send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 42428:
+                send_banner()                      # DO_SEND_BANNER
+                send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "LOG_REQUEST_LIST":
+                lstat["list"] += 1
+                ids = sorted(LOGS)
+                if not ids:
+                    send(mav.log_entry_encode(0, 0, 0, 0, 0))
+                for k, n in enumerate(ids):
+                    send(mav.log_entry_encode(n, len(ids), max(ids),
+                                              int(time.time()) - 3600 * (len(ids) - k),
+                                              LOGS[n]))
+            elif m.get_type() == "LOG_REQUEST_DATA":
+                lstat["data"] += 1
+                queue_log(int(m.id), int(m.ofs), int(m.count))
+            elif m.get_type() == "LOG_REQUEST_END":
+                log_queue.clear()
+            elif m.get_type() == "LOG_ERASE":
+                lstat["erase"] += 1
+                LOGS.clear()
+                log_queue.clear()
+                say("Erasing logs")
     except socket.timeout:
         pass
     time.sleep(0.1)
 print("FAKE FC received:", got, flush=True)
 print("FAKE FC parameters:", pstat, flush=True)
+print("FAKE FC logs:", lstat, flush=True)

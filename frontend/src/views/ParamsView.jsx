@@ -160,8 +160,11 @@ export default function ParamsView() {
     }
   }
 
+  // Only while there is something to land. `armed` keeps the last value the
+  // flight controller reported, so a drone that was flying when the link went
+  // stale still shows the button -- but one that was sitting disarmed when it
+  // was unplugged does not, because there is nothing there to land.
   const showLand = !!telemetry?.armed || missionActive
-    || (telemetry?.heartbeat_age_s != null && !telemetry?.state_known)
 
   return (
     <div className={styles.params}>
@@ -172,7 +175,8 @@ export default function ParamsView() {
           onRead={read} onCancel={cancel} />
         <ParamGroups groups={table?.groups || []} total={params.length} group={group}
           staged={attention.size} onGroup={setGroup} />
-        <ParamFiles count={params.length} onStage={onStage} refreshKey={backupKey} notify={notify} />
+        <ParamFiles count={params.length} meta={table?.meta} onStage={onStage}
+          onReload={load} refreshKey={backupKey} notify={notify} />
       </div>
 
       <div className={styles.pCol}>

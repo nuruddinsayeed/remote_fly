@@ -14,7 +14,9 @@ can be cancelled (cancel_land) into a mode that holds altitude by itself.
 from __future__ import annotations
 
 import math
+import os
 import random
+import re
 import socket
 import threading
 import time
@@ -23,6 +25,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from pymavlink import mavutil
 
 from .bus import BUS
+from .logs import LogStore
 from .params import ParamStore
 from .settings import SETTINGS, SIM
 
@@ -52,6 +55,58 @@ STREAMS = {ml.MAVLINK_MSG_ID_HEARTBEAT: 0, ml.MAVLINK_MSG_ID_ATTITUDE: 4,
            ml.MAVLINK_MSG_ID_SYS_STATUS: 1, ml.MAVLINK_MSG_ID_BATTERY_STATUS: 1,
            ml.MAVLINK_MSG_ID_GPS_RAW_INT: 1}
 
+# ───────────── why a flight controller can go silent
+#
+# Every message the flight controller writes for a human -- a mode change, a
+# refused arming and its reason, "EKF3 IMU0 is using GPS" -- is a STATUSTEXT.
+# ArduPilot decides which links may receive one in
+# GCS::statustext_send_channel_mask() (libraries/GCS_MAVLink/GCS.cpp):
+#
+#     (active | streaming)  minus private  minus unicast
+#
+# A link counts as *active* as soon as any MAVLink message has been received
+# on it, and this dashboard sends a GCS heartbeat every second, so its link is
+# always active. That leaves exactly two ways to be cut out of the mask:
+#
+#   * private -- GCS_Common.cpp marks a channel private when MAVn_OPTIONS has
+#     bit 1 set ("don't forward MAVLink to/from"). Before 4.7 that bit lived
+#     in SERIALn_OPTIONS instead, as bit 10.
+#   * unicast -- MAVn_OPTIONS bit 4, struck out of the mask by name.
+#
+# Either one makes the flight controller drop every status message bound for
+# this link, silently, while telemetry and commands keep working normally. So
+# a dashboard that sees no flight-controller messages at all is nearly always
+# looking at one of these two bits, and it is worth saying so out loud rather
+# than leaving the operator to wonder.
+STATUSTEXT_BITS: Dict[str, Dict[int, str]] = {
+    "MAV": {1: "don’t forward MAVLink — this marks the link private",
+            4: "unicast — no unrequested telemetry on this link"},
+    "SERIAL": {10: "don’t forward MAVLink — this marks the link private"},
+}
+OPTION_PARAMS = ([f"MAV{i}_OPTIONS" for i in range(1, 6)]
+                 + [f"SERIAL{i}_OPTIONS" for i in range(0, 9)])
+# A link up this long with not one status message on it is treated as quiet.
+# Long enough that a board still booting, or a link that has only just come
+# up, is never accused. Shortened in tests, which cannot wait half a minute.
+QUIET_AFTER_S = float(os.environ.get("RF_QUIET_AFTER_S", "25"))
+
+
+def statustext_suspects(value_of: Callable[[str], Optional[float]]
+                        ) -> List[Dict[str, Any]]:
+    """The option parameters whose bits would stop status messages reaching
+    this dashboard, given a way to look a parameter's value up."""
+    out: List[Dict[str, Any]] = []
+    for name in OPTION_PARAMS:
+        v = value_of(name)
+        if v is None:
+            continue
+        fam = "MAV" if name.startswith("MAV") else "SERIAL"
+        why = [text for bit, text in STATUSTEXT_BITS[fam].items()
+               if int(v) & (1 << bit)]
+        if why:
+            out.append({"param": name, "value": int(v), "why": why})
+    return out
+
 
 def _blank() -> Dict[str, Any]:
     return {
@@ -68,8 +123,64 @@ def _blank() -> Dict[str, Any]:
         "local": {"x": None, "y": None, "z": None},
         "link": {"rssi": None, "remrssi": None, "rx_packets_s": 0,
                  "drone_addr": None, "mission_attached": False},
+        # what the flight controller says it is, from its boot banner
+        "fc": {"board": None, "vehicle": None, "version": None, "os": None,
+               "git": None},
+        # RC input and servo output, streamed only while the Configure tab's
+        # RC page is open: on this radio they are not worth the bandwidth the
+        # rest of the time
+        "rc": {"channels": [], "rssi": None, "t": None},
+        "servo": {"outputs": [], "t": None},
+        # A motor test arms the motors: ArduPilot does that itself for the
+        # duration. Without knowing a test is what armed them, the dashboard
+        # reads its own bench test as an aircraft in the air -- so the test is
+        # recorded here and the armed state is read in that light.
+        "motor_test": {"until": None, "seq": None, "active": False},
         "statustext": [],
+        # whether the flight controller is saying anything at all, and what
+        # would be stopping it (see STATUSTEXT_BITS)
+        "fc_quiet": {"quiet": False, "lines": 0, "since_s": None,
+                     "last_s": None, "checked": False, "suspects": []},
     }
+
+
+def _banner(text: str, fc: Dict[str, Any], state: Dict[str, Any]) -> None:
+    """Pick the board and the firmware out of ArduPilot's boot banner.
+
+    The banner is the only place the board's name appears; it is not in
+    AUTOPILOT_VERSION and not in any parameter. ArduPilot prints it at boot,
+    and resends it on MAV_CMD_DO_SEND_BANNER, in this order:
+
+        ArduCopter V4.7.1 (3eff1e1a)
+        ChibiOS: 1c2b9a3f
+        MicoAir743v2 002C0036 32375105 32333533
+        RCOut: DS600:1-8
+        IMU0: fast sampling enabled 8.0kHz/1.0kHz
+
+    so the line after the ChibiOS one begins with the board's name. `state`
+    carries that one-line memory between calls.
+    """
+    line = text.strip()
+    if not line:
+        return
+    m = re.match(r"^(Ardu[A-Za-z]+|APM:[A-Za-z]+)\s+[Vv]?(\d+\.\d+(?:\.\d+)?\S*)"
+                 r"(?:\s+\(([0-9a-f]+)\))?", line)
+    if m:
+        fc["vehicle"] = m.group(1).replace("APM:", "Ardu")
+        fc["version"] = m.group(2)
+        fc["git"] = m.group(3)
+        state["after_os"] = False
+        return
+    m = re.match(r"^ChibiOS:\s*(\S+)", line)
+    if m:
+        fc["os"] = m.group(1)
+        state["after_os"] = True          # the next line names the board
+        return
+    if state.get("after_os"):
+        state["after_os"] = False
+        word = line.split()[0]
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_\-]{2,29}", word):
+            fc["board"] = word
 
 
 class MavlinkHub:
@@ -90,6 +201,16 @@ class MavlinkHub:
         self._rx_t0 = time.monotonic()
         self._last_stream_req = 0.0
         self._ack: Dict[int, Tuple[int, float]] = {}
+        # the boot banner: asked for once the link is up, because the board's
+        # name is in no other message
+        self._banner = {"after_os": False, "asked": 0.0, "tries": 0}
+        # status messages from the flight controller: how many have arrived on
+        # this link, when the link came up, and -- if none ever arrive -- which
+        # parameter bits are stopping them (see STATUSTEXT_BITS)
+        self._st: Dict[str, Any] = {"count": 0, "last": None}
+        self._link_up_at: Optional[float] = None
+        self._quiet = {"asked": 0.0, "tries": 0}
+        self._quiet_result: Dict[str, Any] = {"checked": False, "suspects": []}
         # when each group last arrived: during a mission run_mission.py mutes
         # the default streams to save the ELRS link, so some values go stale
         self._seen: Dict[str, float] = {}
@@ -100,6 +221,8 @@ class MavlinkHub:
         # fed from _handle outside this one, so the two can never be taken in
         # both orders.
         self.params = ParamStore(self)
+        # the flight controller's own `.bin` logs (the Logs tab), same rule
+        self.logs = LogStore(self)
         # simulator state
         self._sim = {"alt": 0.0, "yaw": 10.0, "x": 0.0, "y": 0.0, "vx": 0.0,
                      "batt": 16.6, "armed": False, "mode": "STABILIZE",
@@ -187,12 +310,27 @@ class MavlinkHub:
             # must not run while this thread holds the hub's
             self.params.on_param_value(m)
             return
+        if t == "LOG_DATA":
+            self.logs.on_log_data(m)
+            return
+        if t == "LOG_ENTRY":
+            self.logs.on_log_entry(m)
+            return
         fresh = lambda k: now - self._seen.get(k, -1e9) < 2.0
         with self._lock:
             T = self._t
             if t == "HEARTBEAT":
                 if m.get_srcComponent() != 1 or m.type == ml.MAV_TYPE_GCS:
                     return
+                # a link coming up from nothing, or back after a gap long
+                # enough that the board may have rebooted: start the counts
+                # again, and let the banner be asked for afresh
+                if not self._last_hb or now - self._last_hb > 5.0:
+                    self._link_up_at = now
+                    self._st = {"count": 0, "last": None}
+                    self._quiet = {"asked": 0.0, "tries": 0}
+                    self._quiet_result = {"checked": False, "suspects": []}
+                    self._banner = {"after_os": False, "asked": 0.0, "tries": 0}
                 self._last_hb = now
                 self._target = (m.get_srcSystem(), m.get_srcComponent())
                 T["sysid"] = m.get_srcSystem()
@@ -254,16 +392,65 @@ class MavlinkHub:
                 T["link"]["rssi"], T["link"]["remrssi"] = m.rssi, m.remrssi
             elif t == "COMMAND_ACK":
                 self._ack[m.command] = (m.result, now)
+            elif t == "RC_CHANNELS":
+                T["rc"] = {"channels": [getattr(m, f"chan{i}_raw", 0)
+                                        for i in range(1, 17)],
+                           "count": int(getattr(m, "chancount", 0)),
+                           "rssi": None if m.rssi in (0, 255) else
+                                   round(m.rssi * 100 / 254),
+                           "t": time.time()}
+            elif t == "SERVO_OUTPUT_RAW":
+                T["servo"] = {"outputs": [getattr(m, f"servo{i}_raw", 0)
+                                          for i in range(1, 17)],
+                              "t": time.time()}
+            elif t == "AUTOPILOT_VERSION":
+                # a fallback for the version when the banner was missed; it
+                # carries no board name, which is why the banner is asked for
+                v = m.flight_sw_version
+                if v and not T["fc"]["version"]:
+                    T["fc"]["version"] = f"{(v >> 24) & 0xff}.{(v >> 16) & 0xff}.{(v >> 8) & 0xff}"
             elif t == "STATUSTEXT":
                 text = m.text if isinstance(m.text, str) else m.text.decode(errors="replace")
+                text = text.strip("\x00")
+                _banner(text, T["fc"], self._banner)
                 T["statustext"] = (T["statustext"] + [{"t": time.time(), "severity": m.severity,
-                                                       "text": text.strip("\x00")}])[-8:]
-                BUS.logline("fc", text.strip("\x00"), "warn" if m.severity <= 4 else "info")
+                                                       "text": text}])[-8:]
+                self._st["count"] += 1
+                self._st["last"] = now
+                BUS.logline("fc", text, "warn" if m.severity <= 4 else "info")
+
+    def note_motor_test(self, seq: int, secs: float) -> None:
+        """A motor test has just been asked for, and it will arm the motors
+        for about this long."""
+        with self._lock:
+            self._t["motor_test"] = {"until": time.time() + float(secs) + 1.0,
+                                     "seq": int(seq), "active": True}
+
+    def clear_motor_test(self) -> None:
+        with self._lock:
+            self._t["motor_test"] = {"until": None, "seq": None, "active": False}
 
     def telemetry(self) -> Dict[str, Any]:
         now = time.monotonic()
         with self._lock:
             T = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self._t.items()}
+            mt = T.get("motor_test") or {}
+            mt["active"] = bool(mt.get("until") and time.time() < mt["until"])
+            T["motor_test"] = mt
+            up, st = self._link_up_at, self._st
+            # One message from the board disproves the suspicion outright --
+            # whichever link those bits are set on, it is not this one -- so
+            # the finding is reported only while nothing has been heard.
+            found = self._quiet_result if not st["count"] else {"checked": False,
+                                                                "suspects": []}
+            T["fc_quiet"] = {
+                "quiet": bool(not SIM and up and not st["count"]
+                              and now - up >= QUIET_AFTER_S),
+                "lines": st["count"],
+                "since_s": round(now - up, 1) if up else None,
+                "last_s": round(now - st["last"], 1) if st["last"] else None,
+                **found,
+            }
             if not SIM:
                 age = now - self._last_hb if self._last_hb else None
                 T["heartbeat_age_s"] = round(age, 2) if age is not None else None
@@ -320,7 +507,84 @@ class MavlinkHub:
                         self._send(self._enc.command_long_encode(
                             sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
                             mid, int(1e6 / hz), 0, 0, 0, 0, 0))
+            self._ask_banner(now)
+            self._check_quiet(now)
             time.sleep(1.0)
+
+    def _check_quiet(self, now: float) -> None:
+        """Work out why the flight controller is saying nothing.
+
+        Only runs when the link has been up a while and not one status message
+        has arrived on it -- the case where something really is wrong. It then
+        asks for the dozen option parameters by name (a few small packets,
+        three times at most) and grades them against STATUSTEXT_BITS. The
+        answers land in the parameter table through the ordinary PARAM_VALUE
+        path, so this never has to wait for them: it grades whatever has come
+        back so far, every second, and the answer sharpens as they arrive.
+        """
+        if SIM or not self._last_hb or self._mission_addr:
+            return
+        if self.params.busy():        # a full read or write owns the link
+            return
+        with self._lock:
+            heard, up = self._st["count"], self._link_up_at
+        if heard:
+            # The board is talking after all, so whatever those bits are set
+            # on, it is not this link: drop the accusation rather than leave
+            # a parameter named for a fault that has disproved itself.
+            if self._quiet_result["suspects"] or self._quiet_result["checked"]:
+                with self._lock:
+                    self._quiet_result = {"checked": False, "suspects": []}
+            return
+        if not up or now - up < QUIET_AFTER_S:
+            return
+        q = self._quiet
+        if q["tries"] < 3 and now - q["asked"] >= 6.0:
+            q["asked"], q["tries"] = now, q["tries"] + 1
+            for name in OPTION_PARAMS:
+                self.param_request_read_name(name)
+            if q["tries"] == 1:
+                BUS.logline("safety", "No messages from the flight controller since the "
+                            "link came up. Checking whether this link is allowed to "
+                            "carry them.", "warn")
+        # grade outside the hub's lock: params.get() takes the store's
+        sus = statustext_suspects(
+            lambda n: (lambda p: p.value if p else None)(self.params.get(n)))
+        # finding a culprit settles it; otherwise give the answers time to
+        # arrive before saying the link has been cleared
+        done = bool(sus) or bool(q["tries"] and now - q["asked"] >= 2.0)
+        with self._lock:
+            was = self._quiet_result.get("suspects")
+            self._quiet_result = {"checked": done, "suspects": sus}
+        if sus and was != sus:
+            names = ", ".join(s["param"] for s in sus)
+            BUS.logline("safety", f"{names} stops the flight controller sending status "
+                        "messages to this link. Configure → Ports can clear it.", "error")
+
+    def _ask_banner(self, now: float) -> None:
+        """Ask the flight controller to say what it is. The board's name is
+        only ever printed in the boot banner, which has usually scrolled past
+        before the dashboard connects, so it is asked for again -- a few
+        times, then left alone, because some builds do not answer."""
+        if SIM or not self._last_hb or self._mission_addr:
+            return
+        with self._lock:
+            have = self._t["fc"]["board"] and self._t["fc"]["version"]
+        b = self._banner
+        if have or b["tries"] >= 5 or now - b["asked"] < 6.0:
+            return
+        b["asked"], b["tries"] = now, b["tries"] + 1
+        sysid, comp = self._target
+        self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_DO_SEND_BANNER, 0, 0, 0, 0, 0, 0, 0, 0))
+        self._send(self._enc.command_long_encode(      # version, as a fallback
+            sysid, comp, ml.MAV_CMD_REQUEST_MESSAGE, 0,
+            ml.MAVLINK_MSG_ID_AUTOPILOT_VERSION, 0, 0, 0, 0, 0, 0))
+
+    def identity(self) -> Dict[str, Any]:
+        """What the flight controller says it is."""
+        with self._lock:
+            return dict(self._t["fc"])
 
     # ───────────── emergency landing
     def _state(self) -> Tuple[bool, Optional[str], bool]:
@@ -582,6 +846,74 @@ class MavlinkHub:
             sysid, comp, name.encode("ascii", "replace")[:16], float(value),
             int(ptype)))
 
+    # ───────────── the Configure tab
+    def rc_stream(self, on: bool, hz: float = 5.0) -> bool:
+        """Start or stop RC_CHANNELS and SERVO_OUTPUT_RAW.
+
+        These are only wanted while someone is watching the RC page. On an
+        ELRS link they are expensive enough to be worth turning off again,
+        which is why this is a switch rather than a line in STREAMS.
+        """
+        sysid, comp = self._target
+        every = int(1e6 / hz) if on else -1          # -1 stops the message
+        ok = True
+        for mid in (ml.MAVLINK_MSG_ID_RC_CHANNELS,
+                    ml.MAVLINK_MSG_ID_SERVO_OUTPUT_RAW):
+            ok = self._send(self._enc.command_long_encode(
+                sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                mid, every, 0, 0, 0, 0, 0)) and ok
+        if not on:
+            with self._lock:
+                self._t["rc"] = {"channels": [], "rssi": None, "t": None}
+                self._t["servo"] = {"outputs": [], "t": None}
+        return ok
+
+    def motor_test(self, seq: int, throttle_pct: float, timeout_s: float
+                   ) -> bool:
+        """Spin one motor, by its place in the frame's test order.
+
+        ArduPilot arms the motors for the duration and turns off the throttle,
+        GCS and EKF failsafes while it runs, so this is only ever sent with
+        the propellers off and the aircraft already disarmed. The caller
+        enforces that; this only sends.
+        """
+        sysid, comp = self._target
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_DO_MOTOR_TEST, 0,
+            int(seq),            # which motor, in the frame's test order
+            0,                   # throttle type 0 = percent
+            float(throttle_pct),
+            float(timeout_s),
+            0,                   # one motor, not a sequence
+            0, 0))
+
+    def motor_test_stop(self) -> bool:
+        """End the test now: a zero timeout stops it on the next output."""
+        sysid, comp = self._target
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_DO_MOTOR_TEST, 0, 1, 0, 0.0, 0.0, 0, 0, 0))
+
+    # ───────────── the flight controller's logs (the Logs tab)
+    def log_request_list(self, start: int = 0, end: int = 0xFFFF) -> bool:
+        sysid, comp = self._target
+        return self._send(self._enc.log_request_list_encode(
+            sysid, comp, int(start), int(end)))
+
+    def log_request_data(self, log_id: int, ofs: int, count: int) -> bool:
+        """A byte range of one log. ArduPilot streams it back as LOG_DATA in
+        90-byte pieces; LogStore keeps track of which arrived."""
+        sysid, comp = self._target
+        return self._send(self._enc.log_request_data_encode(
+            sysid, comp, int(log_id), int(ofs), int(count)))
+
+    def log_request_end(self) -> bool:
+        sysid, comp = self._target
+        return self._send(self._enc.log_request_end_encode(sysid, comp))
+
+    def log_erase(self) -> bool:
+        sysid, comp = self._target
+        return self._send(self._enc.log_erase_encode(sysid, comp))
+
     # ───────────── simulator
     def sim_progress(self) -> float:
         return self._sim["progress"]
@@ -649,6 +981,8 @@ class MavlinkHub:
                                  "yaw_deg": s["yaw"]}
                 T["gps"] = {"fix_type": 1, "fix_label": "no fix", "satellites": 4,
                             "lat": None, "lon": None, "hdop": None}
+                T["fc"] = {"board": "MicoAir743v2", "vehicle": "ArduCopter",
+                           "version": "4.7.1", "os": "simulated", "git": None}
                 T["local"] = {"x": round(s["x"], 2), "y": 0.0, "z": -round(s["alt"], 2)}
                 T["link"].update(rssi=random.randint(160, 190), rx_packets_s=38.0)
             time.sleep(dt)

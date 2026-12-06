@@ -45,20 +45,43 @@
 .status { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; overflow: hidden; }
 .clock { color: var(--text-2); font-size: 13px; padding-left: 6px; }
 
+/* the flight controller's own identity: reference, not live state, so it is
+   the first thing dropped when the bar runs out of room */
+.fc { display: flex; align-items: center; gap: 6px; flex: none; }
+.fc:empty { display: none; }
+.board {
+  padding: 3px 9px; border-radius: 999px;
+  background: var(--live-soft); border: 1px solid rgba(61, 214, 245, 0.3);
+  color: var(--live); font-size: 11.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fw {
+  padding: 3px 9px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line-2);
+  color: var(--text-2); font-size: 11.5px; white-space: nowrap;
+}
+
 .arm { flex: none; }
 
-@media (max-width: 1280px) {
-  .status > :nth-child(3) { display: none; }
+/* The status row sheds items as it narrows. The indices count the flight
+   controller's identity as the first child, which is why it is always in the
+   markup even when it is empty. */
+/* six tabs now, so the status row gives way sooner */
+@media (max-width: 1680px) {
+  .status > :nth-child(4) { display: none; }      /* mission */
 }
-@media (max-width: 1080px) {
+@media (max-width: 1480px) {
   .clock { display: none; }
-  .status > :nth-child(2) { display: none; }
+  .status > :nth-child(3) { display: none; }      /* mode */
+}
+@media (max-width: 1280px) {
+  .fc { display: none; }
 }
 @media (max-width: 1000px) {
   .tabs { display: none; }           /* the bottom bar takes over: tabs + LAND */
 }
 @media (max-width: 760px) {
-  .status > :not(:first-child) { display: none; }
+  .status > :not(:nth-child(2)) { display: none; }   /* the link, and no more */
   .brandText span { display: none; }
   .bar { gap: 10px; padding: 0 12px; }
 }

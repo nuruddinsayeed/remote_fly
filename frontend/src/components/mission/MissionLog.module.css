@@ -52,3 +52,18 @@
   .line { grid-template-columns: 58px 1fr; }
   .src { display: none; }
 }
+
+/* the flight controller is not sending status messages at all: why, and
+   where to fix it (see components/config/statustext.js) */
+.quiet {
+  margin: 0 10px 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+  background: rgba(239, 68, 68, 0.09);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+.quiet strong { color: #fca5a5; font-weight: 700; }
+.quiet .mono { color: var(--warn); }

@@ -64,6 +64,21 @@
   gap: var(--gap);
   align-items: start;
 }
+/* Logs: the transfer and what has been fetched on the left, the flight
+   controller's list on the right. Same shape as Params. */
+.logs {
+  display: grid;
+  grid-template-columns: minmax(258px, 330px) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+/* Configure: the section rail on the left, the section itself on the right */
+.config {
+  display: grid;
+  grid-template-columns: minmax(170px, 196px) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
 .pCol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .pSide {
   position: sticky;
@@ -104,6 +119,8 @@
   .mission, .setup { grid-template-columns: 1fr; }
   /* one column, and the table first: on a phone the parameters are the point,
      and the empty state carries its own Read button when there are none yet */
-  .params { display: flex; flex-direction: column; }
+  .params, .logs { display: flex; flex-direction: column; }
+  /* the section rail becomes a scrolling strip above the section */
+  .config { grid-template-columns: 1fr; }
   .pSide { position: static; max-height: none; overflow: visible; order: 2; }
 }

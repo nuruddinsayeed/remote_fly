@@ -247,6 +247,95 @@ The profiles are stored in `backend/settings.json`.
 
 ---
 
+## Configure flight controller
+
+**Configure** is a friendlier way to reach the parameters that set an aircraft
+up. It is not a second way to change them: every control stages a value, and
+the bar at the bottom writes it through the same path as the Params tab —
+backed up first, confirmed by the flight controller's own echo, refused while
+armed. **Every control shows the parameter it writes**, next to the label, so
+a friendly name never hides what is actually changing.
+
+**It follows the firmware, not a fixed spelling.** ArduPilot renames
+parameters between releases: 4.7 turned `PSC_POSZ_P` into `PSC_D_POS_P`,
+`PSC_VELXY_*` into `PSC_NE_VEL_*`, `RTL_ALT` into `RTL_ALT_M`,
+`PILOT_SPEED_UP` into `PILOT_SPD_UP` and `WPNAV_SPEED` into `WPNAV_SPD`. Each
+page here is written against a *setting*, and every spelling that setting has
+had is listed in `components/config/paramNames.js`; at runtime the first one
+the aircraft actually reports wins, and the field shows that name. It works in
+both directions, so the same page serves a 4.6 board and a 4.7 one. A setting
+that is genuinely absent says so quietly and names the spellings it looked
+for — adding a newly renamed parameter is one line in that file.
+
+Sections down the left:
+
+- **Frame type** — `FRAME_CLASS` and `FRAME_TYPE`, as pictures. The diagrams
+  are generated from ArduPilot's own motor table (`AP_MotorsMatrix.cpp`): each
+  motor at its real angle from the nose, numbered as the firmware numbers it,
+  with an arrow for which way its propeller turns. Nothing is traced from a
+  screenshot, so frames nobody has drawn still come out right.
+- **Motors** — ESC protocol, bidirectional DShot, and the `SERVOn_FUNCTION`
+  table with its live output values. **Motor test** spins one motor at a time,
+  behind a propellers-off confirmation; throttle is clamped to 25% and eight
+  seconds here, whatever is asked for. **Guided mapping** spins each motor in
+  turn, you click the propeller that actually moved, and the correct
+  `SERVOn_FUNCTION` set is worked out and staged — no wire tracing. The
+  arithmetic is in `components/config/motors.js` and is unit-tested.
+  Note that a motor test arms the motors and turns off the throttle, GCS and
+  estimator failsafes while it runs: that is ArduPilot's behaviour, and the
+  page says so. The backend records that a test was asked for, so the
+  dashboard can tell its own bench test apart from an aircraft arming to fly —
+  without that it hid the test controls and told the operator to disarm the
+  thing its own Spin button had just armed. Arming for real still blocks the
+  test, and still raises the emergency-landing button; a motor test does
+  neither.
+- **Motor direction** — ArduPilot can reverse a motor the way Betaflight does,
+  with no rewiring: `SERVO_BLH_RVMASK` is a bitmask of channels whose ESCs are
+  told to run backwards, sent over DShot at startup. The bits are output
+  channels rather than motor numbers, so the rows here are motors, each
+  resolved through `SERVOn_FUNCTION` to the channel that actually drives it —
+  on a board where motor 1 sits on CH3, ticking motor 1 sets bit 2. Each row
+  shows the direction the frame expects and what a tick would change it to,
+  with a Spin button to check. Two conditions, both stated on the page:
+  `MOT_PWM_TYPE` must be DShot (ArduPilot ANDs the mask with the digital
+  outputs), and the board has to be rebooted, because the command only goes
+  out at boot.
+- **ESC passthrough** — the fallback when the ESCs are not on DShot:
+  `SERVO_BLH_AUTO`, `SERVO_BLH_MASK` and `SERVO_BLH_PORT` bridge them to
+  BLHeliSuite, ESC Configurator or AM32 over USB so direction can be set in
+  the ESC itself.
+- **RC input** — live channel bars, the six flight-mode slots with the band
+  each one answers to, and `RCn_OPTION` for the auxiliary switches.
+  `RC_CHANNELS` is streamed only while this page is open; on an ELRS link it
+  is not worth the bandwidth otherwise.
+- **Ports** — every `SERIALn` with protocol, baud and options. A port set to
+  MAVLink is tagged with its MAVLink channel number, and on 4.7 and later it
+  also gets `MAVn_OPTIONS`, where the MAVLink-specific bits moved. Thirteen
+  port-option bits times eight ports is not what anyone opens this page to
+  read, so each set folds behind a button showing how many bits are set.
+
+  Two of those bits are flagged in red, because they do more than their names
+  suggest. ArduPilot chooses which links may receive a status message in
+  `GCS::statustext_send_channel_mask()`: `(active | streaming)`, minus private
+  links, minus unicast ones. A link counts as active as soon as any MAVLink
+  message arrives on it, and the dashboard sends a GCS heartbeat every second,
+  so its link always qualifies — which leaves exactly two ways to be cut out.
+  `MAVn_OPTIONS` bit 1, "don't forward MAVLink", marks the channel private
+  (`SERIALn_OPTIONS` bit 10 before 4.7); bit 4 is unicast. Either one stops
+  every mode change and every pre-arm reason reaching the dashboard, silently,
+  while telemetry, commands and parameter reads carry on working normally.
+  The page says so and offers to clear the bit, leaving the others alone.
+- **Auto tuning** — propeller diameter, cell count and chemistry produce a
+  starting tune the way ArduPilot's tuning guide derives one. It previews the
+  changes before staging them. It is a first-hover set, not a tune: fly it,
+  then use AUTOTUNE.
+- **EKF** — all three `EK3_SRCn` source sets, the noise and gate settings, with
+  the firmware's own option names and every parameter named.
+- **Fail safe** — radio and ground-station failsafes, battery monitor and
+  thresholds, RTL, fence and arming checks.
+
+---
+
 ## Parameters
 
 **Params** reads the flight controller's own parameter table, shows what each
@@ -297,12 +386,74 @@ directly, so a file and a hand-typed value go through the same confirmation. It
 reports what matched, what is not on this flight controller, and any line it
 could not read.
 
-**Descriptions.** Built in are the parameters this aircraft is tuned on: the
-EKF3 sources, optical flow, rangefinders, the inertial sensors, the attitude and
-position loops, the fence, the failsafes, motors and battery. Everything else
-shows its group and value. For the firmware's own description of all ~1100,
-point **Setup › Flight stack › Parameter descriptions** at the `apm.pdef.xml`
-that came with the firmware. Nothing is ever downloaded.
+**Bitmasks.** A bitmask parameter shows a checkbox per bit under its row,
+always, and the number stays editable beside them. Tick a box and the number
+changes; type a number and the boxes follow. They are two views of one value,
+so they cannot disagree.
+
+**Descriptions.** Every row has an ⓘ that opens the parameter's description,
+its options, its range and its type, with a link to ArduPilot's own
+documentation for it.
+
+Built in are the parameters this aircraft is tuned on: the EKF3 sources,
+optical flow, rangefinders, the inertial sensors, the attitude and position
+loops, the fence, the failsafes, motors and battery. For every other
+parameter — about 1150 of the 1271 on a 4.7 board — press **Get descriptions**
+in Parameter files. The backend downloads ArduPilot's own definitions and
+keeps them, so it is the computer running the dashboard that needs the
+internet, not the drone, and it is done once:
+
+1. `firmware.ardupilot.org/<vehicle>/stable-<version>/<board>/apm.pdef.xml.gz`,
+   which is the exact build on the aircraft — the board and version come from
+   its boot banner;
+2. failing that, `autotest.ardupilot.org/Parameters/<vehicle>/apm.pdef.json.xz`.
+
+Where ArduPilot's text and the built-in note differ, both are shown: the
+firmware's description first, then what the parameter means on this aircraft.
+A file can also be named by hand in **Setup › Flight stack › Parameter
+descriptions**, which takes precedence; `.xml`, `.json`, `.gz` and `.xz` all
+work.
+
+---
+
+## Logs
+
+**Logs** fetches the flight controller's own `.bin` dataflash logs — the IMU,
+estimator and vibration data the ground-station log does not carry, and what
+the analysis tools in `drone_agent/tools/` read.
+
+**It is slow, and the tab says so.** A log arrives 90 bytes per message over
+the same ELRS link the aircraft flies on. Measured rate and a time estimate
+are on screen from the first seconds; for a whole flight's log the SD card is
+faster, and short logs are fine over the air.
+
+**Stopping and resuming.** A transfer can be stopped at any point and what
+arrived is kept. Fetching the same log again carries on from the gaps.
+
+**Lost messages.** Each `LOG_DATA` says which offset it carries, so the gaps
+are known exactly. When the stream goes quiet the transfer asks again from the
+first gap onwards — ArduPilot keeps one pending transfer at a time, so asking
+for several ranges at once would leave only the last one in effect. Each pass
+recovers most of what the previous one lost. A log is only called complete
+when every byte is present: a `.bin` with a hole in it is a corrupt log, not a
+short one.
+
+**Where they go.** `backend/logs/<board>_<id>_<date>.bin` on the computer
+running the backend, with a Save button to pull one into the browser.
+
+**Erasing** is two clicks and is refused while the drone is armed, as
+downloading is.
+
+**The live log panel is a different thing.** The panel beside the video on the
+Flight tab carries what is happening now, including everything the flight
+controller says about itself — mode changes, the reason an arming was refused
+— under the `FC` filter. Those are MAVLink `STATUSTEXT` messages, and
+ArduPilot will not send them to a link it has been told to treat as private or
+unicast. When none have arrived since the link came up, the dashboard reads
+the `MAVn_OPTIONS` and `SERIALn_OPTIONS` parameters by name, works out which
+bit is responsible, and says so in the panel instead of simply looking empty.
+See the **Ports** notes under *Configure flight controller* for the two bits
+and why they do it.
 
 ## Cameras per operating system
 
@@ -367,6 +518,14 @@ audio to an online service, so it is not local.
 | GET | `/api/params/export` | The table as a `.param` file |
 | POST | `/api/params/compare` | What a `.param` file would change (writes nothing) |
 | GET | `/api/params/backups` · `/{name}` | The automatic pre-write backups · what one would change |
+| POST | `/api/params/descriptions` | Download ArduPilot's own parameter definitions for the connected firmware |
+| GET | `/api/logs/fc` | The flight controller's log list, the transfer in progress, and the logs already fetched |
+| POST | `/api/logs/fc/refresh` | Ask the flight controller for its log list |
+| POST | `/api/logs/fc/{id}/download` · `/cancel` | Start · stop fetching one log (what arrived is kept) |
+| POST | `/api/logs/fc/erase` | Erase every log on the flight controller (refused while armed) |
+| GET | `/api/logs/files/{name}` | A fetched log, for the browser to save |
+| POST | `/api/config/motor_test` · `/stop` | Spin one motor by its frame test-order number; refused while armed or without a propellers-off confirmation, throttle and duration clamped |
+| POST | `/api/config/rc_stream` | Start or stop RC_CHANNELS and SERVO_OUTPUT_RAW |
 | GET | `/api/cameras?os=&probe=` | Camera discovery |
 | POST | `/api/camera/select` | Open a camera (`index` or `null`) |
 | GET | `/api/camera/stream.mjpg` · `/snapshot.jpg` | Live video |
@@ -382,7 +541,9 @@ audio to an online service, so it is not local.
 | Camera discovery, capture, MJPEG | `backend/app/cameras.py` |
 | MAVLink relay, telemetry, arm/disarm, emergency LAND and its cancel, simulator | `backend/app/mavlink_link.py` |
 | Parameter read, verified write, `.param` files, backups | `backend/app/params.py` |
-| What a parameter means: groups, units, options, `apm.pdef.xml` | `backend/app/params_meta.py` |
+| What a parameter means: groups, units, options, `apm.pdef` and its download | `backend/app/params_meta.py` |
+| Flight-controller log list, download with gap-filling, erase | `backend/app/logs.py` |
+| Frame layouts from ArduPilot's motor table, motor mapping arithmetic | `frontend/src/components/config/frames.js`, `motors.js` |
 | Drone profiles and calibration files | `backend/app/drones.py` |
 | Quick missions | `backend/app/quick.py` |
 | Mission execution and progress | `backend/app/mission.py`, `backend/mission_runner.py` |
@@ -451,7 +612,34 @@ These were tested on Linux:
   itself; review-then-write; the written state read back; the layout and the
   staged-changes bar at phone width.
 
+- **Motor direction and the quiet link** (`testtools/test_quiet.py`, 37 unit
+  checks; `testtools/test_quiet_live.py`, 15 over a real MAVLink socket;
+  `shots/direction.js`, 21 in a browser; `shots/quietbanner.js`, 8 — all
+  passing):
+  - which `MAVn_OPTIONS` and `SERIALn_OPTIONS` bits silence `STATUSTEXT`, and
+    which neighbouring bits must not be mistaken for them (`SERIALn` bit 1 is
+    InvertTX, bit 4 a pull-down — neither is ours);
+  - clearing a bit leaves every other bit in the word untouched;
+  - the backend and frontend copies of that table agree, checked by reading
+    both;
+  - a flight controller that never sends a `STATUSTEXT` — heartbeats,
+    telemetry and command acks all normal — is noticed after the window,
+    the option parameters are fetched by name without a full table read, and
+    `MAV2_OPTIONS = 2` is named as the reason, in the Logs panel and on the
+    Ports page;
+  - one message from the board drops the accusation again, since the bits are
+    then evidently set on some other link;
+  - reversing motor 1 on a board where motor 1 sits on CH3 sets bit 2 of
+    `SERVO_BLH_RVMASK`, not bit 0 — written and read back from the flight
+    controller;
+  - the Motor direction section sits after Motor test, names the parameter it
+    writes, and says a reboot is needed; ESC passthrough is offered behind a
+    propellers-off warning.
+
 Not yet tested:
+- motor reversal against real ESCs: `SERVO_BLH_RVMASK` is written, read back
+  and shown correctly, but whether a given ESC honours the DShot reverse
+  command has only been checked against the fake flight controller;
 - the real drone, including the Params tab against the real flight controller;
 - a real capture card through the dashboard;
 - the microphone in a browser;

@@ -358,6 +358,7 @@ class ParamStore:
         from . import params_meta as meta
 
         pdef = self._pdef_table()
+        vehicle = self._link.identity().get("vehicle")
         with self._lock:
             params = sorted(self._p.values(), key=lambda p: p.name)
             prog = self._prog.to_json()
@@ -371,32 +372,61 @@ class ParamStore:
             row = p.to_json()
             row["group"] = info["group"]
             for key in ("desc", "unit", "range", "values", "bits", "reboot",
-                        "step"):
+                        "step", "human", "readonly", "note"):
                 if key in info:
                     row[key] = (list(info[key]) if key == "range"
                                 else info[key])
+            row["docs"] = meta.docs_url(p.name, info, vehicle)
             out.append(row)
+        described = sum(1 for r in out if r.get("desc"))
         return {"progress": prog, "params": out,
                 "groups": [{"name": k, "count": v}
                            for k, v in sorted(groups.items())],
                 "meta": {"source": self._pdef_note or
                          "built-in descriptions for the parameters this "
                          "aircraft is tuned on; others show their group and "
-                         "value", "pdef_count": len(pdef)},
+                         "value",
+                         "pdef_count": len(pdef), "described": described,
+                         "downloaded": bool(meta.cached_pdef(self.meta_dir())),
+                         "vehicle": vehicle},
                 "writable": self.writable()}
 
+    def meta_dir(self) -> Path:
+        return SETTINGS_FILE.parent / "param_meta"
+
     def _pdef_table(self) -> Dict[str, Dict[str, Any]]:
-        """ArduPilot's own definitions, re-read when the operator changes the
-        path in Setup."""
+        """ArduPilot's own definitions: the file named in Setup if there is
+        one, otherwise whatever was downloaded here. Re-read when either
+        changes."""
         from . import params_meta as meta
 
         path = str((SETTINGS.get().get("params") or {}).get("pdef_file", ""))
+        path = path or (meta.cached_pdef(self.meta_dir()) or "")
         if path != self._pdef_from:
-            self._pdef, self._pdef_note = meta.load_pdef(path)
+            self._pdef, self._pdef_note = meta.load_any(path)
             self._pdef_from = path
             if self._pdef_note:
                 BUS.logline("params", self._pdef_note)
         return self._pdef
+
+    def fetch_descriptions(self) -> Dict[str, Any]:
+        """Download ArduPilot's definitions for the aircraft that is actually
+        connected, and use them from here on."""
+        from . import params_meta as meta
+
+        fc = self._link.identity()
+        BUS.logline("params", "downloading ArduPilot's parameter descriptions"
+                    + (f" for {fc.get('vehicle')} {fc.get('version')} on "
+                       f"{fc.get('board')}" if fc.get("board") else ""))
+        res = meta.fetch_pdef(self.meta_dir(), fc.get("vehicle"),
+                              fc.get("version"), fc.get("board"))
+        if res.get("ok"):
+            self._pdef_from = "__unread__"      # pick the new file up
+            self._pdef_table()
+            BUS.logline("params", f"{res['note']} (from {res['url']})")
+        else:
+            BUS.logline("params", res.get("error", "download failed"), "error")
+        return res
 
     def get(self, name: str) -> Optional[Param]:
         with self._lock:
@@ -734,13 +764,13 @@ def sim_table() -> List[Tuple[str, float, int]]:
         ("FLOW_POS_Z", 0.02, 9), ("FLOW_ADDR", 0, 1),
         # rangefinders
         ("RNGFND1_TYPE", 7, 1), ("RNGFND1_ORIENT", 25, 1),
-        ("RNGFND1_MIN_CM", 5, 3), ("RNGFND1_MAX_CM", 800, 3),
+        ("RNGFND1_MIN", 0.05, 9), ("RNGFND1_MAX", 8.0, 9),
         ("RNGFND1_GNDCLEAR", 10, 1), ("RNGFND1_ADDR", 0, 1),
         ("RNGFND1_POS_X", 0.0, 9), ("RNGFND1_POS_Y", 0.0, 9),
         ("RNGFND1_POS_Z", 0.02, 9), ("RNGFND1_OFFSET", 0.0, 9),
         ("RNGFND1_SCALING", 1.0, 9),
         ("RNGFND2_TYPE", 0, 1), ("RNGFND2_ORIENT", 0, 1),
-        ("RNGFND2_MIN_CM", 10, 3), ("RNGFND2_MAX_CM", 1500, 3),
+        ("RNGFND2_MIN", 0.1, 9), ("RNGFND2_MAX", 15.0, 9),
         # inertial sensors
         ("INS_ACCEL_FILTER", 20, 1), ("INS_GYRO_FILTER", 42, 1),
         ("INS_USE", 1, 1), ("INS_USE2", 1, 1), ("INS_USE3", 0, 1),
@@ -765,16 +795,16 @@ def sim_table() -> List[Tuple[str, float, int]]:
         ("ATC_THR_MIX_MIN", 0.12, 9), ("ATC_THR_MIX_MAX", 0.5, 9),
         ("ANGLE_MAX", 2000, 6),
         # position control and navigation
-        ("PSC_POSXY_P", 1.0, 9), ("PSC_VELXY_P", 2.0, 9),
-        ("PSC_VELXY_I", 1.0, 9), ("PSC_VELXY_D", 0.25, 9),
-        ("PSC_POSZ_P", 1.0, 9), ("PSC_VELZ_P", 5.0, 9),
-        ("PSC_ACCZ_P", 0.35, 9), ("PSC_ACCZ_I", 0.7, 9),
+        ("PSC_NE_POS_P", 1.0, 9), ("PSC_NE_VEL_P", 2.0, 9),
+        ("PSC_NE_VEL_I", 1.0, 9), ("PSC_NE_VEL_D", 0.25, 9),
+        ("PSC_D_POS_P", 1.0, 9), ("PSC_D_VEL_P", 5.0, 9),
+        ("PSC_D_ACC_P", 0.35, 9), ("PSC_D_ACC_I", 0.7, 9),
         ("PSC_ANGLE_MAX", 15, 9),
-        ("WPNAV_SPEED", 80, 9), ("WPNAV_SPEED_UP", 60, 9),
-        ("WPNAV_SPEED_DN", 40, 9), ("WPNAV_ACCEL", 80, 9),
-        ("WPNAV_ACCEL_Z", 100, 9), ("WPNAV_RADIUS", 30, 9),
-        ("PILOT_SPEED_UP", 60, 6), ("PILOT_SPEED_DN", 40, 6),
-        ("PILOT_ACCEL_Z", 100, 6), ("PILOT_TKOFF_ALT", 80, 9),
+        ("WPNAV_SPD", 80, 9), ("WPNAV_SPD_UP", 60, 9),
+        ("WPNAV_SPD_DN", 40, 9), ("WPNAV_ACC", 80, 9),
+        ("WPNAV_ACC_Z", 100, 9), ("WPNAV_RADIUS_M", 0.3, 9),
+        ("PILOT_SPD_UP", 60, 6), ("PILOT_SPD_DN", 40, 6),
+        ("PILOT_ACC_Z", 100, 6), ("PILOT_TKO_ALT_M", 0.8, 9),
         ("LAND_SPEED", 40, 6), ("LAND_SPEED_HIGH", 0, 6),
         ("LAND_ALT_LOW", 80, 6), ("SURFTRAK_MODE", 1, 1),
         # fence and failsafes
@@ -825,6 +855,30 @@ def sim_table() -> List[Tuple[str, float, int]]:
         ("FLTMODE4", 4, 1), ("FLTMODE5", 9, 1), ("FLTMODE6", 0, 1),
         ("FLTMODE_CH", 5, 1), ("SIMPLE", 0, 1), ("SUPER_SIMPLE", 0, 3),
         ("THR_DZ", 100, 6), ("TUNE", 0, 3),
+        ("SERVO1_FUNCTION", 35, 2), ("SERVO2_FUNCTION", 36, 2),
+        ("SERVO3_FUNCTION", 33, 2), ("SERVO4_FUNCTION", 34, 2),
+        ("SERVO5_FUNCTION", 0, 2), ("SERVO6_FUNCTION", 0, 2),
+        ("SERVO7_FUNCTION", 0, 2), ("SERVO8_FUNCTION", 0, 2),
+        ("SERVO_BLH_BDMASK", 15, 6), ("SERVO_BLH_AUTO", 1, 1),
+        # motor direction and the ESC-passthrough fallback behind it
+        ("SERVO_BLH_RVMASK", 0, 6), ("SERVO_BLH_MASK", 0, 6),
+        ("SERVO_BLH_PORT", 0, 1), ("SERVO_BLH_3DMASK", 0, 6),
+        ("SERVO_DSHOT_RATE", 0, 1),
+        ("MAV1_OPTIONS", 0, 6), ("MAV2_OPTIONS", 2, 6), ("MAV3_OPTIONS", 0, 6),
+        ("SERIAL1_OPTIONS", 0, 3), ("SERIAL2_OPTIONS", 0, 3),
+        ("SERIAL3_OPTIONS", 0, 3), ("SERIAL4_OPTIONS", 0, 3),
+        ("SERIAL5_OPTIONS", 0, 3), ("SERIAL6_OPTIONS", 0, 3),
+        ("SERIAL7_OPTIONS", 0, 3), ("SERIAL8_OPTIONS", 0, 3),
+        ("SERIAL5_PROTOCOL", -1, 2), ("SERIAL6_PROTOCOL", 2, 2),
+        ("SERIAL6_BAUD", 460, 3), ("SERIAL7_PROTOCOL", 16, 2),
+        ("SERIAL7_BAUD", 115, 3), ("SERIAL8_PROTOCOL", 2, 2),
+        ("SERIAL8_BAUD", 921, 3),
+        ("RC10_OPTION", 0, 3),
+        ("RC11_OPTION", 0, 3), ("RC12_OPTION", 0, 3),
+        ("BATT_VOLT_MULT", 21.12, 9), ("BATT_AMP_PERVLT", 40.2, 9),
+        ("RTL_ALT_M", 15.0, 9), ("RTL_ALT_FINAL_M", 0.0, 9),
+        ("RTL_LOIT_TIME", 5000, 5), ("RTL_SPEED_MS", 0.0, 9),
+        ("RTL_ALT_TYPE", 0, 1),
         ("STAT_BOOTCNT", 412, 3), ("STAT_FLTTIME", 10947, 5),
         ("STAT_RUNTIME", 139882, 5),
     ]

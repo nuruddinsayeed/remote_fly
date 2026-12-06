@@ -9,7 +9,7 @@ import styles from './Params.module.css'
 // documentation until it has something more urgent to say.
 //
 // memo plus callbacks the view keeps stable means typing in one box re-renders
-// one row, not eleven hundred.
+// one row, not twelve hundred.
 function ParamRow({ p, text, result, open, onEdit, onRevert, onToggle }) {
   const edited = text !== undefined
   const r = edited ? parseEdit(text, p) : {}
@@ -19,22 +19,32 @@ function ParamRow({ p, text, result, open, onEdit, onRevert, onToggle }) {
   const selected = options
     ? (options.find((o) => sameValue(Number(o.value), Number(shown), p.type))?.value ?? String(shown))
     : shown
+  // A bitmask is edited two ways at once: tick the bits, or type the number.
+  // Both write the same box, so they can never disagree.
+  const bits = p.bits ? bitsOf(Number(shown) || 0, p.bits) : null
 
   const state = `${staged ? styles.isStaged : ''} ${r.error ? styles.isBad : ''} ${open ? styles.isOpen : ''}`
 
   return (
     <div className={`${styles.rowWrap} ${state}`}>
       <div className={styles.row}>
-        <button type="button" className={styles.nameCell} onClick={() => onToggle(p.name)}
-          aria-expanded={open} title={p.desc || p.name}>
-          <Icon name="chevron" size={12} className={`${styles.caret} ${open ? styles.caretOpen : ''}`} />
-          <span className={`${styles.name} mono`}>{p.name}</span>
+        <div className={styles.nameCell}>
+          <button type="button" className={styles.info} onClick={() => onToggle(p.name)}
+            aria-expanded={open} aria-label={`What ${p.name} does`}
+            title={p.desc || `${p.name}: no description`}>
+            <Icon name="info" size={14} />
+          </button>
+          <button type="button" className={styles.nameBtn} onClick={() => onToggle(p.name)}
+            aria-expanded={open}>
+            <span className={`${styles.name} mono`}>{p.name}</span>
+            {p.human && <span className={styles.human}>{p.human}</span>}
+          </button>
           {p.reboot && <span className={styles.chipReboot}>reboot</span>}
-        </button>
+        </div>
 
+        {/* Input and Select carry the app's own field styling; the size for
+            a dense table comes from .editCell in the stylesheet */}
         <div className={styles.editCell}>
-          {/* Input and Select carry the app's own field styling; the size for
-              a dense table comes from .editCell in the stylesheet */}
           {options
             ? <Select value={selected} options={options} aria-label={p.name}
                 onChange={(e) => onEdit(p.name, e.target.value)} />
@@ -67,19 +77,30 @@ function ParamRow({ p, text, result, open, onEdit, onRevert, onToggle }) {
         </div>
       </div>
 
+      {bits && (
+        <div className={styles.bitBox} role="group" aria-label={`${p.name} bits`}>
+          {bits.map(({ bit, label, on }) => (
+            <label key={bit} className={`${styles.bit} ${on ? styles.bitOn : ''}`}>
+              <input type="checkbox" checked={on}
+                onChange={() => onEdit(p.name, String(flipBit(Number(shown) || 0, bit)))} />
+              <span className={`${styles.bitNum} mono`}>Bit {bit}</span>
+              <span className={styles.bitLabel}>{label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+
       {open && (
         <div className={styles.detail}>
-          {p.desc && <p className={styles.detailDesc}>{p.desc}</p>}
-          {p.bits && (
-            <div className={styles.bitBox}>
-              {bitsOf(Number(shown) || 0, p.bits).map(({ bit, label, on }) => (
-                <button key={bit} type="button" onClick={() => onEdit(p.name, String(flipBit(Number(shown) || 0, bit)))}
-                  className={`${styles.bit} ${on ? styles.bitOn : ''}`}>
-                  <span className={`${styles.bitNum} mono`}>{bit}</span>{label}
-                </button>
-              ))}
-            </div>
-          )}
+          {p.desc
+            ? <p className={styles.detailDesc}>{p.desc}</p>
+            : <p className={styles.detailDesc}>
+                <em className={styles.noDesc}>
+                  No description for this one. ArduPilot publishes one for every
+                  parameter — Parameter files › Get descriptions brings them in.
+                </em>
+              </p>}
+          {p.note && <p className={styles.detailNote}><Icon name="drone" size={13} /> {p.note}</p>}
           {p.values && !p.bits && (
             <ul className={styles.valueList}>
               {Object.entries(p.values).map(([k, label]) => (
@@ -96,7 +117,13 @@ function ParamRow({ p, text, result, open, onEdit, onRevert, onToggle }) {
             <div><dt>group</dt><dd>{p.group}</dd></div>
             {p.index >= 0 && <div><dt>index</dt><dd className="mono">{p.index}</dd></div>}
             {p.reboot && <div><dt>after writing</dt><dd>reboot the flight controller</dd></div>}
+            {p.readonly && <div><dt>note</dt><dd>read-only in the firmware</dd></div>}
           </dl>
+          {p.docs && (
+            <a className={styles.docsLink} href={p.docs} target="_blank" rel="noreferrer">
+              <Icon name="external" size={13} /> ArduPilot's documentation for this parameter
+            </a>
+          )}
         </div>
       )}
     </div>

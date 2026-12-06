@@ -4,13 +4,18 @@ import LandingBanner from './components/layout/LandingBanner'
 import Toasts from './components/layout/Toasts'
 import TopBar from './components/layout/TopBar'
 import { DroneProvider } from './context/DroneContext'
+import ConfigView from './views/ConfigView'
 import FlightView from './views/FlightView'
+import LogsView from './views/LogsView'
 import MissionView from './views/MissionView'
 import ParamsView from './views/ParamsView'
 import SetupView from './views/SetupView'
 import styles from './App.module.css'
 
-const VIEWS = { flight: FlightView, mission: MissionView, params: ParamsView, setup: SetupView }
+const VIEWS = {
+  flight: FlightView, mission: MissionView, config: ConfigView,
+  params: ParamsView, logs: LogsView, setup: SetupView,
+}
 
 function useHashTab() {
   const read = () => (window.location.hash.replace('#', '') in VIEWS ? window.location.hash.replace('#', '') : 'flight')

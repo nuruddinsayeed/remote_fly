@@ -11,12 +11,29 @@ import { fmtValue } from './paramlib'
 // directly: it is compared against what is on the aircraft now and the
 // differences are staged, so the same confirmation covers a file and a value
 // typed by hand.
-export default function ParamFiles({ count, onStage, refreshKey, notify }) {
+export default function ParamFiles({ count, meta, onStage, onReload, refreshKey, notify }) {
   const [report, setReport] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [getting, setGetting] = useState(false)
   const [backups, setBackups] = useState(null)
   const [showBackups, setShowBackups] = useState(false)
   const picker = useRef(null)
+
+  // ArduPilot publishes a description, unit, range and option list for every
+  // parameter in a firmware. The backend fetches them, so it is the computer
+  // running the dashboard that needs the internet, not the drone.
+  const getDescriptions = async () => {
+    setGetting(true)
+    try {
+      const r = await api.getParamDescriptions()
+      notify(`${r.count} parameter descriptions from ArduPilot.`, 'ok', 6000)
+      await onReload()
+    } catch (e) {
+      notify(`Could not get the descriptions: ${e.message}`, 'error', 14000)
+    } finally {
+      setGetting(false)
+    }
+  }
 
   const loadBackups = useCallback(async () => {
     try { setBackups(await api.paramBackups()) } catch { setBackups({ files: [] }) }
@@ -59,7 +76,19 @@ export default function ParamFiles({ count, onStage, refreshKey, notify }) {
           onClick={() => picker.current?.click()}>Compare a file…</Button>
         <input ref={picker} type="file" accept=".param,.parm,.txt,text/plain"
           onChange={pick} style={{ display: 'none' }} />
+        <Button icon="download" loading={getting} onClick={getDescriptions}
+          variant={meta && count && meta.described < count * 0.9 ? 'primary' : 'secondary'}>
+          Get descriptions
+        </Button>
       </div>
+      {!!count && meta && (
+        <p className={styles.muted} style={{ marginTop: 10 }}>
+          {meta.described} of {count} parameters described
+          {meta.downloaded
+            ? ' · from ArduPilot'
+            : ' · Get descriptions downloads ArduPilot’s own, for all of them'}
+        </p>
+      )}
 
       {report && (
         <div className={styles.report}>

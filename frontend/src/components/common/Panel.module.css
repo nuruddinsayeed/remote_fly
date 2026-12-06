@@ -23,6 +23,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;            /* so .titleText can actually shrink */
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -33,7 +34,8 @@
 
 .icon { color: var(--live); }
 
-.actions { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.actions { display: flex; gap: 8px; align-items: center; flex: none; }
+.titleText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .body {
   padding: 16px;

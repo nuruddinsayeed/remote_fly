@@ -1,0 +1,354 @@
+/* Configure: the same panels and tokens as the rest of the app. Orange is a
+   staged change everywhere, as it is on the Params tab. */
+
+/* ── the vertical section rail */
+.sideNav {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 8px; border-radius: var(--r-lg);
+  border: 1px solid var(--line); background: var(--panel);
+  align-self: start;
+}
+.navItem {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 9px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--text-2); font-size: 13px; text-align: left; cursor: pointer;
+  white-space: nowrap;
+}
+.navItem:hover { background: var(--bg-2); color: var(--text); }
+.navItem svg { flex: none; color: var(--text-3); }
+.navOn {
+  background: var(--panel-3); border-color: var(--line-2); color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.navOn svg { color: var(--accent); }
+.navLand { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* ── forms. Every control carries the name of the parameter it writes. */
+.grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px 18px;
+}
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+.labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.label { font-size: 12.5px; color: var(--text-2); }
+.pname {
+  font-size: 10.5px; color: var(--text-3); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.staged .pname { color: var(--accent); }
+.control { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.control > input, .control > select { flex: 1; min-width: 0; }
+.unit { font-size: 11px; color: var(--text-3); white-space: nowrap; flex: none; }
+.staged input, .staged select { border-color: var(--accent) !important; }
+.bad input, .bad select { border-color: var(--danger) !important; }
+.hint { font-size: 11px; color: var(--text-3); line-height: 1.45; }
+.wasText { font-size: 11px; color: var(--accent); display: flex; gap: 8px; align-items: center; }
+.errText { font-size: 11px; color: #fca5a5; display: flex; gap: 6px; align-items: center; }
+.rebootTag {
+  padding: 0 6px; border-radius: 999px; background: var(--warn-soft);
+  color: var(--warn); font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+}
+.absent { opacity: 0.45; }
+.missing {
+  display: block; font-size: 11px; color: var(--text-3); line-height: 1.4;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+.sectionHint {
+  margin: 0 0 14px; font-size: 12.5px; color: var(--text-3); line-height: 1.6;
+  max-width: 86ch;
+}
+.note {
+  display: flex; gap: 8px; align-items: center;
+  margin: 0 0 14px; padding: 9px 12px; border-radius: var(--r);
+  background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.35);
+  color: var(--warn); font-size: 12.5px;
+}
+.note svg { flex: none; }
+.muted { color: var(--text-3); font-size: 11.5px; line-height: 1.5; }
+.diffSmall { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); font-size: 11.5px; }
+.diffSmall strong { color: var(--accent); }
+
+/* bit checkboxes, the same shape as on the Params tab */
+.bits {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 2px 10px;
+}
+.bit {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 3px 6px; border-radius: 7px;
+  color: var(--text-3); font-size: 11.5px; cursor: pointer;
+}
+.bit:hover { background: var(--panel-3); color: var(--text-2); }
+.bit input { accent-color: var(--accent); width: 14px; height: 14px; flex: none; cursor: pointer; }
+.bitNum { color: var(--text-3); font-size: 10px; flex: none; opacity: 0.75; }
+.bitLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bitOn { color: var(--text); }
+.bitOn .bitNum { color: var(--accent); opacity: 1; }
+
+/* ── frame pickers */
+.frameGrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.frameCard {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 8px; border-radius: var(--r-lg);
+  border: 1px solid var(--line); background: var(--bg-2);
+  color: var(--text-2); cursor: pointer;
+}
+.frameCard:hover { border-color: var(--line-2); background: var(--panel-3); }
+.frameOn { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.frameName { font-size: 12.5px; font-weight: 600; }
+.frameSub { font-size: 10.5px; color: var(--text-3); }
+
+/* ── the frame diagram */
+.frameSvg { display: block; }
+.noFrame {
+  display: grid; place-items: center; border-radius: var(--r);
+  border: 1px dashed var(--line-2); color: var(--text-3); font-size: 11px;
+}
+.arm { stroke: var(--line-2); stroke-width: 3; stroke-linecap: round; }
+.hub { fill: var(--panel-3); stroke: var(--line-2); stroke-width: 1.5; }
+.nose { fill: var(--accent); }
+.rotor { fill: var(--panel); stroke: currentColor; stroke-width: 1.5; }
+.motor { color: var(--text-3); }
+.motor.cw { color: var(--ok); }
+.motor.ccw { color: var(--live); }
+.spin { stroke: currentColor; stroke-width: 2; opacity: 0.95; }
+.mnum {
+  fill: var(--text); text-anchor: middle; dominant-baseline: central;
+  font-weight: 700; font-family: var(--mono, monospace);
+}
+.mdir {
+  fill: currentColor; text-anchor: middle;
+  font-weight: 700; letter-spacing: 0.04em;
+}
+.pickable { cursor: pointer; }
+.pickable:hover .rotor { fill: var(--accent-soft); stroke: var(--accent); }
+.spinning .rotor { fill: var(--accent); stroke: var(--accent); }
+.spinning .mnum { fill: #10131a; }
+.hi .rotor { stroke: var(--accent); stroke-width: 2.5; }
+
+/* ── motors page */
+.motorsRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
+.motorsSide { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 240px; }
+.outTable { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.outHead, .outRow {
+  display: grid; grid-template-columns: 34px minmax(90px, 1fr) minmax(130px, 1.1fr);
+  gap: 10px; align-items: center;
+}
+.outHead {
+  padding: 0 8px 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--text-3); border-bottom: 1px solid var(--line);
+}
+.outRow { padding: 4px 8px; border-radius: 8px; opacity: 0.55; }
+.outOn { opacity: 1; background: var(--bg-2); }
+.outRow.staged { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.outCh { color: var(--text-3); font-size: 12px; text-align: center; }
+.outVal { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-3); }
+.outBar { flex: 1; height: 5px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+.outBar span { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+.outRow select { height: 28px; font-size: 12px; }
+
+.warnBox {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px;
+  align-items: center; padding: 12px 14px; border-radius: var(--r-lg);
+  border: 1px solid rgba(251, 191, 36, 0.4); background: var(--warn-soft);
+  color: var(--warn);
+}
+.warnBox strong { color: var(--text); font-size: 13px; }
+.warnBox p { margin: 4px 0 0; }
+.warnBox svg { flex: none; }
+.warnDone { border-color: rgba(52, 211, 153, 0.4); background: var(--ok-soft); color: var(--ok); }
+.confirm {
+  display: flex; gap: 8px; align-items: center; white-space: nowrap;
+  font-size: 12.5px; color: var(--text); cursor: pointer;
+}
+.confirm input { accent-color: var(--ok); width: 16px; height: 16px; cursor: pointer; }
+
+.testBar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 14px 0; }
+.inlineField { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--text-3); }
+.motorBtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.wizard {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 16px; border-radius: var(--r-lg);
+  border: 1px solid var(--accent); background: var(--accent-soft);
+}
+.wizStep { display: flex; gap: 12px; align-items: flex-start; max-width: 62ch; }
+.wizStep p { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.55; }
+.wizNum {
+  flex: none; padding: 2px 10px; border-radius: 999px;
+  background: var(--accent); color: #10131a; font-weight: 700; font-size: 11.5px;
+}
+.wizRow { display: flex; gap: 8px; }
+
+/* ── RC page */
+.rcGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 20px; }
+.rcRow { display: grid; grid-template-columns: 58px minmax(0, 1fr) 46px; gap: 10px; align-items: center; }
+.rcName { font-size: 11.5px; color: var(--text-2); }
+.rcBar { height: 8px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+.rcBar span { display: block; height: 100%; background: linear-gradient(90deg, var(--ok), var(--live)); }
+.rcVal { font-size: 11.5px; color: var(--text-3); text-align: right; }
+
+.modeGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+.modeCard { padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg-2); }
+.modeOn { border-color: var(--live); box-shadow: 0 0 0 1px var(--live-soft); }
+.modeHead { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-2); margin-bottom: 6px; }
+
+/* ── ports */
+.portGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.port { padding: 12px 14px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg-2); }
+.portHead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.portHead strong { font-size: 12.5px; color: var(--text); }
+.tagMav {
+  padding: 1px 8px; border-radius: 999px; background: var(--ok-soft);
+  border: 1px solid rgba(52, 211, 153, 0.3); color: var(--ok);
+  font-size: 10px; font-weight: 700;
+}
+
+/* ── tuning */
+.calcRow { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.preview { margin-top: 16px; padding: 12px 14px; border-radius: var(--r-lg); border: 1px solid var(--accent); background: var(--accent-soft); }
+.previewHead { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; font-size: 12.5px; color: var(--text-2); }
+.previewList { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 4px 16px; }
+.previewList li { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; }
+.previewList li > span:first-child { color: var(--text-2); }
+
+/* ── EKF source set tabs */
+.setTabs { display: flex; gap: 3px; }
+.setTab {
+  padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--bg-2); color: var(--text-3); font-size: 11px; cursor: pointer;
+  font-family: var(--mono, monospace);
+}
+.setTab:hover { color: var(--text); }
+.setTabOn { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+.empty {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 40px 24px; text-align: center; color: var(--text-3);
+}
+.empty svg { color: var(--line-2); }
+.empty p { margin: 0; max-width: 50ch; font-size: 13px; line-height: 1.6; }
+.resultLine {
+  display: flex; gap: 8px; align-items: center; margin: 0;
+  padding: 8px 12px; border-radius: var(--r);
+  background: var(--ok-soft); border: 1px solid rgba(52, 211, 153, 0.3);
+  color: var(--ok); font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .motorsRow { grid-template-columns: minmax(0, 1fr); }
+  .motorsSide { max-width: none; }
+}
+
+@media (max-width: 1000px) {
+  .sideNav {
+    position: static; flex-direction: row; overflow-x: auto;
+    padding: 6px; gap: 4px;
+  }
+  .sideNav::-webkit-scrollbar { height: 0; }
+  .navItem { padding: 8px 12px; font-size: 12px; }
+  .navOn { box-shadow: inset 0 -2px 0 var(--accent); }
+  .navItem span { display: none; }
+  .navOn span { display: inline; }
+  .navLand { display: none; }   /* the bottom bar has the emergency button */
+}
+
+/* a motor test is running: the motors are armed, on purpose, props off */
+.testingNote {
+  display: flex; gap: 9px; align-items: center;
+  margin: 14px 0 0; padding: 10px 13px; border-radius: var(--r);
+  border: 1px solid var(--accent); background: var(--accent-soft);
+  color: var(--text-2); font-size: 12.5px; line-height: 1.5;
+}
+.testingNote svg { flex: none; color: var(--accent); }
+
+/* a bitmask folded away until it is wanted: a port has thirteen of them and
+   they are not what anyone came to the page to read */
+.bitsFold { margin-top: 2px; min-width: 0; }
+.bitsFold .bitsToggle { align-self: flex-start; }
+.bitsToggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--bg-2);
+  color: var(--text-2); font-size: 11.5px; cursor: pointer;
+}
+.bitsToggle:hover { border-color: var(--live); color: var(--text); }
+.bitsOpen { border-color: var(--live); color: var(--text); background: var(--live-soft); }
+.bitsCount {
+  min-width: 18px; padding: 0 6px; border-radius: 999px;
+  background: var(--panel-3); color: var(--text-3);
+  font-size: 10.5px; font-weight: 700; text-align: center;
+}
+.bitsSet { background: var(--accent); color: #10131a; }
+.bitsPanel {
+  margin-top: 8px; min-width: 0; overflow: hidden; padding: 10px 12px; border-radius: var(--r);
+  border: 1px solid var(--line-2); background: var(--panel);
+}
+ /* one fold per row, so an opened panel takes the card's width instead of
+    its content's and spills out of the side */
+.portOpts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; min-width: 0; }
+.portOpts > * { min-width: 0; }
+
+/* an option bit that silences the flight controller's status messages
+   (components/config/statustext.js) */
+.quietWarn {
+  /* these sit inside a port card, which is narrow: the button goes under the
+     text rather than squeezing it into a column three words wide */
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  background: rgba(239, 68, 68, 0.09);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+}
+.quietWarn > svg { color: var(--danger); margin-top: 2px; }
+.quietWarn > span { min-width: 0; }
+.quietWarn button { grid-column: 2; justify-self: start; }
+
+/* Motor direction: one row per motor, resolved to the output channel whose
+   SERVO_BLH_RVMASK bit reverses it */
+.dirTable {
+  display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: 11px;
+  overflow: hidden; margin-bottom: 10px;
+  /* a four-motor list does not want the full width of a wide panel */
+  max-width: 660px;
+}
+.dirHead, .dirRow {
+  display: grid;
+  grid-template-columns: 1fr 72px 112px 64px 78px;
+  gap: 10px; align-items: center;
+  padding: 7px 12px;
+}
+.dirHead {
+  background: var(--panel-3); border-bottom: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.dirRow + .dirRow { border-top: 1px solid var(--line); }
+.dirRow { font-size: 12.5px; color: var(--text-2); }
+.dirOn { background: rgba(255, 138, 31, 0.07); }
+.dirMotor { font-weight: 600; color: var(--text); }
+.dirWant { display: flex; align-items: center; gap: 5px; }
+.dirNow { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-weight: 600; }
+.dirBox { display: grid; place-items: center; }
+.dirBox input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+.dirBox input:disabled { cursor: not-allowed; opacity: 0.4; }
+
+@media (max-width: 760px) {
+  .dirHead, .dirRow { grid-template-columns: 1fr 60px 56px 70px; }
+  .dirHead > :nth-child(3), .dirRow > :nth-child(3) { display: none; }
+}
