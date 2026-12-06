@@ -6,10 +6,11 @@ import TopBar from './components/layout/TopBar'
 import { DroneProvider } from './context/DroneContext'
 import FlightView from './views/FlightView'
 import MissionView from './views/MissionView'
+import ParamsView from './views/ParamsView'
 import SetupView from './views/SetupView'
 import styles from './App.module.css'
 
-const VIEWS = { flight: FlightView, mission: MissionView, setup: SetupView }
+const VIEWS = { flight: FlightView, mission: MissionView, params: ParamsView, setup: SetupView }
 
 function useHashTab() {
   const read = () => (window.location.hash.replace('#', '') in VIEWS ? window.location.hash.replace('#', '') : 'flight')

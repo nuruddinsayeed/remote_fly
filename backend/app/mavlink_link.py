@@ -23,6 +23,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from pymavlink import mavutil
 
 from .bus import BUS
+from .params import ParamStore
 from .settings import SETTINGS, SIM
 
 ml = mavutil.mavlink
@@ -95,6 +96,10 @@ class MavlinkHub:
         # the dashboard's own emergency landing: the mode before it, so the
         # operator can cancel back into something sensible
         self._eland: Dict[str, Any] = {"active": False, "prev_mode": None, "t": 0.0, "wall": None}
+        # the parameter table (the Params tab). It keeps its own lock and is
+        # fed from _handle outside this one, so the two can never be taken in
+        # both orders.
+        self.params = ParamStore(self)
         # simulator state
         self._sim = {"alt": 0.0, "yaw": 10.0, "x": 0.0, "y": 0.0, "vx": 0.0,
                      "batt": 16.6, "armed": False, "mode": "STABILIZE",
@@ -177,6 +182,11 @@ class MavlinkHub:
     def _handle(self, m: Any) -> None:
         t = m.get_type()
         now = time.monotonic()
+        if t == "PARAM_VALUE":
+            # the parameter store has its own table and its own lock: this
+            # must not run while this thread holds the hub's
+            self.params.on_param_value(m)
+            return
         fresh = lambda k: now - self._seen.get(k, -1e9) < 2.0
         with self._lock:
             T = self._t
@@ -298,7 +308,10 @@ class MavlinkHub:
         while not self._stop.is_set():
             self._send(self._enc.heartbeat_encode(ml.MAV_TYPE_GCS, ml.MAV_AUTOPILOT_INVALID, 0, 0, 0))
             now = time.monotonic()
+            # not during a parameter read: the whole table has to come down
+            # the same narrow ELRS link and telemetry would crowd it out
             if (SETTINGS.get()["link"]["request_streams"] and not self._mission_addr
+                    and not self.params.reading()
                     and self._last_hb and now - self._last_stream_req > 15):
                 self._last_stream_req = now
                 sysid, comp = self._target
@@ -533,6 +546,41 @@ class MavlinkHub:
                                          else "no answer from the flight controller")
         BUS.logline("safety", f"{'arming' if arm else 'disarming'} failed: {reason}", "error")
         return {"ok": False, "armed": not arm, "error": reason}
+
+    # ───────────── parameters (the Params tab; ParamStore drives these)
+    def link_ready(self) -> bool:
+        """Is there an address to send to? The simulator always is."""
+        return bool(SIM or self._drone_addr)
+
+    def state_for_params(self) -> Tuple[bool, Optional[str], bool]:
+        """(armed, mode, heartbeat fresh), for the write gate."""
+        return self._state()
+
+    def param_request_list(self) -> bool:
+        sysid, comp = self._target
+        return self._send(self._enc.param_request_list_encode(sysid, comp))
+
+    def param_request_read_index(self, index: int) -> bool:
+        """One parameter by its place in the list: how a gap left by a lost
+        message is filled."""
+        sysid, comp = self._target
+        return self._send(self._enc.param_request_read_encode(
+            sysid, comp, b"", int(index)))
+
+    def param_request_read_name(self, name: str) -> bool:
+        """One parameter by name. Index -1 is what says 'use the name'."""
+        sysid, comp = self._target
+        return self._send(self._enc.param_request_read_encode(
+            sysid, comp, name.encode("ascii", "replace")[:16], -1))
+
+    def param_set(self, name: str, value: float, ptype: int) -> bool:
+        """ArduPilot carries every parameter as a float on the wire, whatever
+        its own type, and answers with a PARAM_VALUE holding what it stored.
+        ParamStore waits for that answer; this only sends."""
+        sysid, comp = self._target
+        return self._send(self._enc.param_set_encode(
+            sysid, comp, name.encode("ascii", "replace")[:16], float(value),
+            int(ptype)))
 
     # ───────────── simulator
     def sim_progress(self) -> float:

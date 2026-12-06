@@ -1,0 +1,248 @@
+/* Params: a dense table on the same dark panels as the rest of the app.
+   Orange (--accent) marks what has been changed and not yet written, cyan
+   (--live) is focus and live data, and nothing else is coloured, so a staged
+   change is the only thing on the page competing for attention. */
+
+/* ── the flight-controller panel */
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.bar {
+  height: 6px; border-radius: 999px; overflow: hidden;
+  background: var(--panel-3); border: 1px solid var(--line);
+}
+.barFill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--warn));
+  transition: width 0.25s ease;
+}
+.progressLine { margin: 10px 0 0; font-size: 12.5px; color: var(--text-3); }
+.progressLine strong { color: var(--text); }
+.note {
+  display: flex; gap: 8px; align-items: center;
+  margin: 12px 0 0; padding: 8px 12px; border-radius: var(--r);
+  background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.35);
+  color: var(--warn); font-size: 12.5px;
+}
+.note svg { flex: none; }
+
+/* ── groups */
+.groupBody { padding: 8px; }
+.groups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.group {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 10px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--text-2); font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.group:hover { background: var(--bg-2); color: var(--text); }
+.groupOn { background: var(--panel-3); border-color: var(--line-2); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.groupN { color: var(--text-3); font-size: 11.5px; flex: none; }
+.groupOn .groupN { color: var(--live); }
+.groupChanged { color: var(--accent); }
+.groupChanged .groupN { color: var(--accent); }
+
+/* ── parameter files */
+.fileRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.report {
+  margin: 14px 0 0; padding: 10px 12px; border-radius: var(--r);
+  border: 1px solid var(--line-2); background: var(--bg-2);
+}
+.reportHead { display: flex; gap: 8px; align-items: baseline; margin: 0 0 8px; font-size: 12.5px; color: var(--text-2); }
+.reportHead svg { flex: none; color: var(--warn); position: relative; top: 2px; }
+.reportList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.reportList li { display: flex; gap: 10px; align-items: baseline; font-size: 12px; }
+.reportList li > span:first-child { color: var(--text-2); }
+.diffSmall { color: var(--text-3); font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; }
+.diffSmall strong { color: var(--accent); }
+.muted { color: var(--text-3); font-size: 11.5px; }
+.linkish {
+  display: inline-flex; align-items: center; gap: 6px; margin: 14px 0 0;
+  padding: 0; border: 0; background: none; color: var(--text-2);
+  font-size: 12.5px; cursor: pointer;
+}
+.linkish:hover { color: var(--live); }
+.backupList { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.backupList li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 8px; border-radius: 8px; background: var(--bg-2);
+  border: 1px solid var(--line); font-size: 11.5px; color: var(--text-2);
+}
+
+.caret { color: var(--text-3); transition: transform 0.15s; flex: none; }
+.caretOpen { transform: rotate(90deg); color: var(--live); }
+
+/* ── the search box, in the panel header */
+.search { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.search input {
+  width: clamp(130px, 26vw, 280px); height: 30px; min-width: 0;
+  padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text);
+  font-size: 12.5px;
+}
+.search input:focus { outline: none; border-color: var(--live); box-shadow: 0 0 0 3px var(--live-soft); }
+.searchIcon { color: var(--text-3); flex: none; }
+.search button {
+  border: 0; background: none; color: var(--text-3); cursor: pointer;
+  display: grid; place-items: center; padding: 2px;
+}
+.search button:hover { color: var(--danger); }
+
+/* ── the table */
+.tableBody { padding: 0; display: flex; flex-direction: column; min-height: 0; }
+.tableHead {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 8px 14px; border-bottom: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.tableHead > span:first-child { color: var(--text-2); }
+.tableHead .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.rows { display: flex; flex-direction: column; }
+.nothing { padding: 26px 16px; color: var(--text-3); font-size: 13px; text-align: center; }
+.metaNote {
+  display: flex; gap: 8px; align-items: flex-start;
+  margin: 0; padding: 10px 14px; border-top: 1px solid var(--line);
+  color: var(--text-3); font-size: 11.5px;
+}
+.metaNote svg { flex: none; position: relative; top: 1px; }
+.empty {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 44px 24px; text-align: center; color: var(--text-3);
+}
+.empty svg { color: var(--line-2); }
+.empty p { margin: 0; max-width: 46ch; font-size: 13px; line-height: 1.6; }
+
+/* ── one row */
+.rowWrap { border-bottom: 1px solid var(--line); }
+.rowWrap:last-child { border-bottom: 0; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 168px 54px minmax(0, 1.5fr);
+  gap: 10px; align-items: center; padding: 5px 14px;
+}
+.rowWrap:hover { background: rgba(255, 255, 255, 0.015); }
+.isStaged { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.isStaged:hover { background: var(--accent-soft); }
+.isBad { background: var(--danger-soft); box-shadow: inset 2px 0 0 var(--danger); }
+.isOpen { background: var(--bg-2); }
+
+.nameCell {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  padding: 4px 0; border: 0; background: none; cursor: pointer; text-align: left;
+}
+.name {
+  font-size: 12.5px; color: var(--text); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.isStaged .name { color: var(--accent); }
+.nameCell:hover .name { color: var(--live); }
+.chipReboot {
+  flex: none; border-radius: 999px; padding: 1px 7px;
+  background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--warn); font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+
+/* Input and Select bring the app's own field styling; only the size changes,
+   so the table stays dense without a second set of form styles */
+.editCell { min-width: 0; }
+.editCell input, .editCell select {
+  width: 100%; height: 30px; padding: 0 8px; font-size: 12.5px; border-radius: 8px;
+}
+.isStaged .editCell input, .isStaged .editCell select { border-color: var(--accent); }
+.isBad .editCell input { border-color: var(--danger); }
+
+.unitCell { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
+
+.sideCell { min-width: 0; font-size: 12px; }
+.desc {
+  display: block; color: var(--text-3); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.noDesc { color: var(--line-2); font-style: normal; }
+.good, .bad { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.good { color: var(--ok); }
+.bad { color: #fca5a5; }
+.good svg, .bad svg { flex: none; }
+.diff { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); }
+.diff strong { color: var(--accent); }
+.arrow { color: var(--accent); flex: none; }
+.warnText { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: 11px; }
+.revert {
+  display: grid; place-items: center; padding: 3px; margin-left: 2px;
+  border: 1px solid var(--line-2); border-radius: 6px;
+  background: var(--panel); color: var(--text-3); cursor: pointer;
+}
+.revert:hover { color: var(--live); border-color: var(--live); }
+
+/* ── the expanded detail under a row */
+.detail {
+  padding: 2px 14px 14px 32px; display: flex; flex-direction: column; gap: 10px;
+  border-top: 1px dashed var(--line);
+}
+.detailDesc { margin: 10px 0 0; font-size: 12.5px; color: var(--text-2); line-height: 1.55; max-width: 92ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; }
+.facts > div { display: flex; align-items: baseline; gap: 7px; }
+.facts dt {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.facts dd { margin: 0; font-size: 12px; color: var(--text-2); }
+
+.valueList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.valueList li {
+  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); font-size: 11.5px; color: var(--text-3);
+}
+.valueList li span { color: var(--text-2); margin-right: 4px; }
+.valueOn { border-color: var(--live) !important; color: var(--text) !important; background: var(--live-soft) !important; }
+.valueOn span { color: var(--live) !important; }
+
+.bitBox { display: flex; flex-wrap: wrap; gap: 5px; }
+.bit {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--bg-2);
+  color: var(--text-3); font-size: 11.5px; cursor: pointer;
+}
+.bit:hover { border-color: var(--live); color: var(--text); }
+.bitNum { color: var(--text-3); font-size: 10px; }
+.bitOn { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.bitOn .bitNum { color: var(--accent); }
+
+/* ── staged changes: the bar that writes them */
+.pending {
+  position: sticky; bottom: 0; z-index: 5;
+  border: 1px solid rgba(255, 138, 31, 0.45); border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.pendingOpen { border-color: var(--accent); }
+.pendingBar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 12px 16px; flex-wrap: wrap;
+}
+.pendingText { font-size: 13px; color: var(--text-2); min-width: 0; }
+.pendingText strong { color: var(--accent); font-size: 15px; }
+.pendingText .muted { font-size: 12px; }
+.pendingBtns { display: flex; gap: 8px; flex: none; }
+.pendingList {
+  list-style: none; margin: 0; padding: 12px 16px 0;
+  display: flex; flex-direction: column; gap: 5px;
+  max-height: 34vh; overflow: auto;
+}
+.pendingList li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+.pendingList .name { color: var(--text-2); }
+
+@media (max-width: 1000px) {
+  /* the bottom bar holds the view tabs and the emergency button: the staged
+     changes sit above it rather than under it */
+  .pending { bottom: 72px; }
+}
+@media (max-width: 760px) {
+  .row { grid-template-columns: minmax(0, 1fr) 128px; grid-template-areas: "name edit" "side side"; row-gap: 4px; }
+  .nameCell { grid-area: name; }
+  .editCell { grid-area: edit; }
+  .unitCell { display: none; }
+  .sideCell { grid-area: side; }
+  .detail { padding-left: 14px; }
+}

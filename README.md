@@ -12,10 +12,6 @@ without the LLM or the camera. The top bar has an **arm/disarm** switch, and a r
 |---|---|---|---|
 | ![](docs/plan-review.png) | ![](docs/detections.png) | ![](docs/setup.png) | ![](docs/phone.png) |
 
-[![Watch the demo video](https://img.youtube.com/vi/ula6TBf8P14/hqdefault.jpg)](https://youtu.be/ula6TBf8P14)
-
-▶️ *Click the thumbnail to watch the demo on YouTube.*
-
 - **Frontend:** React 18 + Vite, JSX only, CSS Modules.
 - **Backend:** FastAPI + pymavlink + OpenCV.
 - **Flight logic:** none of its own. Planning uses `drone_agent`'s own planner and
@@ -249,6 +245,65 @@ cinewhoops are there to start with.
 
 The profiles are stored in `backend/settings.json`.
 
+---
+
+## Parameters
+
+**Params** reads the flight controller's own parameter table, shows what each
+one means, and writes changes back. It talks to the same MAVLink hub everything
+else uses; it never goes through the LLM or the planner.
+
+**Reading.** *Read from drone* asks for the whole table. It is slow — around
+1100 parameters down an ELRS link — so a bar shows the progress and it can be
+stopped. UDP loses messages, and a table with silent holes in it is worse than
+no table, so the gaps are found from each message's own index and asked for
+again individually until the table is whole. If some never arrive the panel
+says *INCOMPLETE* and names how many; reading again fills them in. Telemetry
+stream requests pause while a read runs, and a read is refused during a
+mission: the mission is flying on that link.
+
+**Finding a parameter.** The left column lists the firmware's own sections by
+name prefix. The search box matches names and descriptions, so *vibration* or
+*rangefinder* finds the relevant rows. Click a name to open it: the full
+description, the options behind the number, the documented range, the type, and
+whether it needs a reboot.
+
+**Editing.** A parameter with named options gets a dropdown; a bitmask gets one
+chip per bit; everything else is a box. A row that differs from the drone turns
+orange and shows `old → new` with a revert button. Values are compared as
+32-bit floats, which is what the wire carries, so `0.105` read back as
+`0.10499999672` is not a change. An integer parameter refuses a fractional
+value, and while any box holds something its parameter cannot take, nothing is
+written at all — writing the rest and leaving the bad one behind is the quiet
+kind of mistake.
+
+**Writing.** Two clicks, like Arm: *Review* lists exactly what would change,
+then *Write N to the drone* sends it. Each parameter is written on its own and
+confirmed by the flight controller's own `PARAM_VALUE` echo, compared against
+what was asked for. ArduPilot answers with what it actually stored, so a value
+outside a parameter's own limits comes back clamped and is reported as **not**
+written, with the value it kept. Writes are refused while the drone is armed,
+while a mission is running, and when it is not known whether the drone is armed.
+
+**Backups.** Every write saves the whole table to
+`backend/param_backups/before_<timestamp>.param` first. To undo one, open
+*Automatic backups*, compare it, and write the differences back. The last 40 are
+kept.
+
+**Files.** *Save all to a file* downloads the table in the `NAME,VALUE` format
+Mission Planner writes, which is the format of this project's own `.param`
+files. *Compare a file…* reads one and stages its differences — it never writes
+directly, so a file and a hand-typed value go through the same confirmation. It
+reports what matched, what is not on this flight controller, and any line it
+could not read.
+
+**Descriptions.** Built in are the parameters this aircraft is tuned on: the
+EKF3 sources, optical flow, rangefinders, the inertial sensors, the attitude and
+position loops, the fence, the failsafes, motors and battery. Everything else
+shows its group and value. For the firmware's own description of all ~1100,
+point **Setup › Flight stack › Parameter descriptions** at the `apm.pdef.xml`
+that came with the firmware. Nothing is ever downloaded.
+
 ## Cameras per operating system
 
 The OS is detected automatically: from the backend, which is the computer the
@@ -306,6 +361,12 @@ audio to an online service, so it is not local.
 | GET | `/api/quick` | Quick missions and whether each is available |
 | POST | `/api/quick/{id}` | Start one (409 with the reason if it cannot) |
 | GET | `/api/telemetry` | Latest telemetry |
+| GET | `/api/params` | The table as last heard from the drone, with group, description, unit, range and options |
+| POST | `/api/params/read` · `/cancel` | Start · stop a read (409 during a mission) |
+| POST | `/api/params/write` | Write named parameters, each confirmed by the FC's echo. 200 with a per-parameter `results` even when all were refused; 409 only when the aircraft itself refuses the request (armed, mission, no link, nothing read) |
+| GET | `/api/params/export` | The table as a `.param` file |
+| POST | `/api/params/compare` | What a `.param` file would change (writes nothing) |
+| GET | `/api/params/backups` · `/{name}` | The automatic pre-write backups · what one would change |
 | GET | `/api/cameras?os=&probe=` | Camera discovery |
 | POST | `/api/camera/select` | Open a camera (`index` or `null`) |
 | GET | `/api/camera/stream.mjpg` · `/snapshot.jpg` | Live video |
@@ -320,6 +381,8 @@ audio to an online service, so it is not local.
 | drone_agent discovery and import | `backend/app/agent.py` |
 | Camera discovery, capture, MJPEG | `backend/app/cameras.py` |
 | MAVLink relay, telemetry, arm/disarm, emergency LAND and its cancel, simulator | `backend/app/mavlink_link.py` |
+| Parameter read, verified write, `.param` files, backups | `backend/app/params.py` |
+| What a parameter means: groups, units, options, `apm.pdef.xml` | `backend/app/params_meta.py` |
 | Drone profiles and calibration files | `backend/app/drones.py` |
 | Quick missions | `backend/app/quick.py` |
 | Mission execution and progress | `backend/app/mission.py`, `backend/mission_runner.py` |
@@ -369,8 +432,27 @@ These were tested on Linux:
   - arming and the simulated `DISARM_DELAY`;
   - all three quick missions to completion.
 
+- **Parameters, against a fake ArduCopter that misbehaves on purpose**
+  (`testtools/test_params.py` with `fake_fc.py`, 24 checks, all passing):
+  - a 420-parameter table read complete while every 7th `PARAM_VALUE` is
+    thrown away — the holes are found and asked for again;
+  - a write confirmed by the flight controller's echo, old and new value;
+  - a value the FC clamps reported as **not** written, with what it stored;
+  - a `PARAM_SET` the FC never answers reported as unconfirmed, after a bounded
+    number of attempts;
+  - a fractional value into a `uint8` refused before anything is sent;
+  - writes refused while armed;
+  - a backup per write, and comparing it proposes exactly the undo;
+  - the exported file holding all 420 in `NAME,VALUE` form.
+- **Parameters in a browser** (Playwright, 24 checks, all passing): floats shown
+  as `0.105` rather than their 32-bit tail and not flagged as changed; groups
+  and search; a row opened for its options and type; dropdowns for named
+  options and chips for bitmask bits; a bad value blocking the write and naming
+  itself; review-then-write; the written state read back; the layout and the
+  staged-changes bar at phone width.
+
 Not yet tested:
-- the real drone;
+- the real drone, including the Params tab against the real flight controller;
 - a real capture card through the dashboard;
 - the microphone in a browser;
 - macOS and Windows.

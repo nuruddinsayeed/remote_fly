@@ -29,6 +29,14 @@ const PATHS = {
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6M12 7.5h.01',
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   power: 'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0',
+  sliders: 'M4 7h16M4 12h16M4 17h16M9 5v4M16 10v4M7 15v4',
+  chevron: 'M9 6l6 6-6 6',
+  arrow: 'M4 12h15M13 6l6 6-6 6',
+  download: 'M12 4v10M8 10l4 4 4-4M5 19h14',
+  upload: 'M12 20V10M8 14l4-4 4 4M5 5h14',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
+  save: 'M5 4h11l3 3v13H5zM8 4v5h7M8 13h8v7',
+  undo: 'M4 10h9a5 5 0 1 1 0 10H9M4 10l4-4M4 10l4 4',
 }
 
 export default function Icon({ name, size = 18, strokeWidth = 1.8, className, title }) {

@@ -16,11 +16,15 @@ export default function MissionSettingsPanel() {
   const { settings, saveSettings, system } = useDrone()
   const [m, setM] = useState(null)
   const [link, setLink] = useState(null)
+  const [prm, setPrm] = useState(null)
   const [check, setCheck] = useState(null)
   const [checking, setChecking] = useState(false)
 
   useEffect(() => {
-    if (settings && !m) { setM({ ...settings.mission }); setLink({ ...settings.link }) }
+    if (settings && !m) {
+      setM({ ...settings.mission }); setLink({ ...settings.link })
+      setPrm({ ...(settings.params || { pdef_file: '' }) })
+    }
   }, [settings, m])
   if (!m) return null
 
@@ -31,6 +35,7 @@ export default function MissionSettingsPanel() {
     return saveSettings({
       mission: { ...mission, target_height: m.target_height === '' ? null : Number(m.target_height) },
       link: { ...link, mission_port: Number(link.mission_port) },
+      params: { ...prm },
     })
   }
   const runCheck = async () => {
@@ -114,6 +119,12 @@ export default function MissionSettingsPanel() {
         <Field label="Target class (--target-class)"><Input value={m.target_class} onChange={set('target_class')} spellCheck={false} /></Field>
         <Field label="Target height (m)"><Input type="number" step="0.01" value={m.target_height ?? ''} onChange={set('target_height')} /></Field>
         <Field label="Extra run_mission arguments" wide><Input value={m.extra_args} onChange={set('extra_args')} placeholder="--forward-rf" spellCheck={false} /></Field>
+        <Field label="Parameter descriptions" wide
+          info="Params shows every parameter the flight controller reports. Point this at the apm.pdef.xml that came with the firmware and each one gets the firmware's own description, unit, range and options; left empty, the built-in descriptions cover the parameters this aircraft is tuned on. Nothing is downloaded."
+          hint="Path to apm.pdef.xml, or empty for the built-in descriptions">
+          <Input value={prm?.pdef_file || ''} onChange={(e) => setPrm((x) => ({ ...x, pdef_file: e.target.value }))}
+            placeholder="(built-in)" spellCheck={false} />
+        </Field>
         <Field label="MAVLink listen address" hint="Where the ELRS backpack sends (UDP)"><Input value={link.listen} onChange={setL('listen')} spellCheck={false} /></Field>
         <Field label="Mission relay port" hint="run_mission.py connects to udpin:127.0.0.1:PORT"><Input type="number" value={link.mission_port} onChange={setL('mission_port')} /></Field>
         <div className={styles.toggles}>

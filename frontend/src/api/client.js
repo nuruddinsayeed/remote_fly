@@ -57,6 +57,21 @@ export const api = {
   quickMissions: () => request('GET', '/api/quick'),
   runQuick: (id) => request('POST', `/api/quick/${encodeURIComponent(id)}`),
 
+  // flight-controller parameters (Params). Reading and writing both wait for
+  // the aircraft to be idle: the backend refuses them during a mission.
+  params: () => request('GET', '/api/params'),
+  readParams: () => request('POST', '/api/params/read'),
+  cancelParamRead: () => request('POST', '/api/params/cancel'),
+  writeParams: (changes) => request('POST', '/api/params/write', { changes }),
+  paramBackups: () => request('GET', '/api/params/backups'),
+  compareParamBackup: (name) => request('GET', `/api/params/backups/${encodeURIComponent(name)}`),
+  compareParamFile: (file) => {
+    const fd = new FormData()
+    fd.append('file', file, file.name || 'params.param')
+    return request('POST', '/api/params/compare', fd)
+  },
+  paramExportUrl: '/api/params/export',
+
   // cameras
   cameras: (os, probe = false) =>
     request('GET', `/api/cameras?os=${encodeURIComponent(os)}&probe=${probe}`),

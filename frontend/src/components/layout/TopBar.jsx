@@ -8,6 +8,7 @@ import styles from './TopBar.module.css'
 export const TABS = [
   { id: 'flight', label: 'Flight', icon: 'flight' },
   { id: 'mission', label: 'Mission', icon: 'mission' },
+  { id: 'params', label: 'Params', icon: 'sliders' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
 ]
 

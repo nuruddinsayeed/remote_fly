@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import os
 import platform
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -303,6 +304,114 @@ def telemetry() -> Dict[str, Any]:
     return HUB.telemetry()
 
 
+# ───────────────────────── flight-controller parameters (the Params tab)
+# The whole table comes down the same ELRS link the mission flies on, and a
+# write lands in EEPROM at once, so both wait for the aircraft to be idle.
+def _params_need_idle_link() -> None:
+    if MISSION.active():
+        raise HTTPException(409, "A mission is flying on this link. Read or "
+                                 "write parameters after the landing.")
+
+
+@app.get("/api/params")
+def params_table() -> Dict[str, Any]:
+    """The table as last heard from the aircraft, with each parameter's group,
+    description, unit, range and options. Empty until a read is asked for."""
+    return HUB.params.snapshot()
+
+
+@app.post("/api/params/read")
+async def params_read() -> Dict[str, Any]:
+    """Start reading. Returns at once; progress arrives on the WebSocket."""
+    _params_need_idle_link()
+    res = await asyncio.to_thread(HUB.params.start_read)
+    if not res.get("started"):
+        raise HTTPException(409, res.get("error", "the read could not start"))
+    return dict(res, progress=HUB.params.progress())
+
+
+@app.post("/api/params/cancel")
+def params_cancel() -> Dict[str, Any]:
+    res = HUB.params.cancel_read()
+    if not res.get("cancelled"):
+        raise HTTPException(409, res.get("error", "nothing to cancel"))
+    return res
+
+
+@app.post("/api/params/write")
+async def params_write(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Write the named parameters, each confirmed by the flight controller's
+    own echo. A full backup of what was on the aircraft is written first.
+
+    200 is returned even when every parameter was refused: `results` says what
+    happened to each one and the browser shows it on that row. 409 is kept for
+    a refusal about the aircraft rather than about any parameter -- armed, a
+    mission running, no link, no table read yet -- where there is nothing to
+    show per row."""
+    _params_need_idle_link()
+    changes = body.get("changes")
+    if not isinstance(changes, list) or not changes:
+        raise HTTPException(400, "no changes were sent")
+    if len(changes) > 200:
+        raise HTTPException(400, "too many parameters at once: 200 at most")
+    try:
+        res = await asyncio.to_thread(HUB.params.write, changes)
+    except OSError as e:
+        raise HTTPException(500, f"nothing was written: the backup could not "
+                                 f"be saved first ({e})")
+    if res.get("blocked"):
+        raise HTTPException(409, res["blocked"])
+    return res
+
+
+@app.get("/api/params/export")
+def params_export() -> Response:
+    """The table as a `.param` file, the format Mission Planner writes and
+    this project's own parameter files use."""
+    if not HUB.params.count():
+        raise HTTPException(404, "no parameters have been read yet")
+    name = time.strftime("params_%Y-%m-%d_%H%M.param")
+    return Response(HUB.params.as_param_file(), media_type="text/plain",
+                    headers={"Content-Disposition":
+                             f'attachment; filename="{name}"'})
+
+
+@app.post("/api/params/compare")
+async def params_compare(file: UploadFile = File(...)) -> Dict[str, Any]:
+    """What a `.param` file would change. Nothing is written: the differences
+    come back and the operator stages and confirms them like any others."""
+    if not HUB.params.count():
+        raise HTTPException(409, "read the parameters from the drone first: "
+                                 "without them a file cannot be compared "
+                                 "against anything")
+    raw = await file.read()
+    if len(raw) > 4_000_000:
+        raise HTTPException(413, "that file is too large to be a parameter "
+                                 "list")
+    return HUB.params.compare_file(raw.decode("utf-8", "replace"))
+
+
+@app.get("/api/params/backups")
+def params_backups() -> Dict[str, Any]:
+    return {"dir": str(HUB.params.backup_dir()),
+            "files": HUB.params.backups()}
+
+
+@app.get("/api/params/backups/{name}")
+def params_backup(name: str) -> Dict[str, Any]:
+    """What one of the automatic pre-write backups would change if it were
+    written back: how a parameter change made here is undone."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}\.param", name):
+        raise HTTPException(404, "no such backup")
+    path = (HUB.params.backup_dir() / name).resolve()
+    if not path.is_file() or path.parent != HUB.params.backup_dir().resolve():
+        raise HTTPException(404, "no such backup")
+    if not HUB.params.count():
+        raise HTTPException(409, "read the parameters from the drone first")
+    return dict(HUB.params.compare_file(path.read_text(errors="replace")),
+                file=name)
+
+
 # ───────────────────────── cameras
 @app.get("/api/cameras")
 async def list_cameras(os: str = "auto", probe: bool = False) -> Dict[str, Any]:
@@ -378,7 +487,8 @@ async def ws(socket: WebSocket) -> None:
     try:
         await socket.send_json({"type": "hello", "t": time.time(),
                                 "data": {"mission": MISSION.snapshot(), "log": BUS.recent_log(200),
-                                         "telemetry": HUB.telemetry(), "camera": CAMERA.status()}})
+                                         "telemetry": HUB.telemetry(), "camera": CAMERA.status(),
+                                         "params": HUB.params.progress()}})
         while True:
             await socket.send_json(await q.get())
     except (WebSocketDisconnect, RuntimeError):

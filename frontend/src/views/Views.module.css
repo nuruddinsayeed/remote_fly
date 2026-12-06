@@ -55,6 +55,28 @@
 }
 .sCol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 
+/* Params: the flight controller, its groups and its files on the left; the
+   table on the right. The left column stays in view while the table scrolls,
+   because picking a group is what makes eleven hundred parameters usable. */
+.params {
+  display: grid;
+  grid-template-columns: minmax(258px, 330px) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.pCol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.pSide {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
+  max-height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - 2 * var(--gap));
+  max-height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - 2 * var(--gap));
+  overflow: auto;
+  padding-right: 2px;             /* room for the scrollbar, not the panels */
+}
+/* Panels carry min-height: 0, so in a flex column with a capped height they
+   would be squeezed to fit and overlap each other instead of scrolling. */
+.pSide > * { flex: 0 0 auto; }
+
 @media (max-width: 1320px) {
   /* two columns: mission above telemetry on the left, video + log on the right */
   .flight {
@@ -80,4 +102,8 @@
   .elandBig, .elandMid { display: none; }   /* the bottom bar has the emergency button */
   .colRight, .stretch { align-self: auto; }
   .mission, .setup { grid-template-columns: 1fr; }
+  /* one column, and the table first: on a phone the parameters are the point,
+     and the empty state carries its own Read button when there are none yet */
+  .params { display: flex; flex-direction: column; }
+  .pSide { position: static; max-height: none; overflow: visible; order: 2; }
 }

@@ -64,6 +64,13 @@ DEFAULTS: Dict[str, Any] = {
         {"id": "2-2in", "name": "2.2″ cinewhoop", "airframe": "2.2in-cinewhoop",
          "intrinsics": "camera.json", "alt_max": 1.2, "forward_rf": False, "notes": ""},
     ],
+    "params": {
+        # ArduPilot's own parameter definitions (apm.pdef.xml), which ship
+        # with every firmware build and describe all ~1100 parameters. Left
+        # empty the Params tab uses its built-in descriptions; nothing is
+        # ever downloaded.
+        "pdef_file": os.environ.get("DRONE_PDEF", ""),
+    },
     "link": {
         "listen": "0.0.0.0:14550",   # where the ELRS backpack sends MAVLink
         "mission_port": 14560,       # local port the mission process listens on
