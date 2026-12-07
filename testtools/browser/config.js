@@ -147,7 +147,11 @@ const ok = (c, what, d = '') => {
     ok(await page.locator('button', { hasText: /Write \d+ to the drone/ }).count() === 1,
       'a change from Configure goes through the same two-click write')
     await page.locator('button', { hasText: /Write \d+ to the drone/ }).first().click()
-    await page.waitForTimeout(2500)
+    // the echo decides when this is done, not the clock
+    for (let i = 0; i < 60; i++) {
+      if (/written/.test(await page.locator('main').innerText())) break
+      await page.waitForTimeout(400)
+    }
     ok(/written/.test(await page.locator('main').innerText()), 'and reports what was written')
   } else {
     ok(false, 'changing a dropdown stages a change')

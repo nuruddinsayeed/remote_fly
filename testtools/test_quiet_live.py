@@ -57,7 +57,7 @@ def post(path, body=None, timeout=12):
         return e.code, json.loads(e.read())
 
 
-env = dict(os.environ, RF_SIM="0", RF_QUIET_AFTER_S="4",
+env = dict(os.environ, DRONE_SIM="0", RF_QUIET_AFTER_S="4",
            RF_MAVLINK_PORT="14550", PYTHONPATH=str(ROOT / "backend"))
 logs = open(HERE / "_quiet_live.log", "w")
 api = subprocess.Popen(

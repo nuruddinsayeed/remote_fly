@@ -24,6 +24,9 @@ const PATHS = {
   warn: 'M12 3l10 18H2zM12 10v5M12 18h.01',
   sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  // a plug, not the USB trident: at 18px the trident's prongs and dot turn
+  // into a squiggle, and this has to read at a glance next to "Wired"
+  usb: 'M9 2v3M15 2v3M7 5h10v5a5 5 0 0 1-10 0zM12 15v7',
   plane: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
   plus: 'M12 5v14M5 12h14',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',

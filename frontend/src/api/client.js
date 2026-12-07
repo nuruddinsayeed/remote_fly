@@ -80,6 +80,11 @@ export const api = {
   motorTest: (body) => request('POST', '/api/config/motor_test', body),
   motorTestStop: () => request('POST', '/api/config/motor_test/stop'),
   rcStream: (on) => request('POST', '/api/config/rc_stream', { on }),
+  // how the backend reaches the drone: the radio it listens on by default,
+  // or a wire somebody chose
+  linkState: () => request('GET', '/api/link'),
+  linkSerial: (device, baud) => request('POST', '/api/link/serial', { device, baud }),
+  linkUdp: () => request('POST', '/api/link/udp'),
   // the per-instance IMU and compass readings, asked for while the
   // accelerometer and compass pages are open
   sensorStream: (on, hz) => request('POST', '/api/config/sensor_stream', { on, hz }),

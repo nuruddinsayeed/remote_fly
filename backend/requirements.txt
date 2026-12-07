@@ -2,6 +2,8 @@ fastapi>=0.110
 uvicorn[standard]>=0.27
 python-multipart>=0.0.9
 pymavlink>=2.4.40
+# talking to the flight controller over a wire instead of the radio
+pyserial>=3.5
 opencv-python>=4.8
 numpy>=1.24
 # optional: local speech-to-text for the microphone button

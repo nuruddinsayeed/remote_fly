@@ -90,7 +90,7 @@ def wait(fn, secs=20.0, every=0.3):
 
 
 def main() -> int:
-    env = dict(os.environ, RF_SIM="0", RF_MAVLINK_PORT=str(UDP),
+    env = dict(os.environ, DRONE_SIM="0", RF_MAVLINK_PORT=str(UDP),
                RF_QUIET_AFTER_S="3", PYTHONPATH=BACKEND)
     # Files, not pipes: nobody reads these during the run, and a full pipe
     # buffer would stop the process it belongs to.

@@ -156,7 +156,12 @@ const ok = (cond, what, detail = '') => {
 
   // write it, for real, through the whole stack
   await page.locator('button', { hasText: /Write \d+ to the drone/ }).first().click()
-  await page.waitForTimeout(2500)
+  // wait for the flight controller's echo rather than a fixed guess at how
+  // long it takes: on a loaded machine the guess is what fails, not the app
+  for (let i = 0; i < 60; i++) {
+    if (/written/.test(await page.locator('[class*="rowWrap"]').first().innerText())) break
+    await page.waitForTimeout(400)
+  }
   const row = page.locator('[class*="rowWrap"]').first()
   ok(/written/.test(await row.innerText()), 'the row reports what the flight controller said',
     await row.innerText())

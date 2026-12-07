@@ -28,7 +28,7 @@ def check(name, got, want):
 
 # ───────────────────────── backend
 import os
-os.environ.setdefault("RF_SIM", "0")
+os.environ.setdefault("DRONE_SIM", "0")
 from app.mavlink_link import OPTION_PARAMS, STATUSTEXT_BITS, statustext_suspects  # noqa: E402
 
 

@@ -2,6 +2,7 @@ import { useDrone } from '../context/DroneContext'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
 import CameraSetupPanel from '../components/setup/CameraSetupPanel'
 import DronesPanel from '../components/setup/DronesPanel'
+import LinkPanel from '../components/setup/LinkPanel'
 import LlmConfigPanel from '../components/setup/LlmConfigPanel'
 import MissionSettingsPanel from '../components/setup/MissionSettingsPanel'
 import VoiceSettingsPanel from '../components/setup/VoiceSettingsPanel'
@@ -22,6 +23,7 @@ export default function SetupView() {
       </div>
       <div className={`${styles.sCol} ${styles.stretch}`}>
         {showLand && <div className={styles.elandBig}><EmergencyLandButton /></div>}
+        <LinkPanel />
         <DronesPanel />
         <CameraSetupPanel />
         <MissionSettingsPanel />

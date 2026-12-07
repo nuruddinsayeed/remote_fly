@@ -43,7 +43,9 @@ Nothing is sent to a real drone.
    `pip install -r backend/requirements.txt`.
 2. **Start the language model.** For example `ollama serve`, with `gpt-oss:20b` pulled.
 3. **Connect to the radio link.** Join the ELRS backpack's WiFi, exactly as for
-   `run_mission.py`. MAVLink arrives on UDP 14550.
+   `run_mission.py`. MAVLink arrives on UDP 14550. (On the bench you can use a
+   USB cable instead — see [Over a wire](#over-a-wire). The radio stays the
+   default; the wire is only used if you ask for it.)
 4. **Close QGroundControl / Mission Planner.** Only one program can listen on 14550.
 5. **Start the dashboard.** Run `./start.sh`, then open http://localhost:8000.
 6. **Set up, then fly.** In **Setup**:
@@ -153,6 +155,42 @@ while a mission runs.
 While a mission runs, the stack mutes the flight controller's default streams to
 save ELRS bandwidth. Values that stop arriving (battery, GPS) are marked "N s old"
 rather than shown as current.
+
+### Over a wire
+
+On the bench a USB cable is far quicker than the radio: parameter reads and log
+downloads finish in a fraction of the time, because ELRS has a few hundred
+kilobits per second to give and a cable has megabits.
+
+The radio stays the default. The dashboard listens on UDP 14550 at start-up and
+connects to whatever appears there on its own, exactly as before — a wire is
+used only when you pick a port in **Setup → Connection** and press **Connect
+over the wire**. **Disconnect, back to the radio** returns. The ports listed
+are the ones on the machine running the *backend*, which is the machine the
+cable is plugged into, not necessarily the one with the browser open.
+
+A few things worth knowing:
+
+- **Baud only matters on an adapter.** 921600 is the default, and the fastest
+  baud ArduPilot offers, but the flight controller's own USB socket is a
+  CDC-ACM device: there is no UART behind it, so the rate is ignored and the
+  link runs at USB speed whatever you pick. The setting matters when you wire a
+  USB-to-serial adapter to one of the board's own UARTs (TELEM1, TELEM2), where
+  it has to match that port's `SERIALn_BAUD`.
+- **The names move.** On Linux a board can come up as `/dev/ttyACM0` today and
+  `/dev/ttyACM1` tomorrow. The list shows `/dev/serial/by-id/...` where it
+  exists, which stays the same across replugging; choose *Other — type the
+  path* to enter one by hand.
+- **Not in the air.** Switching the link is refused while the drone is armed or
+  a mission is running: it drops telemetry and your view of the aircraft at the
+  one moment both matter, and no cable reaches a drone that is flying anyway.
+- **Nothing is carried over.** On a switch the dashboard forgets the board it
+  was talking to — version, parameters, the lot — and learns it again from the
+  new link, so what you see on screen is always what is on the other end of
+  the cable.
+- **A cable that goes away falls back by itself.** Unplug it and the backend
+  returns to UDP rather than sitting there with a dead port.
+- Needs `pyserial`, which is in `backend/requirements.txt`.
 
 ### Shared camera
 The dashboard opens the capture card at the calibrated size and serves it as
@@ -719,6 +757,9 @@ audio to an online service, so it is not local.
 | GET | `/api/quick` | Quick missions and whether each is available |
 | POST | `/api/quick/{id}` | Start one (409 with the reason if it cannot) |
 | GET | `/api/telemetry` | Latest telemetry |
+| GET | `/api/link` | How the drone is reached now, the backend's serial ports, and the baud list |
+| POST | `/api/link/serial` | Use a wire: `device` plus optional `baud` (default 921600). 404 if the path is not there, 502 with the reason if it will not open |
+| POST | `/api/link/udp` | Back to the radio. Both refuse with 409 while armed, during a mission, or under the simulator |
 | GET | `/api/params` | The table as last heard from the drone, with group, description, unit, range and options |
 | POST | `/api/params/read` · `/cancel` | Start · stop a read (409 during a mission) |
 | POST | `/api/params/write` | Write named parameters, each confirmed by the FC's echo. 200 with a per-parameter `results` even when all were refused; 409 only when the aircraft itself refuses the request (armed, mission, no link, nothing read) |
@@ -1023,7 +1064,34 @@ These were tested on Linux:
   start to saved offsets; and the sensor stream stopping when the pages are
   left.
 
+- **The wire, over a virtual cable** (`testtools/test_serial.py` with
+  `pty_pair.py`, 32 checks, all passing). Two pseudo-terminals wired together
+  stand in for the USB lead, with a *different* board on the wire from the one
+  on the radio — so "did the link actually move" cannot be answered by a stale
+  cache:
+  - the backend starts on UDP with nothing clicked, connects to the drone on
+    the radio by itself, and offers 921600 as the baud to default to;
+  - the wire is accepted, telemetry and parameter reads both run over it, and
+    the board that answers is the one actually on the cable;
+  - what the old link had said is dropped on the switch rather than carried
+    over;
+  - the radio can be put back, and the drone on it comes back;
+  - a cable pulled mid-session falls back to the radio on its own, with the
+    backend still answering;
+  - a wire is refused while the drone is armed, in both directions, and the
+    refusal says to disarm;
+  - a path that does not exist, a file that is not a serial port, no path at
+    all, and a baud out of range are each refused with a reason.
+- **The Connection panel in a browser** (`testtools/browser/serial.js`, 23 checks, all
+  passing), against a real wire: the panel shows the radio at rest, lists the
+  backend's ports with their stable names, defaults the baud to 921600,
+  connects, reports the wire and its device in both the panel and the top bar,
+  and goes back to the radio.
+
 Not yet tested:
+- the wire against the real board: the transport is exercised over a virtual
+  cable and a fake ArduCopter, but no MicoAir743v2 has been plugged in through
+  this panel yet;
 - the two calibrations against the real board: the conversations, the
   parameters and the progress are all exercised against a fake ArduCopter that
   follows the firmware's own sequence, but no real accelerometer or compass

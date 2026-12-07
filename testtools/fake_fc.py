@@ -61,6 +61,11 @@ ap.add_argument("--fw", default="ArduCopter V4.7.1 (3eff1e1a)")
 ap.add_argument("--mute", action="store_true")
 # how long the board stays off the air after a reboot command
 ap.add_argument("--reboot-s", type=float, default=4.0)
+# a wire instead of the radio: the path of a serial device to speak MAVLink
+# over. A pseudo-terminal from pty_pair.py stands in for the USB port, which
+# is what the real board presents -- a CDC-ACM device, where the baud rate is
+# ignored because there is no UART behind it to configure.
+ap.add_argument("--serial", default="")
 a = ap.parse_args()
 
 ml = mavutil.mavlink
@@ -68,8 +73,15 @@ NUM = {v: k for k, v in mavutil.mode_mapping_acm.items()}
 NAME = dict(mavutil.mode_mapping_acm)
 mav = ml.MAVLink(None, srcSystem=1, srcComponent=1)
 parser = ml.MAVLink(None)
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.1", 0)); s.settimeout(0.05)
-dst = ("127.0.0.1", 14550)
+if a.serial:
+    import serial as pyserial
+    port = pyserial.Serial(a.serial, 921600, timeout=0.05)
+    s = dst = None
+else:
+    port = None
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("127.0.0.1", 0)); s.settimeout(0.05)
+    dst = ("127.0.0.1", 14550)
 armed = a.armed
 mode = NUM[a.mode or ("GUIDED" if armed else "STABILIZE")]
 alt = a.alt if armed else 0.0
@@ -81,7 +93,10 @@ ARMABLE = ("STABILIZE", "ACRO", "ALT_HOLD", "LOITER", "POSHOLD", "FLOWHOLD", "GU
 def send(m):
     if down_until and time.time() < down_until:
         return                     # rebooting: nothing leaves the board
-    s.sendto(m.pack(mav), dst)
+    if port is not None:
+        port.write(m.pack(mav))
+    else:
+        s.sendto(m.pack(mav), dst)
 
 
 def say(text, sev=6):
@@ -442,7 +457,12 @@ while time.time() - t0 < a.seconds:
         send(mav.log_data_encode(log_id, ofs, n, payload + b"\x00" * (90 - n)))
         lstat["sent"] += 1
     try:
-        data, _ = s.recvfrom(4096)
+        if port is not None:
+            data = port.read(max(1, min(port.in_waiting or 1, 4096)))
+            if not data:
+                raise socket.timeout
+        else:
+            data, _ = s.recvfrom(4096)
         for m in parser.parse_buffer(data) or []:
             got[m.get_type()] = got.get(m.get_type(), 0) + 1
             if m.get_type() == "SET_MODE":

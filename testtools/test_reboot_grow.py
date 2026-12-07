@@ -70,7 +70,7 @@ def wait(fn, secs=40, step=0.5):
     return None
 
 
-env = dict(os.environ, RF_SIM="0", PYTHONPATH=str(ROOT / "backend"),
+env = dict(os.environ, DRONE_SIM="0", PYTHONPATH=str(ROOT / "backend"),
            DASHBOARD_SETTINGS=str(HERE / "_rg_settings.json"))
 logs = open(HERE / "_reboot_grow.log", "w")
 api = subprocess.Popen(

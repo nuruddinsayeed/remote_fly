@@ -33,6 +33,24 @@ These start and stop their own backend and flight controller:
                                          #     sends a status message
     python3 -I test_calibrate.py         # 30  the live IMU and compass streams,
                                          #     and both calibrations end to end
+    python3 -I test_serial.py            # 32  the wire: switching to it, back,
+                                         #     and a cable pulled mid-session
+
+## Over a wire, with no cable
+
+`pty_pair.py` makes two pseudo-terminals and wires them together, which is as
+close to a USB lead as a test can get without hardware. It holds both slave
+ends open for as long as it runs, on purpose: a pty whose slave nobody holds
+discards everything written to it, so a pair that only prints two paths and
+exits would look like a cable that quietly ate the traffic.
+
+    python3 -I pty_pair.py               # prints a device path for each end
+    python3 -I fake_fc.py 900 --serial /dev/pts/N --board WiredBoard
+
+`test_serial.py` drives the whole lifecycle with a *different* board on the
+wire from the one on the radio, so "did the link actually move" cannot be
+answered out of a stale cache. It also arms the drone to check that switching
+the link is refused mid-flight, and pulls the cable to check the fall-back.
 
 ## Arithmetic, with no browser and no aircraft
 
@@ -42,7 +60,8 @@ These start and stop their own backend and flight controller:
     python3 -I gen_binlog.py _binlogs/twoimu.bin --gyros 2
     python3 -I gen_binlog.py _binlogs/postonly.bin --gyros 2 --bat-opt 2
     node test_binlog.mjs ..              # 56  reading a .bin
-    node test_rotations.mjs ..           # 26  board orientation
+    node test_rotations.mjs ..           # 41  board orientation, and the six
+                                         #     calibration attitudes
     python3 -I test_quiet.py ..          # 26  which option bits silence the FC
 
 `gen_binlog.py` writes a dataflash log whose batch IMU samples are named sine
@@ -64,6 +83,14 @@ regenerate after a firmware bump:
     curl -O https://raw.githubusercontent.com/ArduPilot/ardupilot/Copter-4.7.1/libraries/AP_Math/vector3.cpp
     python3 -I gen_rotations.py vector3.cpp rot_expected.json
 
+The same suite checks the six calibration attitudes, which `lib/rotations.js`
+records twice over: once as the direction gravity points in the board's own
+frame, and once as the roll/pitch/yaw the drawing is turned by. Either on its
+own is a sentence that can be read two ways; together they have to agree, and
+the check is that turning the drone by the drawing's angles really does send
+gravity where the first number says it goes. That is the invariant the nose
+up / nose down drawing was failing.
+
 ## In a browser
 
 `browser/run_all.sh` runs every drive, each against a freshly booted backend
@@ -76,7 +103,8 @@ leaves the board in a state the next would read as a failure.
     drive.js                             # 67  Params and Configure
     config.js                            # 24  the Configure pages
     motortest.js                         # 20  motor test and ports
-    direction.js                         # 21  motor direction, quiet-link warning
+    direction.js                         # 21  motor direction, and the MAVLink
+                                         #     option bits as plain settings
     calibrate.js                         # 30  accelerometer and compass
     theme.js                             # 14  dark/daylight, and a contrast sweep
     filter.js                            # 40  the filter review end to end
@@ -88,3 +116,14 @@ it. `filter.js` reads the generated fixtures from `../_binlogs` unless
 says otherwise. `browser/quietbanner.js` needs its own backend with
 `RF_QUIET_AFTER_S=4` and a `--mute` flight controller; see the comment at the
 top of it.
+
+Two drives want a setup of their own rather than the shared one, so they are
+not in `run_all.sh`:
+
+    bash browser/run_serial.sh           # 23  the Connection panel over a wire
+    bash browser/run_cal.sh              #     the calibration pages, slowly
+
+`run_serial.sh` builds the pty pair, puts a board on each end of it and a
+different board on the radio, and points `serial.js` at the backend's end with
+`RF_WIRE`. `browser/themes.js` is not a check: it shoots the same views in
+both themes so the pair can be compared side by side rather than imagined.

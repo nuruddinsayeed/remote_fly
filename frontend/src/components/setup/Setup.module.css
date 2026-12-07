@@ -90,3 +90,23 @@
 .checkBad { border-color: rgba(239, 68, 68, 0.45) !important; }
 .checkBad svg { color: var(--danger); flex: none; margin-top: 2px; }
 .checkBad small { color: var(--danger-text) !important; }
+
+/* ── the connection panel: which way the backend reaches the drone */
+.linkNow {
+  display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px;
+  padding: 12px 14px; border-radius: var(--r);
+  border: 1px solid var(--line-2); background: var(--bg-2);
+}
+.linkNow svg { color: var(--text-3); flex: none; margin-top: 2px; }
+.linkNow strong { display: block; font-size: 14px; color: var(--text); }
+.linkNow p {
+  margin: 3px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.5;
+  max-width: 62ch;
+}
+/* a wire is the unusual state, so it says so */
+.linkWired {
+  border-color: var(--accent); background: var(--accent-soft);
+}
+.linkWired svg { color: var(--accent); }
+
+.linkBtns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }

@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from . import agent, cameras, drones, llm, quick, voice
 from .bus import BUS
 from .cameras import CAMERA
-from .mavlink_link import HUB
+from .mavlink_link import HUB, serial_ports
 from .mission import MISSION
 from .settings import SETTINGS, SIM
 
@@ -512,6 +512,81 @@ def rc_stream(body: Dict[str, Any]) -> Dict[str, Any]:
     if not SIM:
         HUB.rc_stream(on)
     return {"ok": True, "on": on}
+
+
+# ───────────────────────── how the dashboard reaches the drone
+#
+# UDP is the default and needs nothing: the backend binds the port at startup
+# and the drone turns up on its own. A wire is always something the operator
+# chose, so it happens here and nowhere else, and the backend comes back up on
+# UDP however it went down.
+def _link_switchable() -> None:
+    """Changing how the dashboard reaches the drone is a bench job.
+
+    Mid-flight it would drop telemetry and the operator's view of the aircraft
+    at the one moment both matter, and no wire reaches a drone that is in the
+    air anyway.
+    """
+    if SIM:
+        raise HTTPException(409, "the backend is running the simulator")
+    if MISSION.active():
+        raise HTTPException(409, "a mission is running")
+    armed, _mode, _fresh = HUB.state_for_params()
+    if armed:
+        raise HTTPException(409, "the drone is armed — disarm before changing "
+                                 "how the dashboard reaches it")
+
+
+@app.get("/api/link")
+def link_state() -> Dict[str, Any]:
+    """What the link is now, and what else it could be."""
+    t = HUB.telemetry()
+    return {
+        "sim": SIM,
+        "link": t.get("link", {}),
+        "connected": bool(t.get("connected")),
+        "ports": [] if SIM else serial_ports(),
+        "bauds": [57600, 115200, 230400, 460800, 921600, 1500000],
+        "default_baud": 921600,
+    }
+
+
+@app.post("/api/link/serial")
+def link_serial(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Talk to the flight controller over a wire instead of the radio."""
+    _link_switchable()
+    device = str(body.get("device") or "").strip()
+    if not device:
+        raise HTTPException(400, "no serial port given")
+    try:
+        baud = int(body.get("baud") or 921600)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "baud must be a number")
+    if not 1200 <= baud <= 4000000:
+        raise HTTPException(400, "baud is out of range")
+    # Deliberately not checked against the listing above. comports() does not
+    # see everything that is a perfectly good serial port: pseudo-terminals,
+    # some virtual ports, and -- the one that matters in practice -- the
+    # /dev/serial/by-id/* symlinks, which are the only names on Linux that
+    # survive replugging the cable. Opening the thing is the real test, and
+    # it gives a better error than a guess from a list would.
+    if not os.path.exists(device):
+        raise HTTPException(404, f"there is no {device} on the machine running "
+                                 "the backend")
+    res = HUB.use_serial(device, baud)
+    if not res.get("ok"):
+        raise HTTPException(502, res.get("error", "could not open the port"))
+    return res
+
+
+@app.post("/api/link/udp")
+def link_udp() -> Dict[str, Any]:
+    """Put the radio back."""
+    _link_switchable()
+    res = HUB.use_udp()
+    if not res.get("ok"):
+        raise HTTPException(502, res.get("error", "could not listen again"))
+    return res
 
 
 @app.post("/api/config/sensor_stream")

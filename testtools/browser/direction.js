@@ -68,7 +68,10 @@ const val = async (name) => {
   await review.click()
   await page.waitForTimeout(400)
   await page.getByRole('button', { name: /^Write \d+ to the drone$/ }).click()
-  await page.waitForTimeout(2500)
+  // the flight controller's echo takes as long as it takes
+  for (let i = 0; i < 60 && await val('SERVO_BLH_RVMASK') !== 4; i++) {
+    await page.waitForTimeout(400)
+  }
   const after = await val('SERVO_BLH_RVMASK')
   ok(after === 4, 'motor 1 reversed sets bit 2 (CH3), not bit 0', String(after))
 
@@ -133,17 +136,24 @@ const val = async (name) => {
     .locator('input[type="checkbox"]').first()
   ok(await bit1.isChecked(), 'and the page shows it as set')
 
-  const write = async () => {
+  // a write is confirmed by the flight controller's echo coming back, which
+  // takes as long as it takes. Waiting a fixed two seconds and then reading
+  // once tests the machine's load as much as the app, so wait for the value.
+  const write = async (name, want, secs = 25) => {
     await page.getByRole('button', { name: /^Review \d+ change/ }).click()
     await page.waitForTimeout(400)
     await page.getByRole('button', { name: /^Write \d+ to the drone$/ }).click()
-    await page.waitForTimeout(2500)
+    const end = Date.now() + secs * 1000
+    while (Date.now() < end) {
+      if (await val(name) === want) return true
+      await page.waitForTimeout(400)
+    }
+    return false
   }
 
   await bit1.uncheck()
   await page.waitForTimeout(300)
-  await write()
-  ok(await val('MAV2_OPTIONS') === 0,
+  ok(await write('MAV2_OPTIONS', 0),
     'unticking it writes 0, leaving the other bits alone',
     String(await val('MAV2_OPTIONS')))
 
@@ -152,8 +162,7 @@ const val = async (name) => {
     .locator('input[type="checkbox"]').first()
   await bit1b.check()
   await page.waitForTimeout(300)
-  await write()
-  ok(await val('MAV2_OPTIONS') === 2,
+  ok(await write('MAV2_OPTIONS', 2),
     'and ticking it again writes it back — a private link is a choice, not a fault',
     String(await val('MAV2_OPTIONS')))
 

@@ -169,6 +169,204 @@ class _SimMag:
         self.ofs_x, self.ofs_y, self.ofs_z = -31.5, 88.0, 142.5
 
 
+# ───────────── how the bytes get to the drone
+#
+# Two ways in, one at a time. UDP is the one that is always there: the ELRS
+# backpack sends MAVLink to a port and the dashboard listens, which is what
+# makes the drone appear on its own with nothing to click. A wire is the other
+# -- the flight controller's USB port, or a USB-to-serial adapter on one of
+# its UARTs -- and it only ever happens because somebody asked for it.
+#
+# Both are the same two operations, so the rest of this file does not care
+# which one it is talking through.
+
+class Transport:
+    """One way of moving MAVLink bytes to and from the drone."""
+
+    kind = "?"
+
+    def recv(self) -> Optional[bytes]:
+        """Up to one read's worth of bytes, or None if nothing came."""
+        raise NotImplementedError
+
+    def send(self, data: bytes) -> bool:
+        raise NotImplementedError
+
+    def ready(self) -> bool:
+        """Is there somewhere to send to? Not the same as "is it alive" --
+        that is what the heartbeat age is for."""
+        raise NotImplementedError
+
+    def close(self) -> None:
+        pass
+
+    def describe(self) -> Dict[str, Any]:
+        return {"transport": self.kind}
+
+
+class UdpLink(Transport):
+    """Listen on a port and answer whoever last sent us something.
+
+    The drone's address is learned rather than configured, because an ELRS
+    backpack picks its own source port and a telemetry radio moved between
+    machines would otherwise need the setting changed every time.
+    """
+
+    kind = "udp"
+
+    def __init__(self, host: str, port: int) -> None:
+        self.host, self.port = host, int(port)
+        self.peer: Optional[Tuple[str, int]] = None
+        self._s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._s.bind((host, int(port)))
+        self._s.settimeout(0.5)
+
+    def recv(self) -> Optional[bytes]:
+        try:
+            data, addr = self._s.recvfrom(65535)
+        except socket.timeout:
+            return None
+        except OSError:
+            raise ConnectionError("udp socket closed")
+        self.peer = addr
+        return data
+
+    def send(self, data: bytes) -> bool:
+        if not self.peer:
+            return False
+        try:
+            self._s.sendto(data, self.peer)
+            return True
+        except OSError:
+            return False
+
+    def ready(self) -> bool:
+        return self.peer is not None
+
+    def close(self) -> None:
+        try:
+            self._s.close()
+        except OSError:
+            pass
+
+    def describe(self) -> Dict[str, Any]:
+        return {"transport": "udp",
+                "listen": f"{self.host}:{self.port}",
+                "drone_addr": (f"{self.peer[0]}:{self.peer[1]}"
+                               if self.peer else None)}
+
+
+class SerialLink(Transport):
+    """A wire: the flight controller's USB port, or a UART behind an adapter.
+
+    On the USB port the baud rate is a fiction. That port is USB CDC-ACM --
+    a serial port emulated over USB -- and the number is handed to a device
+    that has no UART behind it to configure, so it is ignored and the link
+    runs at USB speed either way. It is real, and worth getting right, on a
+    USB-to-serial adapter wired to one of the board's own UARTs, where it has
+    to match that port's SERIALn_BAUD.
+    """
+
+    kind = "serial"
+
+    def __init__(self, device: str, baud: int = 921600) -> None:
+        import serial                      # pyserial, imported where it is used
+        self.device, self.baud = device, int(baud)
+        # A read timeout rather than a blocking read, so switching away from
+        # this link does not wait on a silent wire. inter_byte_timeout lets a
+        # read return as soon as a burst ends instead of waiting out the whole
+        # timeout, which keeps latency down without spinning.
+        self._p = serial.Serial(device, int(baud), timeout=0.2,
+                                inter_byte_timeout=0.01)
+        try:
+            self._p.reset_input_buffer()
+        except Exception:                                      # noqa: BLE001
+            pass
+
+    def recv(self) -> Optional[bytes]:
+        try:
+            n = max(1, min(self._p.in_waiting or 1, 4096))
+            data = self._p.read(n)
+        except Exception as e:                                 # noqa: BLE001
+            raise ConnectionError(f"serial read failed: {e}") from e
+        return data or None
+
+    def send(self, data: bytes) -> bool:
+        try:
+            self._p.write(data)
+            return True
+        except Exception:                                      # noqa: BLE001
+            return False
+
+    def ready(self) -> bool:
+        try:
+            return bool(self._p.is_open)
+        except Exception:                                      # noqa: BLE001
+            return False
+
+    def close(self) -> None:
+        try:
+            self._p.close()
+        except Exception:                                      # noqa: BLE001
+            pass
+
+    def describe(self) -> Dict[str, Any]:
+        return {"transport": "serial", "device": self.device,
+                "baud": self.baud, "drone_addr": None}
+
+
+def _by_id(dev: str) -> Optional[str]:
+    """The /dev/serial/by-id name for a port, when the system has one."""
+    root = "/dev/serial/by-id"
+    try:
+        for n in os.listdir(root):
+            full = os.path.join(root, n)
+            if os.path.realpath(full) == os.path.realpath(dev):
+                return full
+    except OSError:
+        pass
+    return None
+
+
+def serial_ports() -> list:
+    """Every serial port on the machine running this backend.
+
+    Worth saying plainly: these are the backend's ports, not the browser's.
+    The dashboard can be open on a tablet while the backend sits on the
+    laptop with the cable in it, and it is the laptop's ports that matter.
+    """
+    try:
+        from serial.tools import list_ports
+    except ImportError:
+        return []
+    out = []
+    for p in list_ports.comports():
+        dev = p.device or ""
+        # macOS exposes every port twice: /dev/tty.* blocks on carrier detect,
+        # /dev/cu.* does not. Only one of them is any use here.
+        if dev.startswith("/dev/tty.") and os.path.exists(
+                dev.replace("/dev/tty.", "/dev/cu.", 1)):
+            continue
+        vid = f"{p.vid:04x}:{p.pid:04x}" if p.vid and p.pid else None
+        out.append({
+            "device": dev,
+            # On Linux /dev/ttyACM0 is whatever was plugged in first, and
+            # moves when something else is. The by-id name does not.
+            "stable": _by_id(dev),
+            "label": p.description if p.description
+            and p.description != "n/a" else (p.product or dev),
+            "manufacturer": p.manufacturer or None,
+            "serial_number": p.serial_number or None,
+            "vid_pid": vid,
+            # a flight controller on USB is a CDC-ACM device; a UART adapter
+            # is not, and is the case where the baud rate matters
+            "usb": bool(p.vid),
+        })
+    out.sort(key=lambda r: (not r["usb"], r["device"]))
+    return out
+
+
 def _blank() -> Dict[str, Any]:
     return {
         "connected": False, "source": "sim" if SIM else "mavlink",
@@ -183,7 +381,8 @@ def _blank() -> Dict[str, Any]:
         "attitude": {"roll_deg": None, "pitch_deg": None, "yaw_deg": None},
         "local": {"x": None, "y": None, "z": None},
         "link": {"rssi": None, "remrssi": None, "rx_packets_s": 0,
-                 "drone_addr": None, "mission_attached": False},
+                 "drone_addr": None, "mission_attached": False,
+                 "transport": "udp", "device": None, "baud": None},
         # what the flight controller says it is, from its boot banner
         "fc": {"board": None, "vehicle": None, "version": None, "os": None,
                "git": None},
@@ -264,9 +463,9 @@ class MavlinkHub:
         self._t = _blank()
         self._last_hb = 0.0
         self._stop = threading.Event()
-        self._sock: Optional[socket.socket] = None
+        self._link: Optional[Transport] = None
+        self._link_lock = threading.Lock()
         self._relay: Optional[socket.socket] = None
-        self._drone_addr: Optional[Tuple[str, int]] = None
         self._mission_addr: Optional[Tuple[str, int]] = None
         self._parser = ml.MAVLink(None)
         self._parser.robust_parsing = True
@@ -310,15 +509,12 @@ class MavlinkHub:
             threading.Thread(target=self._sim_loop, daemon=True).start()
             return
         host, port = SETTINGS.get()["link"]["listen"].rsplit(":", 1)
-        self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            self._sock.bind((host, int(port)))
+            self._link = UdpLink(host, int(port))
         except OSError as e:
             BUS.logline("link", f"cannot listen on {host}:{port}: {e}. Is "
                         f"QGroundControl or another program using it?", "error")
             raise
-        self._sock.settimeout(0.5)
         self._relay = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._relay.bind(("127.0.0.1", 0))
         self._relay.settimeout(0.5)
@@ -329,6 +525,94 @@ class MavlinkHub:
 
     def stop(self) -> None:
         self._stop.set()
+        with self._link_lock:
+            if self._link:
+                self._link.close()
+
+    # ───────────── choosing a wire or the radio
+    #
+    # The radio is the default and needs no choosing: start() binds the UDP
+    # port and the drone turns up on its own. A wire is always a deliberate
+    # act, so nothing here runs unless somebody asked for it, and the backend
+    # comes back up on UDP however it went down.
+
+    def _swap(self, make: Any, done: str, trying: str) -> Dict[str, Any]:
+        """Put a new transport in place of the current one.
+
+        The receive thread reads self._link afresh each time round, and
+        closing the old one makes its pending read fail, so the handover is
+        just: build the new one, swap it in, close the old.
+        """
+        with self._link_lock:
+            old = self._link
+            try:
+                new = make()
+            except ImportError:
+                return {"ok": False, "error":
+                        "pyserial is not installed on the machine running the "
+                        "backend. Install it with: pip install pyserial"}
+            except Exception as e:                             # noqa: BLE001
+                return {"ok": False, "error": f"{trying}: {e}"}
+            self._link = new
+            if old is not None and old is not new:
+                old.close()
+        # whatever we knew came from the other link, and none of it is true
+        # of this one until it says so itself
+        self.forget_drone()
+        BUS.logline("link", done)
+        return {"ok": True, **new.describe()}
+
+    def use_serial(self, device: str, baud: int = 921600) -> Dict[str, Any]:
+        return self._swap(
+            lambda: SerialLink(device, baud),
+            f"connected over the wire: {device} at {baud} baud",
+            f"could not open {device}")
+
+    def use_udp(self) -> Dict[str, Any]:
+        host, port = SETTINGS.get()["link"]["listen"].rsplit(":", 1)
+        return self._swap(
+            lambda: UdpLink(host, int(port)),
+            f"listening for MAVLink on {host}:{port}",
+            f"could not listen on {host}:{port}")
+
+    def _fall_back(self, dead: "Transport") -> None:
+        """A wire that has been unplugged. Go back to listening on UDP."""
+        with self._link_lock:
+            if self._link is not dead:
+                return                       # somebody already switched away
+            self._link = None
+            dead.close()
+        BUS.logline("link", f"the wire on {getattr(dead, 'device', '?')} went "
+                    "away — listening on UDP again", "warn")
+        self.use_udp()
+
+    def forget_drone(self) -> None:
+        """Drop everything learned about the aircraft, short of the settings.
+
+        Called when the link changes underneath us: the board identity, the
+        parameter table and the last telemetry all belong to whatever was on
+        the other end of the old link, and keeping them would be a quiet way
+        to show one drone's numbers while talking to another.
+        """
+        with self._lock:
+            keep = self._t["link"]["mission_attached"]
+            self._t.clear()
+            self._t.update(_blank())
+            self._t["link"]["mission_attached"] = keep
+        self._seen.clear()
+        self._last_hb = 0.0      # the file's way of saying "none yet"
+        self._link_up_at = None
+        # The parser is deliberately left alone. Half a frame from the old
+        # link does get glued to the first bytes off the new one, and robust
+        # parsing spends a message resyncing on the next start byte -- but the
+        # parser belongs to the receive thread, and reaching into its buffer
+        # from here, which is the API thread, corrupts a parse already in
+        # flight. One lost message against a race is not a trade worth making,
+        # and the heartbeat that follows is a second behind.
+        try:
+            self.params.invalidate("the link changed")
+        except Exception:                                      # noqa: BLE001
+            pass
 
     # ───────────── relay to the mission process
     def attach_mission(self, port: int) -> None:
@@ -343,13 +627,20 @@ class MavlinkHub:
 
     def _rx_drone(self) -> None:
         while not self._stop.is_set():
-            try:
-                data, addr = self._sock.recvfrom(65535)
-            except socket.timeout:
+            link = self._link
+            if link is None:
+                time.sleep(0.1)
                 continue
-            except OSError:
-                break
-            self._drone_addr = addr
+            try:
+                data = link.recv()
+            except ConnectionError:
+                # the link was closed under us, which is what switching
+                # between a wire and the radio looks like from in here
+                if self._link is link:
+                    self._fall_back(link)
+                continue
+            if data is None:
+                continue
             self._rx += 1
             if self._mission_addr:
                 try:
@@ -370,11 +661,9 @@ class MavlinkHub:
                 continue
             except OSError:
                 break
-            if self._drone_addr:
-                try:
-                    self._sock.sendto(data, self._drone_addr)
-                except OSError:
-                    pass
+            link = self._link
+            if link is not None:
+                link.send(data)
 
     # ───────────── telemetry
     def _handle(self, m: Any) -> None:
@@ -573,8 +862,8 @@ class MavlinkHub:
                 if dt >= 1.0:
                     self._t["link"]["rx_packets_s"] = round(self._rx / dt, 1)
                     self._rx, self._rx_t0 = 0, now
-                T["link"]["drone_addr"] = (f"{self._drone_addr[0]}:{self._drone_addr[1]}"
-                                           if self._drone_addr else None)
+                T["link"].update(self._link.describe() if self._link
+                                 else {"transport": None, "drone_addr": None})
                 # seconds since each group last arrived (None: never)
                 T["ages"] = {k: round(now - self._seen[k], 1) if k in self._seen else None
                              for k in ("battery", "gps", "attitude", "range", "local", "hud")}
@@ -593,13 +882,10 @@ class MavlinkHub:
     def _send(self, msg: Any) -> bool:
         if SIM:
             return True
-        if not self._drone_addr:
+        link = self._link
+        if link is None:
             return False
-        try:
-            self._sock.sendto(msg.pack(self._enc), self._drone_addr)
-            return True
-        except OSError:
-            return False
+        return link.send(msg.pack(self._enc))
 
     def _housekeeping(self) -> None:
         """GCS heartbeat once a second; stream requests while idle."""
@@ -731,7 +1017,7 @@ class MavlinkHub:
             if after_send:
                 after_send()
             return {"sent": True, "confirmed": True, "mode": name, "via": "simulator"}
-        if not self._drone_addr:
+        if not self.link_ready():
             if after_send:
                 after_send()
             return {"sent": False, "confirmed": False,
@@ -891,7 +1177,7 @@ class MavlinkHub:
                     s["target_alt"], s["armed_at"] = 0.0, time.monotonic()
             BUS.logline("fc", f"SIM: {want}")
             return {"ok": True, "armed": arm}
-        if not self._drone_addr:
+        if not self.link_ready():
             return {"ok": False, "armed": not arm, "error": "no MAVLink link to the drone"}
         sysid, comp = self._target
         t_req, t_wall = time.monotonic(), time.time()
@@ -924,8 +1210,8 @@ class MavlinkHub:
 
     # ───────────── parameters (the Params tab; ParamStore drives these)
     def link_ready(self) -> bool:
-        """Is there an address to send to? The simulator always is."""
-        return bool(SIM or self._drone_addr)
+        """Is there somewhere to send to? The simulator always is."""
+        return bool(SIM or (self._link is not None and self._link.ready()))
 
     def state_for_params(self) -> Tuple[bool, Optional[str], bool]:
         """(armed, mode, heartbeat fresh), for the write gate."""
@@ -1195,7 +1481,7 @@ class MavlinkHub:
         if SIM:
             BUS.logline("fc", "SIM: reboot requested")
             return {"ok": True, "sent": True, "simulated": True}
-        if not self._drone_addr:
+        if not self.link_ready():
             return {"ok": False, "error": "no MAVLink link to the drone"}
         BUS.logline("operator", "reboot requested: the link will drop for a few seconds", "warn")
         sysid, comp = self._target
