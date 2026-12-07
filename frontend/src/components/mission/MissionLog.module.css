@@ -5,11 +5,11 @@
 .filters { display: flex; gap: 4px; flex-wrap: wrap; }
 .filter {
   border: 1px solid var(--line-2); background: transparent; color: var(--text-3);
-  height: 26px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
 .filter:hover { color: var(--text); }
-.on { color: var(--text); background: var(--panel-3); border-color: #3a4d63; }
-.follow { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); cursor: pointer; }
+.on { color: var(--text); background: var(--panel-3); border-color: var(--line-2); }
+.follow { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-3); cursor: pointer; }
 
 .list {
   flex: 1 1 auto;
@@ -18,35 +18,35 @@
   overscroll-behavior: contain;    /* scrolling the log never scrolls the page */
   overflow-anchor: none;           /* re-wrapping lines must not move the view (and switch follow off) */
   border-radius: var(--r);
-  background: #05080c;
+  background: var(--bg-2);
   border: 1px solid var(--line);
   padding: 8px 0;
 }
-.empty { color: var(--text-3); font-size: 12.5px; padding: 10px 14px; }
+.empty { color: var(--text-3); font-size: 13.5px; padding: 10px 14px; }
 
 .line {
   display: grid;
   grid-template-columns: 66px 74px 1fr;
   gap: 10px;
   padding: 2px 14px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
 }
 .line:hover { background: rgba(255, 255, 255, 0.025); }
-.line time { color: var(--text-3); font-size: 11.5px; }
-.src { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); padding-top: 1px; }
-.text { color: var(--text-2); white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.line time { color: var(--text-3); font-size: 12.5px; }
+.src { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); padding-top: 1px; }
+.text { color: var(--text-2); white-space: pre-wrap; word-break: break-word; font-size: 13px; }
 
 .s_stack { color: var(--live); }
 .s_mission { color: var(--accent); }
-.s_operator { color: #c4b5fd; }
+.s_operator { color: var(--series-3); }
 .s_planner { color: #f9a8d4; }
 .s_safety { color: var(--danger); }
 .s_fc { color: var(--warn); }
 
 .warn .text { color: var(--warn); }
 .error { background: rgba(239, 68, 68, 0.08); }
-.error .text { color: #fca5a5; }
+.error .text { color: var(--danger-text); }
 
 @media (max-width: 520px) {
   .line { grid-template-columns: 58px 1fr; }
@@ -59,11 +59,11 @@
   margin: 0 10px 8px;
   padding: 9px 12px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--text-2);
   background: rgba(239, 68, 68, 0.09);
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
-.quiet strong { color: #fca5a5; font-weight: 700; }
+.quiet strong { color: var(--danger-text); font-weight: 700; }
 .quiet .mono { color: var(--warn); }

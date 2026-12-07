@@ -10,7 +10,7 @@
   border: 1px solid var(--line-2);
   border-left: 4px solid var(--live);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  font-size: 13px;
+  font-size: 14px;
   animation: in 0.18s ease-out;
 }
 .ok { border-left-color: var(--ok); }

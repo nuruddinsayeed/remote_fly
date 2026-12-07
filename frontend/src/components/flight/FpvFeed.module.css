@@ -36,15 +36,15 @@
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 4px),
     radial-gradient(circle at 50% 45%, #0e1620, #05080c 70%);
 }
-.placeholder strong { color: var(--text-2); font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; }
-.placeholder span { max-width: 360px; font-size: 13px; }
+.placeholder strong { color: var(--text-2); font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
+.placeholder span { max-width: 360px; font-size: 14px; }
 
 .boxes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .boxes rect { fill: rgba(74, 222, 128, 0.08); stroke: var(--ok); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .boxLabel {
   position: absolute; transform: translateY(-100%);
   padding: 2px 6px; border-radius: 4px 4px 4px 0;
-  background: var(--ok); color: #03140d; font-size: 11px; font-weight: 700; white-space: nowrap;
+  background: var(--ok); color: var(--accent-ink); font-size: 12px; font-weight: 700; white-space: nowrap;
 }
 
 /* HUD */

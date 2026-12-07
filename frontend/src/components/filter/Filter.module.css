@@ -1,8 +1,8 @@
 /* Filter review. The plots are canvases that fill their box; everything else
    is the same panel furniture as the rest of the app. */
 
-.hint { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
-.muted { color: var(--text-3); font-size: 13px; }
+.hint { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.muted { color: var(--text-3); font-size: 14px; }
 .spacer { flex: 1 1 auto; }
 
 /* ── loading a log */
@@ -15,8 +15,8 @@
 }
 .drop > svg { color: var(--text-3); flex: none; }
 .drop > div { flex: 1 1 auto; min-width: 0; }
-.drop strong { display: block; font-size: 15.5px; color: var(--text); }
-.drop p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text-3); }
+.drop strong { display: block; font-size: 16.5px; color: var(--text); }
+.drop p { margin: 3px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--text-3); }
 .over { border-color: var(--accent); background: var(--accent-soft); }
 
 .pick { flex: none; }
@@ -25,7 +25,7 @@
   height: 36px; padding: 0 14px;
   border-radius: 10px; border: 1px solid var(--line-2);
   background: var(--panel-3); color: var(--text);
-  font-size: 14px; font-weight: 600; cursor: pointer;
+  font-size: 15px; font-weight: 600; cursor: pointer;
 }
 .pick:hover .pickBtn { border-color: var(--accent); color: var(--accent); }
 
@@ -34,15 +34,15 @@
   display: inline-flex; align-items: baseline; gap: 7px;
   padding: 5px 10px; border-radius: 9px;
   border: 1px solid var(--line); background: var(--panel);
-  color: var(--text-2); font-size: 11.5px; cursor: pointer;
+  color: var(--text-2); font-size: 12.5px; cursor: pointer;
 }
 .savedBtn:hover { border-color: var(--accent); color: var(--text); }
-.savedBtn { font-size: 13px; }
+.savedBtn { font-size: 14px; }
 .savedBtn small { color: var(--text-3); }
 
 .busy {
   display: flex; align-items: center; gap: 10px;
-  margin-top: 12px; font-size: 14px; color: var(--text-2);
+  margin-top: 12px; font-size: 15px; color: var(--text-2);
 }
 .spin {
   width: 15px; height: 15px; flex: none;
@@ -54,7 +54,7 @@
 .err {
   display: flex; align-items: flex-start; gap: 9px;
   margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
-  font-size: 13.5px; line-height: 1.55; color: var(--text-2);
+  font-size: 14.5px; line-height: 1.55; color: var(--text-2);
   background: rgba(239, 68, 68, 0.09); border: 1px solid rgba(239, 68, 68, 0.3);
 }
 .err > svg { color: var(--danger); flex: none; margin-top: 1px; }
@@ -63,9 +63,9 @@
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   margin-top: 14px; padding-top: 12px;
   border-top: 1px solid var(--line);
-  font-size: 13px; color: var(--text-3);
+  font-size: 14px; color: var(--text-3);
 }
-.summary strong { color: var(--text); font-size: 13.5px; }
+.summary strong { color: var(--text); font-size: 14.5px; }
 .warnTag { color: var(--warn); }
 
 /* ── charts */
@@ -74,13 +74,13 @@
 .overlay {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: rgba(7, 11, 16, 0.6);
-  font-size: 12px; color: var(--text-2);
+  background: var(--bar-bg);
+  font-size: 13px; color: var(--text-2);
 }
 
 .legend {
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-  margin-top: 12px; font-size: 13px; color: var(--text-3);
+  margin-top: 12px; font-size: 14px; color: var(--text-3);
 }
 .legend .inline { display: inline-flex; align-items: center; gap: 6px; }
 .legend input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
@@ -97,9 +97,9 @@
 
 .linkBtn {
   border: 0; background: none; padding: 0; cursor: pointer;
-  color: var(--accent); font-size: 11.5px; text-decoration: underline;
+  color: var(--accent); font-size: 12.5px; text-decoration: underline;
 }
-.rangeTag { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.rangeTag { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
 .readout { display: inline-flex; gap: 10px; flex-wrap: wrap; color: var(--text-2); }
 
 /* ── spectrum: the three sets and their axes */
@@ -111,38 +111,38 @@
 }
 .setOff { opacity: 0.55; }
 .setName {
-  display: block; font-size: 13px; font-weight: 700; margin-bottom: 7px;
+  display: block; font-size: 14px; font-weight: 700; margin-bottom: 7px;
   border: 0; background: none; padding: 0; cursor: pointer; text-align: left;
 }
 .setName:disabled { cursor: not-allowed; }
 .axRow { display: flex; gap: 12px; }
-.axBox { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); cursor: pointer; }
+.axBox { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; color: var(--text-2); cursor: pointer; }
 .axBox input { accent-color: var(--accent); width: 16px; height: 16px; }
 .setBox small { display: block; margin-top: 5px; line-height: 1.45; }
 
 .note {
   margin: 10px 0 0; padding: 8px 11px; border-radius: 9px;
-  font-size: 13px; line-height: 1.55; color: var(--text-2);
+  font-size: 14px; line-height: 1.55; color: var(--text-2);
   background: var(--panel-2); border: 1px solid var(--line);
 }
 
 /* ── filter configuration */
 .actions { display: flex; gap: 8px; align-items: center; }
 .lpRow { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
-.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--text-3); }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 14px; color: var(--text-3); }
 .field > span:first-child { display: flex; align-items: center; gap: 6px; }
-.field code { color: var(--text-2); font-size: 12px; }
+.field code { color: var(--text-2); font-size: 13px; }
 .control { display: inline-flex; align-items: center; gap: 6px; }
-.unit { font-size: 12.5px; color: var(--text-3); }
+.unit { font-size: 13.5px; color: var(--text-3); }
 
 .notchTabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .notchTab {
   display: flex; flex-direction: column; gap: 1px; align-items: flex-start;
   padding: 7px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--panel-2);
-  color: var(--text-3); cursor: pointer; font-size: 13px;
+  color: var(--text-3); cursor: pointer; font-size: 14px;
 }
-.notchTab small { font-size: 11.5px; color: var(--text-3); }
+.notchTab small { font-size: 12.5px; color: var(--text-3); }
 .notchTab:hover { color: var(--text); }
 .notchLive { color: var(--text-2); }
 .notchLive small { color: var(--ok); }
@@ -153,9 +153,9 @@
   border: 1px solid var(--line-2); background: var(--panel-2);
 }
 .notchHead { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
-.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--text); cursor: pointer; }
 .switch input { accent-color: var(--accent); width: 16px; height: 16px; }
-.trackTag { font-size: 13px; color: var(--text-3); }
+.trackTag { font-size: 14px; color: var(--text-3); }
 .trackTag .mono { color: var(--accent); }
 
 .numGrid { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -163,17 +163,17 @@
 .bitBlock { margin-bottom: 12px; }
 .bitLabel {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  font-size: 13px; color: var(--text-3); margin-bottom: 7px;
+  font-size: 14px; color: var(--text-3); margin-bottom: 7px;
 }
 .bitValue {
   padding: 1px 7px; border-radius: 999px;
   background: var(--panel-3); color: var(--accent);
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px;
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px;
 }
 .bitGrid { display: flex; gap: 6px 14px; flex-wrap: wrap; }
 .bit, .bitWide {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 13px; color: var(--text-2); cursor: pointer;
+  font-size: 14px; color: var(--text-2); cursor: pointer;
 }
 .bit { min-width: 42px; }
 .bitWide { min-width: 170px; }
@@ -186,12 +186,12 @@
 .writeInfo {
   flex: 1 1 320px; min-width: 0;
   display: flex; align-items: flex-start; gap: 8px;
-  font-size: 13px; line-height: 1.55; color: var(--text-2);
+  font-size: 14px; line-height: 1.55; color: var(--text-2);
 }
 .writeInfo > svg { color: var(--warn); flex: none; margin-top: 2px; }
 .resultLine {
   display: flex; align-items: center; gap: 7px;
-  margin: 10px 0 0; font-size: 13px; color: var(--text-2);
+  margin: 10px 0 0; font-size: 14px; color: var(--text-2);
 }
 .resultLine > svg { color: var(--ok); }
 
@@ -220,13 +220,13 @@
   display: flex; align-items: flex-start; gap: 8px;
   margin: 0 0 14px; padding: 9px 12px;
   border-radius: 10px;
-  font-size: 12.5px; line-height: 1.55;
+  font-size: 13.5px; line-height: 1.55;
   color: var(--text-3);
   background: var(--panel-2); border: 1px solid var(--line);
 }
 .credit > svg { flex: none; margin-top: 2px; }
 .credit a { color: var(--accent); }
-.credit code { color: var(--text-2); font-size: 11.5px; }
+.credit code { color: var(--text-2); font-size: 12.5px; }
 
 .okTag { color: var(--ok); }
 
@@ -242,9 +242,9 @@
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   display: flex; flex-direction: column; gap: 4px;
-  font-size: 12.5px; color: var(--text-2);
+  font-size: 13.5px; color: var(--text-2);
 }
-.tip > strong { font-size: 13.5px; color: var(--text); }
+.tip > strong { font-size: 14.5px; color: var(--text); }
 .tipAlt { color: var(--text-3); font-weight: 400; }
 .tipRow { display: flex; align-items: center; gap: 7px; }
 .tipRow > i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
@@ -252,7 +252,7 @@
 .tipNotch {
   margin-top: 2px; padding-top: 5px;
   border-top: 1px solid var(--line);
-  font-size: 11.5px; color: var(--accent);
+  font-size: 12.5px; color: var(--accent);
 }
 
 /* the spectrogram drags to zoom, so it gets a different cursor */
@@ -265,7 +265,7 @@
 .harmKey { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
 .harmTag {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12.5px; color: var(--text-2);
+  font-size: 13.5px; color: var(--text-2);
 }
 .harmTag > i { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 
@@ -278,7 +278,7 @@
 .seg {
   display: inline-flex; align-items: center;
   padding: 5px 11px; border-radius: 7px;
-  font-size: 12.5px; color: var(--text-3); cursor: pointer;
+  font-size: 13.5px; color: var(--text-3); cursor: pointer;
   white-space: nowrap; user-select: none;
 }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }

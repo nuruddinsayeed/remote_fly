@@ -4,8 +4,8 @@ Checks the two tables that encode the ArduPilot behaviour behind the Logs
 fix and the Motor direction panel, on both sides of the app:
 
   backend  statustext_suspects()   -- which option bits silence STATUSTEXT
-  frontend quietBits/clearQuietBits -- the same table, and the one-click clear
   frontend SERVO_BLH_RVMASK rows   -- motor -> output channel -> mask bit
+  frontend Ports page              -- names the bit, and does not warn about it
 
 Run:  python3 -I test_quiet.py /path/to/drone-dashboard
 """
@@ -62,31 +62,6 @@ check("the probe asks for MAV1-5 and SERIAL0-8", len(OPTION_PARAMS), 14)
 check("float values from the wire round correctly",
       [s["value"] for s in suspects({"MAV1_OPTIONS": 2.0000001})], [2])
 
-# ───────────────────────── frontend: the same table, and the mask arithmetic
-NODE = r"""
-import { quietBits, clearQuietBits, QUIET_BITS } from './%s/frontend/src/components/config/statustext.js'
-const out = []
-const T = (name, got, want) => out.push([name, got, want])
-
-T('MAV bit 1 is flagged', quietBits('MAV2_OPTIONS', 2).map(b => b.bit), [1])
-T('MAV bit 4 is flagged', quietBits('MAV1_OPTIONS', 16).map(b => b.bit), [4])
-T('MAV bits 0+2+3 are not', quietBits('MAV1_OPTIONS', 1 + 4 + 8).map(b => b.bit), [])
-T('SERIAL bit 10 is flagged', quietBits('SERIAL8_OPTIONS', 1024).map(b => b.bit), [10])
-T('SERIAL bit 1 is not', quietBits('SERIAL8_OPTIONS', 2).map(b => b.bit), [])
-T('an unrelated parameter is never flagged', quietBits('RTL_ALT_M', 1026).map(b => b.bit), [])
-T('a missing value is not flagged', quietBits('MAV1_OPTIONS', undefined).map(b => b.bit), [])
-
-// clearing keeps every other bit exactly as it was
-T('clear leaves the other bits', clearQuietBits('MAV1_OPTIONS', 1 + 2 + 8), 1 + 8)
-T('clear takes both of ours out', clearQuietBits('MAV1_OPTIONS', 2 + 16 + 4), 4)
-T('clear is a no-op when clean', clearQuietBits('MAV1_OPTIONS', 13), 13)
-T('clear on SERIAL only touches bit 10', clearQuietBits('SERIAL8_OPTIONS', 1024 + 3), 3)
-T('the two tables agree on which bits matter',
-  [Object.keys(QUIET_BITS.MAV), Object.keys(QUIET_BITS.SERIAL)], [['1', '4'], ['10']])
-
-console.log(JSON.stringify(out))
-"""
-
 # ───────────────────────── frontend: motor -> channel -> RVMASK bit
 NODE2 = r"""
 import { layoutFor } from './%s/frontend/src/components/config/frames.js'
@@ -138,17 +113,21 @@ def run_node(src):
 
 
 rel = ROOT.name
-for name, got, want in run_node(NODE % rel):
-    check(name, got, want)
 for name, got, want in run_node(NODE2 % (rel, rel)):
     check(name, got, want)
 
-# ───────────────────────── the two tables must not drift apart
-js = (ROOT / "frontend/src/components/config/statustext.js").read_text()
-for fam, bits in STATUSTEXT_BITS.items():
-    block = re.search(rf"{fam}: \{{([^}}]*)\}}", js)
-    front = sorted(int(b) for b in re.findall(r"(\d+):", block.group(1)))
-    check(f"{fam} bits match the backend's", front, sorted(bits))
+# The Ports page used to carry its own copy of this table so it could warn
+# about the bits. It no longer does, and should not: "don't forward MAVLink"
+# is the right setting on a port carrying optical flow, a rangefinder or
+# external vision, and the page cannot tell those from the telemetry link.
+# Only the backend speaks up, and only once a link has actually gone quiet.
+check("the Ports page no longer carries a copy of this table",
+      (ROOT / "frontend/src/components/config/statustext.js").exists(), False)
+ports = (ROOT / "frontend/src/components/config/sections/PortsSection.jsx").read_text()
+check("and raises no warning about a private link",
+      bool(re.search(r"stop the flight controller sending", ports)), False)
+check("while still naming the bit so it can be set",
+      "Don\u2019t forward MAVLink" in ports or "forward MAVLink" in ports, True)
 
 print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
 for n, got, want in FAIL:

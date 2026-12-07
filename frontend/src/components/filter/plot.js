@@ -97,7 +97,7 @@ export function axes (ctx, w, h, opts) {
   const sy = scale(yMin, yMax, y0, y1, yLog)
 
   ctx.save()
-  ctx.font = '12.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+  ctx.font = '13.5px ui-monospace, SFMono-Regular, Menlo, monospace'
   ctx.strokeStyle = line
   ctx.fillStyle = text3
   ctx.lineWidth = 1
@@ -130,7 +130,7 @@ export function axes (ctx, w, h, opts) {
   ctx.strokeStyle = css(el, '--line-2', '#2a3a4a')
   ctx.strokeRect(x0 + 0.5, y1 + 0.5, x1 - x0, y0 - y1)
 
-  ctx.font = '13px var(--font-ui, system-ui), system-ui'
+  ctx.font = '14px var(--font-ui, system-ui), system-ui'
   if (xLabel) {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
@@ -215,7 +215,7 @@ export function marker (ctx, box, x, color, label) {
   if (label) {
     ctx.setLineDash([])
     ctx.fillStyle = color
-    ctx.font = '11.5px ui-monospace, monospace'
+    ctx.font = '12.5px ui-monospace, monospace'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.fillText(label, px + 3, y1 + 2)

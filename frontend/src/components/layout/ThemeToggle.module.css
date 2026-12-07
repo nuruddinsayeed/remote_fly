@@ -1,0 +1,14 @@
+/* A square icon button, sized to sit level with the reboot and arm buttons
+   without competing with either of them for attention. */
+.btn {
+  display: grid; place-items: center;
+  width: 42px; height: 42px; flex: none;
+  border-radius: var(--r);
+  border: 1px solid var(--line-2);
+  background: var(--panel-3);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn:hover { background: var(--panel-4); color: var(--text); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }

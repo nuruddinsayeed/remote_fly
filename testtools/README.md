@@ -43,7 +43,7 @@ These start and stop their own backend and flight controller:
     python3 -I gen_binlog.py _binlogs/postonly.bin --gyros 2 --bat-opt 2
     node test_binlog.mjs ..              # 56  reading a .bin
     node test_rotations.mjs ..           # 26  board orientation
-    python3 -I test_quiet.py ..          # 37  which option bits silence the FC
+    python3 -I test_quiet.py ..          # 26  which option bits silence the FC
 
 `gen_binlog.py` writes a dataflash log whose batch IMU samples are named sine
 waves, so the spectra have a right answer to be checked against rather than a
@@ -78,6 +78,7 @@ leaves the board in a state the next would read as a failure.
     motortest.js                         # 20  motor test and ports
     direction.js                         # 21  motor direction, quiet-link warning
     calibrate.js                         # 30  accelerometer and compass
+    theme.js                             # 14  dark/daylight, and a contrast sweep
     filter.js                            # 40  the filter review end to end
     reallog.js                           # 22  a real flight log
 

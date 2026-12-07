@@ -5,7 +5,7 @@
 # results mean anything.
 B=$(cd "$(dirname "$0")/../../.." && pwd)
 S=$(cd "$(dirname "$0")" && pwd)
-DRIVES="${*:-drive.js config.js motortest.js direction.js calibrate.js filter.js reallog.js}"
+DRIVES="${*:-drive.js config.js motortest.js direction.js calibrate.js theme.js filter.js reallog.js}"
 rc=0
 
 for d in $DRIVES; do

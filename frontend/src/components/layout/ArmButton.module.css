@@ -27,25 +27,25 @@
   background: rgba(255, 255, 255, 0.06);
 }
 .text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-.text strong { font-size: 13.5px; font-weight: 800; letter-spacing: 0.08em; white-space: nowrap; }
-.text small { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+.text strong { font-size: 14.5px; font-weight: 800; letter-spacing: 0.08em; white-space: nowrap; }
+.text small { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
 
 .disarmed:hover:not(:disabled) { border-color: var(--text-3); color: var(--text); }
 
 /* armed: green and alive, so it reads at a glance */
 .armed {
   border-color: var(--ok);
-  color: #ecfdf5;
+  color: var(--ok-text);
   background: linear-gradient(180deg, #0f5a38, #0a3b25);
   box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.35), 0 0 16px rgba(74, 222, 128, 0.4);
   animation: glow 1.6s ease-in-out infinite;
 }
 .armed .icon { background: var(--ok); color: #04281a; }
-.armed small { color: #a7f3d0; }
+.armed small { color: var(--ok-text); }
 
 .confirm { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
-.confirm .icon { background: var(--warn); color: #1f1300; }
-.confirm small { color: #fde68a; }
+.confirm .icon { background: var(--warn); color: var(--accent-ink); }
+.confirm small { color: var(--warn-text); }
 
 .unknown { opacity: 0.55; }
 
@@ -69,5 +69,5 @@
 @media (max-width: 760px) {
   .btn { min-width: 0; height: 40px; padding: 0 12px 0 6px; gap: 8px; }
   .text small { display: none; }
-  .text strong { font-size: 12.5px; }
+  .text strong { font-size: 13.5px; }
 }

@@ -1,24 +1,24 @@
-.muted { color: var(--text-3); font-size: 12.5px; }
-.help { margin: 10px 0 14px; color: var(--text-3); font-size: 12.5px; }
+.muted { color: var(--text-3); font-size: 13.5px; }
+.help { margin: 10px 0 14px; color: var(--text-3); font-size: 13.5px; }
 .help strong { color: var(--text-2); }
 .note {
   display: flex; gap: 8px; align-items: center;
   margin: 0 0 14px; padding: 8px 12px; border-radius: var(--r);
-  background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.35); color: var(--warn); font-size: 12.5px;
+  background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.35); color: var(--warn); font-size: 13.5px;
 }
 .okNote { background: var(--ok-soft); border-color: rgba(74, 222, 128, 0.35); color: var(--ok); }
 
 .toggles { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 
 .testRow { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-.result { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.result { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; }
 .ok { color: var(--ok); }
-.bad { color: #fca5a5; }
+.bad { color: var(--danger-text); }
 
 .models { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
 .modelChip {
   border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text-2);
-  border-radius: 999px; padding: 4px 10px; font-family: var(--font-mono); font-size: 12px; cursor: pointer;
+  border-radius: 999px; padding: 4px 10px; font-family: var(--font-mono); font-size: 13px; cursor: pointer;
 }
 .modelChip:hover { border-color: var(--live); }
 .modelOn { border-color: var(--accent); color: var(--accent); }
@@ -26,7 +26,7 @@
 /* OS & camera */
 .osRow { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .osInfo { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.osInfo strong { font-size: 15px; }
+.osInfo strong { font-size: 16px; }
 .segmented { display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg-2); }
 .segmented button {
   border: 0; background: transparent; color: var(--text-2);
@@ -44,17 +44,17 @@
 .camMeta { opacity: 0.55; }
 .camNum {
   width: 34px; height: 34px; flex: none; border-radius: 8px;
-  display: grid; place-items: center; font-family: var(--font-mono); font-weight: 800; font-size: 15px;
+  display: grid; place-items: center; font-family: var(--font-mono); font-weight: 800; font-size: 16px;
   background: var(--panel-3); color: var(--live);
 }
 .camText { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.camText strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.camText span { font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camText strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camText span { font-size: 12.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .preview { border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: #000; display: flex; flex-direction: column; }
 .preview img { width: 100%; aspect-ratio: 4 / 3; object-fit: fill; display: block; }
-.noPreview { aspect-ratio: 4 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-3); font-size: 13px; text-align: center; padding: 12px; }
-.previewBar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); font-size: 11.5px; color: var(--text-2); }
+.noPreview { aspect-ratio: 4 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-3); font-size: 14px; text-align: center; padding: 12px; }
+.previewBar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); font-size: 12.5px; color: var(--text-2); }
 
 @media (max-width: 900px) {
   .camLayout { grid-template-columns: 1fr; }
@@ -65,28 +65,28 @@
   object-fit: cover; background: #000; border: 1px solid var(--line-2);
 }
 .sizeRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
-.sizeInfo { font-size: 12px; color: var(--text-2); }
+.sizeInfo { font-size: 13px; color: var(--text-2); }
 
 /* flight stack: the drone in use and the Python check */
 .droneLine {
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   margin: 0 0 14px; padding: 8px 12px;
   border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 .droneLine strong { color: var(--accent); }
-.droneLine code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.droneLine code { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
 
 .pyRow { display: flex; align-items: center; gap: 10px; }
 .pyRow > input { flex: 1; }
 .checkList { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }
 .checkList li {
   display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: 8px;
-  background: var(--bg-2); border: 1px solid var(--line); font-size: 12.5px;
+  background: var(--bg-2); border: 1px solid var(--line); font-size: 13.5px;
 }
 .checkList li span { display: flex; flex-direction: column; min-width: 0; }
-.checkList li small { color: var(--text-3); font-family: var(--font-mono); font-size: 11px; overflow-wrap: anywhere; }
+.checkList li small { color: var(--text-3); font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .checkOk svg { color: var(--ok); flex: none; margin-top: 2px; }
 .checkBad { border-color: rgba(239, 68, 68, 0.45) !important; }
 .checkBad svg { color: var(--danger); flex: none; margin-top: 2px; }
-.checkBad small { color: #fca5a5 !important; }
+.checkBad small { color: var(--danger-text) !important; }

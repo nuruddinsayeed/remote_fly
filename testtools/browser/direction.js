@@ -88,29 +88,74 @@ const val = async (name) => {
   await pt.screenshot({ path: `${OUT}/51-esc-passthrough.png` })
 
   // ───────────── the MAVn_OPTIONS bit that silences the flight controller
+  //
+  // "Don't forward MAVLink" marks a link private, and on the dashboard's own
+  // telemetry link that is what makes a flight controller go quiet. On a port
+  // carrying optical flow, a rangefinder or external vision it is the correct
+  // setting, and this page cannot tell which port is which — so it names the
+  // bit plainly and says nothing more. The one place that still raises it is
+  // the log panel, which has evidence: no status message has arrived.
   await page.getByRole('button', { name: /^Ports$/ }).click()
   await page.waitForTimeout(700)
-  const ports = await page.locator('main').innerText()
-  ok(/stop the flight controller sending\s+status messages|stops? the flight controller sending/.test(ports.replace(/\s+/g, ' ')),
-    'the Ports page explains the bit that silences status messages',
-    ports.replace(/\s+/g, ' ').slice(0, 400))
-  const clear = page.getByRole('button', { name: /^Clear it$|^Clear them$/ }).first()
-  ok(await clear.count() >= 1, 'and offers to clear it')
+  // the bits are behind a summary, which is the point: they are settings,
+  // not a notice demanding attention
+  // writing re-reads the table, which remounts the group collapsed, so
+  // opening it is something the test has to do each time rather than once
+  const openMav = async () => {
+    const t = page.getByRole('button', { name: /MAVLink options/ }).first()
+    await t.waitFor({ state: 'visible', timeout: 15000 })
+    for (let i = 0; i < 8; i++) {
+      if (await t.getAttribute('aria-expanded') === 'true') return t
+      await t.click()
+      await page.waitForTimeout(350)
+    }
+    return t
+  }
+  const opts = page.getByRole('button', { name: /MAVLink options/ }).first()
+  ok(await opts.count() >= 1 && await opts.getAttribute('aria-expanded') === 'false',
+    'the MAVLink options are a collapsed group')
+  await openMav()
+  const ports = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
+  ok(/Don.t forward MAVLink/.test(ports),
+    'and name the bit when opened', ports.slice(0, 300))
+  ok(!/stops? the flight controller sending status/.test(ports),
+    'and does not call it a mistake — it is correct on a sensor link',
+    ports.slice(0, 300))
+  ok(await page.getByRole('button', { name: /^Clear it$|^Clear them$/ }).count() === 0,
+    'so there is nothing to clear')
   await page.screenshot({ path: `${OUT}/52-ports-quiet-warning.png`, fullPage: false })
 
+  // the bit is a setting like any other: it can be turned off and back on
   const mavBefore = await val('MAV2_OPTIONS')
   ok(mavBefore === 2, 'MAV2_OPTIONS starts at 2, the private bit', String(mavBefore))
-  await clear.click()
-  await page.waitForTimeout(400)
-  await page.getByRole('button', { name: /^Review \d+ change/ }).click()
-  await page.waitForTimeout(400)
-  await page.getByRole('button', { name: /^Write \d+ to the drone$/ }).click()
-  await page.waitForTimeout(2500)
-  const mavAfter = await val('MAV2_OPTIONS')
-  ok(mavAfter === 0, 'clearing it writes 0, leaving the other bits alone', String(mavAfter))
-  const gone = await page.locator('main').innerText()
-  ok(!/stops the flight controller sending/.test(gone.replace(/\s+/g, ' ')),
-    'and the warning goes away once it is clear')
+
+  const bit1 = page.locator('label', { hasText: /Don.t forward MAVLink/ })
+    .locator('input[type="checkbox"]').first()
+  ok(await bit1.isChecked(), 'and the page shows it as set')
+
+  const write = async () => {
+    await page.getByRole('button', { name: /^Review \d+ change/ }).click()
+    await page.waitForTimeout(400)
+    await page.getByRole('button', { name: /^Write \d+ to the drone$/ }).click()
+    await page.waitForTimeout(2500)
+  }
+
+  await bit1.uncheck()
+  await page.waitForTimeout(300)
+  await write()
+  ok(await val('MAV2_OPTIONS') === 0,
+    'unticking it writes 0, leaving the other bits alone',
+    String(await val('MAV2_OPTIONS')))
+
+  await openMav()
+  const bit1b = page.locator('label', { hasText: /Don.t forward MAVLink/ })
+    .locator('input[type="checkbox"]').first()
+  await bit1b.check()
+  await page.waitForTimeout(300)
+  await write()
+  ok(await val('MAV2_OPTIONS') === 2,
+    'and ticking it again writes it back — a private link is a choice, not a fault',
+    String(await val('MAV2_OPTIONS')))
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '))
   await browser.close()

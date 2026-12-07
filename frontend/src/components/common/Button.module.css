@@ -13,23 +13,36 @@
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
-.md { height: 38px; padding: 0 14px; font-size: 13.5px; }
-.lg { height: 48px; padding: 0 20px; font-size: 15px; }
+.sm { height: 30px; padding: 0 10px; font-size: 13.5px; }
+.md { height: 38px; padding: 0 14px; font-size: 14.5px; }
+.lg { height: 48px; padding: 0 20px; font-size: 16px; }
 
-.primary { background: var(--accent); color: var(--accent-ink); }
-.primary:hover:not(:disabled) { background: var(--accent-hi); }
+.primary {
+  background: var(--accent); color: var(--accent-ink);
+  border-color: var(--accent); box-shadow: var(--btn-lift);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hi); border-color: var(--accent-hi);
+}
 
-.secondary { background: var(--panel-3); border-color: var(--line-2); color: var(--text); }
-.secondary:hover:not(:disabled) { border-color: #3a4d63; background: #1b2838; }
+.secondary {
+  background: var(--panel-3); border-color: var(--line-2); color: var(--text);
+  box-shadow: var(--btn-lift);
+}
+.secondary:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-4); }
 
-.ghost { background: transparent; color: var(--text-2); }
-.ghost:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.ghost { background: transparent; color: var(--text-2); border-color: transparent; }
+.ghost:hover:not(:disabled) {
+  background: var(--panel-3); color: var(--text); border-color: var(--line);
+}
 
-.ok { background: var(--ok); color: #03140d; }
+.ok { background: var(--ok); color: var(--accent-ink); }
 .ok:hover:not(:disabled) { background: #4be3ad; }
 
-.danger { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.55); color: #ffd4d4; }
+.danger {
+  background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.55);
+  color: var(--danger-text); box-shadow: var(--btn-lift);
+}
 .danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
 
 .spinner {

@@ -2,7 +2,6 @@ import Button from '../../common/Button'
 import Icon from '../../common/Icon'
 import Panel from '../../common/Panel'
 import ParamField, { ParamBits } from '../ParamField'
-import { clearQuietBits, quietBits } from '../statustext'
 import styles from '../Config.module.css'
 
 // SERIALn_PROTOCOL. The firmware's own list is used when the descriptions
@@ -65,33 +64,6 @@ export function mavChannel (form, n) {
   return k || null
 }
 
-/**
- * Two of those bits do more than their names suggest: they stop ArduPilot
- * sending status messages -- mode changes, pre-arm failures, every line the
- * flight controller writes for a human -- to the link they are set on, while
- * telemetry and commands keep working. See components/config/statustext.js.
- */
-function QuietWarning({ form, name }) {
-  const value = form.value(name, 0)
-  const bits = quietBits(name, value)
-  if (!bits.length) return null
-  return (
-    <p className={styles.quietWarn}>
-      <Icon name="warn" size={14} />
-      <span>
-        Bit{bits.length > 1 ? 's' : ''} {bits.map((b) => b.bit).join(' and ')} (
-        {bits.map((b) => b.why).join('; ')}) stop the flight controller sending
-        status messages to this link, so mode changes and the reason an arming
-        was refused never reach the dashboard.
-      </span>
-      <Button size="sm" variant="ghost" icon="check"
-        onClick={() => form.set(name, clearQuietBits(name, value))}>
-        Clear {bits.length > 1 ? 'them' : 'it'}
-      </Button>
-    </p>
-  )
-}
-
 const atLeast = (version, major, minor) => {
   const m = /^(\d+)\.(\d+)/.exec(version || '')
   if (!m) return false
@@ -150,17 +122,10 @@ export default function PortsSection({ form, telemetry }) {
                     <ParamBits form={form} name={`SERIAL${n}_OPTIONS`} label="Port options"
                       bits={OPTION_BITS} collapsible />
                   )}
-                  {/* pre-4.7 the MAVLink bits live here, so warn on both */}
-                  {isMav && form.has(`SERIAL${n}_OPTIONS`) && !hasMavOptions && (
-                    <QuietWarning form={form} name={`SERIAL${n}_OPTIONS`} />
-                  )}
                   {isMav && hasMavOptions && mavName && form.has(mavName) && (
-                    <>
-                      <ParamBits form={form} name={mavName} label="MAVLink options"
-                        bits={MAV_BITS} collapsible
-                        hint="Only on this MAVLink channel. On 4.7 and later these moved out of the port options." />
-                      <QuietWarning form={form} name={mavName} />
-                    </>
+                    <ParamBits form={form} name={mavName} label="MAVLink options"
+                      bits={MAV_BITS} collapsible
+                      hint="Only on this MAVLink channel. On 4.7 and later these moved out of the port options." />
                   )}
                 </div>
                 {isMav && hasMavOptions && mavName && !form.has(mavName) && (

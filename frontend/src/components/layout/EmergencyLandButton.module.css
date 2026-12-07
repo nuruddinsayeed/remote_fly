@@ -6,43 +6,46 @@
   height: 46px;
   padding: 0 22px;
   border-radius: var(--r);
-  border: 2px solid #ff6b6b;
-  background: linear-gradient(180deg, #e53935, #b71c1c);
+  border: 2px solid var(--eland-edge);
+  background: linear-gradient(180deg, var(--eland-from), var(--eland-to));
   color: #fff;
   font-weight: 800;
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   cursor: pointer;
-  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16), 0 8px 24px rgba(183, 28, 28, 0.45);
+  box-shadow: 0 0 0 3px var(--eland-ring);
   white-space: nowrap;
   transition: transform 0.05s, box-shadow 0.15s, filter 0.15s;
 }
-.btn:hover { filter: brightness(1.1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.22), 0 8px 28px rgba(183, 28, 28, 0.55); }
+.btn:hover { filter: brightness(1.12); box-shadow: 0 0 0 5px var(--eland-ring); }
 .btn:active { transform: scale(0.98); }
 .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
-.text small { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.85; }
+.text small { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.85; }
 
 /* disarmed on the ground: still clearly the emergency button, but switched off */
 .off,
 .off:hover {
-  background: linear-gradient(180deg, #3a1414, #2a0f0f);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: rgba(254, 202, 202, 0.55);
+  /* switched off, but still the emergency control: a wash of its own colour
+     keeps it identifiable on a light background, where a plain panel tint
+     disappears into the page */
+  background: var(--danger-soft);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: var(--text-3);
   box-shadow: none;
   filter: none;
   cursor: not-allowed;
 }
 .off:active { transform: none; }
 
-.compact { height: 40px; padding: 0 14px; font-size: 12.5px; }
-.nav { height: 46px; padding: 0 10px; gap: 6px; font-size: 13px; letter-spacing: 0.1em; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14); }
+.compact { height: 40px; padding: 0 14px; font-size: 13.5px; }
+.nav { height: 46px; padding: 0 10px; gap: 6px; font-size: 14px; letter-spacing: 0.1em; box-shadow: 0 0 0 2px var(--eland-ring); }
 .nav.off { box-shadow: none; }
 
 .landing { animation: blink 1s steps(2) infinite; }
 .failed { background: linear-gradient(180deg, #7f1d1d, #450a0a); border-color: var(--warn); color: var(--warn); }
-.skipped { background: linear-gradient(180deg, #7f1d1d, #5b1414); border-color: #fca5a5; }
+.skipped { background: linear-gradient(180deg, #7f1d1d, #5b1414); border-color: var(--danger-text); }
 
 @keyframes blink { 50% { filter: brightness(1.35); } }
 

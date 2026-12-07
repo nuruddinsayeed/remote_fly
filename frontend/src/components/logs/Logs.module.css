@@ -11,29 +11,29 @@
   background: linear-gradient(90deg, var(--accent), var(--warn));
   transition: width 0.3s ease;
 }
-.progressLine { margin: 10px 0 0; font-size: 12.5px; color: var(--text-3); }
+.progressLine { margin: 10px 0 0; font-size: 13.5px; color: var(--text-3); }
 .progressLine strong { color: var(--text); }
-.small { margin: 8px 0 0; color: var(--text-3); font-size: 12.5px; line-height: 1.55; }
-.muted { color: var(--text-3); font-size: 11.5px; }
+.small { margin: 8px 0 0; color: var(--text-3); font-size: 13.5px; line-height: 1.55; }
+.muted { color: var(--text-3); font-size: 12.5px; }
 .note {
   display: flex; gap: 8px; align-items: center;
   margin: 0 0 14px; padding: 8px 12px; border-radius: var(--r);
   background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.35);
-  color: var(--warn); font-size: 12.5px;
+  color: var(--warn); font-size: 13.5px;
 }
 .note svg { flex: none; }
 .okNote {
   display: flex; gap: 8px; align-items: center;
   margin: 12px 0 0; padding: 8px 12px; border-radius: var(--r);
   background: var(--ok-soft); border: 1px solid rgba(74, 222, 128, 0.35);
-  color: var(--ok); font-size: 12.5px; overflow-wrap: anywhere;
+  color: var(--ok); font-size: 13.5px; overflow-wrap: anywhere;
 }
 .okNote svg { flex: none; }
 
 .head {
   display: flex; align-items: baseline; justify-content: space-between;
   gap: 10px; margin-bottom: 10px;
-  font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--text-2);
 }
 .head .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -50,12 +50,12 @@
   display: grid; place-items: center;
   width: 34px; height: 34px; border-radius: 8px;
   background: var(--panel-3); color: var(--live);
-  font-weight: 800; font-size: 14px;
+  font-weight: 800; font-size: 15px;
 }
 .rowActive .id { color: var(--accent); }
 .meta { display: flex; flex-direction: column; min-width: 0; }
-.meta strong { font-size: 13px; }
-.est { font-size: 12px; min-width: 0; }
+.meta strong { font-size: 14px; }
+.est { font-size: 13px; min-width: 0; }
 .live { color: var(--accent); font-weight: 600; }
 .have { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
 
@@ -64,7 +64,7 @@
   padding: 32px 24px; text-align: center; color: var(--text-3);
 }
 .empty svg { color: var(--line-2); }
-.empty p { margin: 0; max-width: 52ch; font-size: 13px; line-height: 1.6; }
+.empty p { margin: 0; max-width: 52ch; font-size: 14px; line-height: 1.6; }
 
 .files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .files li {
@@ -74,5 +74,5 @@
 }
 .fileName { display: flex; flex-direction: column; min-width: 0; }
 .fileName strong {
-  font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }

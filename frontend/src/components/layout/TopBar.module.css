@@ -7,7 +7,7 @@
   align-items: center;
   gap: 18px;
   padding: 0 18px;
-  background: rgba(7, 11, 16, 0.86);
+  background: var(--bar-bg);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -16,13 +16,13 @@
 .logo {
   width: 36px; height: 36px; border-radius: 10px;
   display: grid; place-items: center;
-  color: #fff;
-  background: var(--accent-deep);
-  border: 1px solid var(--accent);
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
 }
 .brandText { display: flex; flex-direction: column; line-height: 1.1; }
-.brandText strong { font-size: 15px; letter-spacing: 0.02em; }
-.brandText span { font-size: 10.5px; color: var(--text-3); letter-spacing: 0.16em; text-transform: uppercase; }
+.brandText strong { font-size: 16px; letter-spacing: 0.02em; }
+.brandText span { font-size: 11.5px; color: var(--text-3); letter-spacing: 0.16em; text-transform: uppercase; }
 
 .tabs {
   display: flex;
@@ -51,13 +51,13 @@
 .board {
   padding: 3px 9px; border-radius: 999px;
   background: var(--live-soft); border: 1px solid rgba(var(--live-rgb), 0.3);
-  color: var(--live); font-size: 11.5px;
+  color: var(--live); font-size: 12.5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fw {
   padding: 3px 9px; border-radius: 999px;
   background: var(--panel); border: 1px solid var(--line-2);
-  color: var(--text-2); font-size: 11.5px; white-space: nowrap;
+  color: var(--text-2); font-size: 12.5px; white-space: nowrap;
 }
 
 /* reboot sits beside the arm switch: a parameter marked REBOOT does
@@ -68,19 +68,24 @@
    controller's identity as the first child, which is why it is always in the
    markup even when it is empty. */
 /* six tabs now, so the status row gives way sooner */
-@media (max-width: 1680px) {
+/* The bar sheds its least load-bearing pill first and the live state last.
+   The thresholds moved up a step when the type grew and the theme toggle
+   arrived: between them they ask for about 140px more than before, and a bar
+   that clips "MODE STABILIZE" to "MOD" is worse than one that drops a pill
+   the operator can still read on the Flight view. */
+@media (max-width: 1900px) {
   .status > :nth-child(4) { display: none; }      /* mission */
 }
-@media (max-width: 1480px) {
+@media (max-width: 1700px) {
   .status > :nth-child(3) { display: none; }      /* mode */
 }
-@media (max-width: 1280px) {
-  .fc { display: none; }
+@media (max-width: 1450px) {
+  .fc { display: none; }                          /* board and firmware */
 }
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   .tabs { display: none; }           /* the bottom bar takes over: tabs + LAND */
 }
-@media (max-width: 760px) {
+@media (max-width: 800px) {
   .status > :not(:nth-child(2)) { display: none; }   /* the link, and no more */
   .brandText span { display: none; }
   .bar { gap: 10px; padding: 0 12px; }

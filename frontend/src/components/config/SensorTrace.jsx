@@ -64,7 +64,7 @@ export default function SensorTrace ({ history, kind, unit, floor,
     // ── grid and labels
     g.strokeStyle = line; g.lineWidth = 1
     g.fillStyle = dim
-    g.font = '10px ui-monospace, Menlo, monospace'
+    g.font = '11px ui-monospace, Menlo, monospace'
     g.textAlign = 'right'; g.textBaseline = 'middle'
     for (const frac of [-1, -0.5, 0, 0.5, 1]) {
       const y = Math.round(yOf(centre + span * frac)) + 0.5

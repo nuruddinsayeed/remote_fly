@@ -1,4 +1,4 @@
-.model { font-size: 11px; color: var(--accent); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); }
+.model { font-size: 12px; color: var(--accent); padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); }
 .form { display: flex; flex-direction: column; gap: 10px; }
 
 .inputWrap { position: relative; }
@@ -10,13 +10,13 @@
   border-radius: var(--r);
   border: 1px solid var(--line-2);
   background: var(--bg-2);
-  font-size: 14.5px;
+  font-size: 15.5px;
   line-height: 1.5;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .input:disabled { opacity: 0.55; }
-.interim { position: absolute; left: 14px; right: 14px; bottom: 8px; font-size: 13px; color: var(--live); font-style: italic; pointer-events: none; }
+.interim { position: absolute; left: 14px; right: 14px; bottom: 8px; font-size: 14px; color: var(--live); font-style: italic; pointer-events: none; }
 
 .row { display: flex; align-items: center; gap: 10px; }
 .go { margin-left: auto; min-width: 120px; }
@@ -34,15 +34,15 @@
 .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: s 0.7s linear infinite; }
 @keyframes s { to { transform: rotate(360deg); } }
 
-.voiceNote { font-size: 12px; color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voiceNote { font-size: 13px; color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .examples { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   border: 1px solid var(--line-2); background: transparent; color: var(--text-2);
-  border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; text-align: left;
+  border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; text-align: left;
 }
 .chip:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
 
-.hint { margin: 0; font-size: 12px; color: var(--text-3); }
-.hint kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 4px; }
-.error { margin: 0; font-size: 12.5px; color: #fca5a5; }
+.hint { margin: 0; font-size: 13px; color: var(--text-3); }
+.hint kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 4px; }
+.error { margin: 0; font-size: 13.5px; color: var(--danger-text); }

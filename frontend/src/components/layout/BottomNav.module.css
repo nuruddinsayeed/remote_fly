@@ -6,7 +6,7 @@
     display: grid; grid-template-columns: repeat(3, 1fr) minmax(96px, 1.3fr);
     align-items: center;
     height: 64px; padding-bottom: env(safe-area-inset-bottom);
-    background: rgba(7, 11, 16, 0.94);
+    background: var(--bar-bg);
     backdrop-filter: blur(10px);
     border-top: 1px solid var(--line);
   }
@@ -14,7 +14,7 @@
     height: 100%;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 0; background: transparent; color: var(--text-3);
-    font-size: 11px; font-weight: 600; cursor: pointer;
+    font-size: 12px; font-weight: 600; cursor: pointer;
   }
   .active { color: var(--accent); }
   .land { padding: 0 10px 0 4px; }

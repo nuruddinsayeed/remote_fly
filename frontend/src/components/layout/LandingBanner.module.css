@@ -32,11 +32,11 @@
 .ground .icon { background: var(--warn-soft); color: var(--warn); }
 
 .text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-.title { font-size: 13px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
+.title { font-size: 14px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
 .air .title { color: #fff; }
 .ground .title { color: var(--warn); }
-.detail { font-size: 13px; color: var(--text-2); }
-.air .detail { color: #fecaca; }
+.detail { font-size: 14px; color: var(--text-2); }
+.air .detail { color: var(--danger-text); }
 
 .actions { flex: none; display: flex; align-items: center; gap: 6px; }
 .cancel {

@@ -121,13 +121,15 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
           const half = (c.bw || 0) / 2
           if (half <= 0) continue
           band(ctx, b, rpm ? (c.hz - half) * 60 : c.hz - half,
-            rpm ? (c.hz + half) * 60 : c.hz + half, 'rgba(255,255,255,0.045)')
+            rpm ? (c.hz + half) * 60 : c.hz + half,
+            css(el, '--notch-band', 'rgba(255,255,255,0.045)'))
         }
       }
     }
     for (const line of model?.lines || []) {
       for (const c of line.centres) {
-        marker(ctx, b, rpm ? c.hz * 60 : c.hz, 'rgba(255,255,255,0.34)',
+        marker(ctx, b, rpm ? c.hz * 60 : c.hz,
+          css(el, '--notch-line', 'rgba(255,255,255,0.34)'),
           c.harmonic === 1 ? `N${line.n}` : null)
       }
     }

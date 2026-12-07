@@ -399,6 +399,16 @@ things that catch a flight going wrong:
   MAVLink is tagged with its MAVLink channel number, and on 4.7 and later it
   also gets `MAVn_OPTIONS`, where the MAVLink-specific bits moved.
 
+  **"Don't forward MAVLink" raises no warning here.** It is `MAVn_OPTIONS`
+  bit 1, it marks the link private, and on the dashboard's own telemetry link
+  it is what stops mode changes and pre-arm failures ever reaching the screen.
+  On a port carrying optical flow, a rangefinder or external vision it is the
+  correct setting and usually the required one — and this page has no way to
+  tell which port is which. So it names the bit and says nothing more. The one
+  place that still speaks up is the log panel, and only once it has evidence:
+  no status message has arrived for long enough that something is wrong, which
+  is when `statustext_suspects()` names the parameter responsible.
+
   **The channel numbers count SERIAL0.** ArduPilot hands out MAV1, MAV2 and so
   on across every serial port in order, and SERIAL0 — the USB console — is
   MAVLink by default, so it takes MAV1 and the first port in this list is
@@ -736,6 +746,20 @@ audio to an online service, so it is not local.
 
 ## Colour
 
+There are two themes, and the switch is in the top bar. Dark is easier on the
+eyes at a desk for an hour at a time; daylight is the one that works outdoors
+next to the aircraft, where a dark screen is a mirror. The choice is kept in
+`localStorage` and applied by `lib/theme.js` before the first paint, so the
+page never flashes the wrong one; before anyone has chosen, it follows the
+machine's own preference. `color-scheme` follows too, so dropdowns and
+scrollbars match rather than staying stubbornly dark.
+
+Everything comes from the tokens in `styles/theme.css` — there are no
+hard-coded colours left in a component stylesheet, which is what makes a
+second theme twenty lines of CSS rather than a rewrite. The one exception is
+the video surround, which stays near-black in both: that is letterboxing, not
+interface.
+
 The palette is built around the Frankfurt University of Applied Sciences blue,
 **#2D89CC**. It is kept exactly, as `--accent-deep`, for the brand mark and
 the progress bars — anywhere a solid surface carries no text on it.
@@ -768,6 +792,32 @@ sensor axes have `--axis-x/y/z` for the same reason.
 Everything else — every tint, border and glow that used to be a hard-coded
 `rgba(255, 138, 31, …)` — now goes through `--accent-rgb`. Changing the brand
 colour again is one line.
+
+In daylight `--accent` goes the other way, down to 38% lightness (**#1D6DA6**,
+5.7:1 on white), and `--accent-ink` flips from near-black to white. `--live`,
+`--ok` and `--warn` all darken for the same reason: a teal that reads at 10:1
+on near-black reads at 1.9:1 on white. The soft tints gain alpha, because a
+14% wash that shows on black vanishes on white.
+
+## Type
+
+The interface is a step larger than it was — base 15px, and every size from
+10px to 15px moved up one notch — because the old scale put most of this
+dashboard at 11.5 to 13px, which is small on a large monitor. The headline
+readouts stayed where they were: they were never the problem, and a step up
+only made a word like `CONNECTED` overflow its tile.
+
+On a screen wide enough to be sat back from, the whole interface scales:
+`zoom` at 1.12 past 2200px and 1.25 past 3000px. `zoom` reflows, where a
+transform would only blur, so nothing had to be re-laid-out for the big
+monitor. The top bar sheds its least load-bearing pill first as the window
+narrows and the live state last; `shots/theme.js` checks no text is clipped
+at thirteen widths from 820px to 3840px.
+
+`--text-2` and `--text-3` were both lifted. `--text-4` is new: the faintest
+thing that is still text, for placeholders like the group name shown where a
+parameter has no description. That was using `--line-2` — a border colour —
+and sat at 2:1 against the panel behind it.
 
 ## Where to extend
 
@@ -955,6 +1005,14 @@ These were tested on Linux:
     refused;
   - a compass run climbs, reports per compass, finishes with a fitness each,
     says what to do next, accepts the offsets, and can be cancelled.
+
+- **Both themes in a browser** (`shots/theme.js`, 14 checks, all passing): the
+  switch flips the theme, the choice is stored and survives a reload,
+  `color-scheme` follows, the accent is re-tuned for the new background, and
+  daylight is really light while dark is really dark. Then a contrast sweep
+  over every piece of text on three views, against whatever is actually
+  painted behind it — which is what caught the parameter group labels sitting
+  at 2:1 on a border colour.
 
 - **The two calibration pages in a browser** (`shots/calibrate.js`, 30 checks,
   all passing): the rail in its new order; board orientation first, named by

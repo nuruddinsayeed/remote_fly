@@ -27,12 +27,14 @@
   --bg-2: #0a1017;
   --panel: #0e151e;
   --panel-2: #121b26;
-  --panel-3: #172231;
-  --line: #1c2836;
-  --line-2: #273648;
-  --text: #e6edf3;
-  --text-2: #a3b3c3;
-  --text-3: #6d7f92;
+  --panel-3: #1b2838;      /* the surface a control sits on */
+  --panel-4: #22314a;      /* and the same control, hovered */
+  --line: #223042;
+  --line-2: #32445c;
+  --text: #eaf1f7;
+  --text-2: #b9c7d6;
+  --text-3: #8698ab;
+  --text-4: #6d8097;    /* the faintest text that is still text */
 
   /* action, selection, the step being worked on */
   --accent: #51a1db;        /* hsl(205 66% 59%) — 7.0:1 on --bg */
@@ -52,6 +54,42 @@
   --danger: #ef4444;
   --danger-2: #b91c1c;
   --danger-soft: rgba(239, 68, 68, 0.14);
+
+  /* Status *text*: readable on that status's own soft background. These were
+     hard-coded pale tints in a dozen stylesheets, which is fine until the
+     background stops being dark. */
+  --danger-text: #ffc9c9;
+  --ok-text: #a7f3d0;
+  --warn-text: #fde68a;
+  --info-text: #c9e4ff;
+
+  /* The drawn quad. Front lit, rear dark: the contrast that says which way
+     round is lightness, so it survives either theme. */
+  --quad-front: var(--accent-hi);
+  --quad-rear: #3c4e63;
+  --quad-metal: #46596f;
+  --quad-metal-2: #6c7f94;
+  --quad-prop: #718ca8;
+  --quad-prop-fill: rgba(205, 226, 244, 0.055);
+  --quad-shade: rgba(0, 0, 0, 0.42);
+
+  /* Emergency land. Loud enough to find without looking, quiet enough to sit
+     in a top bar for an hour. */
+  --eland-from: #a62424;
+  --eland-to: #7d1717;
+  --eland-edge: #d35757;
+  --eland-ring: rgba(239, 68, 68, 0.1);
+
+  /* The lift under a button: enough to read as a surface you can press, not
+     enough to float. */
+  --btn-lift: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.3);
+  /* The bars that float over the page and blur what is behind them. */
+  --bar-bg: rgba(7, 11, 16, 0.86);
+  /* The wash that marks where a notch is working, over a plot. Light on a
+     dark plot, dark on a light one — it is a shadow of the filter, not a
+     colour of its own. */
+  --notch-band: rgba(255, 255, 255, 0.05);
+  --notch-line: rgba(255, 255, 255, 0.34);
 
   /* Chart series. Chosen against each other, not against the brand: the
      measured pair sit either side of the spectrum and the predicted line gets
@@ -76,8 +114,90 @@
   --r-lg: 14px;
   --gap: 14px;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
-  --topbar-h: 64px;
+  --topbar-h: 66px;
 }
+
+/* ───────── daylight
+   Same hues, redistributed. Two things flip rather than lighten: --accent
+   goes *down* to 38% lightness, because the logo blue on white is 3.8:1 and
+   fails for text at any size, and --accent-ink goes from near-black to white
+   for the same reason in reverse. The soft tints all gain alpha, since a 14%
+   wash that reads on near-black vanishes on white.
+
+   Set by a data-theme attribute rather than a media query alone: the operator
+   chooses, and the choice outlives the session. The media query below only
+   decides what they get before they have chosen. */
+:root[data-theme="light"] {
+  --bg: #eef2f7;
+  --bg-2: #e4ebf3;
+  --panel: #ffffff;
+  --panel-2: #f6f9fc;
+  --panel-3: #e8eef6;
+  --panel-4: #dce5f0;
+  --line: #d4dfeb;
+  --line-2: #b4c4d6;
+  --text: #0e1a26;
+  --text-2: #3d5166;
+  --text-3: #627489;
+  --text-4: #7d8fa3;
+
+  --accent: #1d6da6;       /* hsl(205 70% 38%) — 5.7:1 on white */
+  --accent-rgb: 29, 109, 166;
+  --accent-deep: #2d89cc;  /* the logo blue, still itself on a solid tile */
+  --accent-hi: #15547f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(var(--accent-rgb), 0.1);
+
+  --live: #0f766e;
+  --live-rgb: 15, 118, 110;
+  --live-soft: rgba(var(--live-rgb), 0.1);
+  --ok: #15803d;
+  --ok-soft: rgba(21, 128, 61, 0.1);
+  --warn: #a4590a;
+  --warn-soft: rgba(164, 89, 10, 0.11);
+  --danger: #c62828;
+  --danger-2: #8e1b1b;
+  --danger-soft: rgba(198, 40, 40, 0.09);
+
+  --danger-text: #8e1b1b;
+  --ok-text: #11632f;
+  --warn-text: #7c4209;
+  --info-text: #1b4f78;
+
+  --series-1: #0f766e;
+  --series-2: #a4590a;
+  --series-3: #6d4bcc;
+  --axis-x: #c62828;
+  --axis-y: #0f766e;
+  --axis-z: #3f7a16;
+
+  --quad-front: var(--accent);
+  --quad-rear: #91a6bd;
+  --quad-metal: #9fb3c8;
+  --quad-metal-2: #5d7085;
+  --quad-prop: #8fa6bd;
+  --quad-prop-fill: rgba(30, 60, 95, 0.05);
+  --quad-shade: rgba(23, 44, 66, 0.16);
+
+  --eland-from: #c62828;
+  --eland-to: #9b1c1c;
+  --eland-edge: #e06060;
+  --eland-ring: rgba(198, 40, 40, 0.12);
+
+  --btn-lift: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(26, 48, 73, 0.12);
+  --bar-bg: rgba(248, 251, 254, 0.88);
+  --notch-band: rgba(23, 44, 66, 0.07);
+  --notch-line: rgba(23, 44, 66, 0.4);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 6px 20px rgba(26, 48, 73, 0.1);
+}
+
+/* data-theme is always present: lib/theme.js sets it before the first paint,
+   from what the operator chose last time or, failing that, from the machine's
+   own preference. So there is no media query here and no flash of the wrong
+   one. color-scheme makes the browser's own furniture -- dropdown menus,
+   scrollbars, form controls -- follow along. */
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
 
 *,
 *::before,
@@ -93,17 +213,23 @@ body {
     var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+
+/* A 27" screen at 100% puts this interface a long way away. zoom reflows --
+   unlike a transform, which would only blur it -- so everything grows
+   together and no layout has to be re-thought for the big monitor. */
+@media (min-width: 2200px) { :root { zoom: 1.12; } }
+@media (min-width: 3000px) { :root { zoom: 1.25; } }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
 ::selection { background: var(--accent-soft); }
 
 :focus-visible {
-  outline: 2px solid var(--live);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

@@ -27,7 +27,7 @@
    column is stretched to the row so it can stick the whole way down */
 .elandBig { position: sticky; top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap)); z-index: 6; }
 .elandBig > button { width: 100%; height: 64px; font-size: 17px; }
-.elandBig > button small { font-size: 12px; letter-spacing: 0.04em; }
+.elandBig > button small { font-size: 13px; letter-spacing: 0.04em; }
 .colRight, .stretch { align-self: stretch; }
 .elandMid { display: none; }
 
@@ -109,7 +109,7 @@
   /* the right column sits below the mission here: the button goes above the video */
   .elandSide { display: none; }
   .elandMid { display: block; position: static; flex: none; }
-  .elandMid > button { height: 52px; font-size: 15px; }
+  .elandMid > button { height: 52px; font-size: 16px; }
 }
 @media (max-width: 1000px) {
   /* one column, page scroll: video, mission, telemetry, then the log */
