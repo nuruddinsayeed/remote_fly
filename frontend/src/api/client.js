@@ -80,6 +80,20 @@ export const api = {
   motorTest: (body) => request('POST', '/api/config/motor_test', body),
   motorTestStop: () => request('POST', '/api/config/motor_test/stop'),
   rcStream: (on) => request('POST', '/api/config/rc_stream', { on }),
+  // the per-instance IMU and compass readings, asked for while the
+  // accelerometer and compass pages are open
+  sensorStream: (on, hz) => request('POST', '/api/config/sensor_stream', { on, hz }),
+  calibration: () => request('GET', '/api/config/calibration'),
+  calibrateLevel: () => request('POST', '/api/config/calibrate/level'),
+  calibrateAccel: () => request('POST', '/api/config/calibrate/accel'),
+  accelPosition: (position) =>
+    request('POST', '/api/config/calibrate/accel/position', { position }),
+  calibrateCompass: (body = {}) =>
+    request('POST', '/api/config/calibrate/compass', body),
+  acceptCompassCal: (mask = 0) =>
+    request('POST', '/api/config/calibrate/compass/accept', { mask }),
+  cancelCompassCal: (mask = 0) =>
+    request('POST', '/api/config/calibrate/compass/cancel', { mask }),
 
   // the flight controller's own .bin logs (Logs). Slow over this radio, so
   // everything reports progress and can be stopped.

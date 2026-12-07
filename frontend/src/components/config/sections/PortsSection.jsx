@@ -40,6 +40,31 @@ const MAV_BITS = {
   4: 'Unicast',
 }
 
+/** The protocols that make a port a MAVLink channel. */
+export const IS_MAV = (p) => p === 1 || p === 2 || p === 43
+
+/**
+ * Which MAVn_* parameter group belongs to SERIALn.
+ *
+ * ArduPilot hands out its MAVLink channels in serial-port order and the
+ * count starts at SERIAL0 — the USB console, which is MAVLink by default and
+ * is therefore nearly always MAV1. Leaving it out shifts every other port
+ * down one, so a board with USB plus two telemetry links reports MAV1 and
+ * MAV2 where the firmware means MAV2 and MAV3, and the options shown against
+ * a port belong to a different port entirely.
+ *
+ * SERIAL0 is counted here whether or not it is drawn as a card, because what
+ * matters is the firmware's numbering, not which ports are worth showing.
+ */
+export function mavChannel (form, n) {
+  let k = 0
+  for (let p = 0; p <= n; p++) {
+    if (!form.has(`SERIAL${p}_PROTOCOL`)) continue
+    if (IS_MAV(form.value(`SERIAL${p}_PROTOCOL`, -1))) k++
+  }
+  return k || null
+}
+
 /**
  * Two of those bits do more than their names suggest: they stop ArduPilot
  * sending status messages -- mode changes, pre-arm failures, every line the
@@ -77,7 +102,11 @@ const atLeast = (version, major, minor) => {
 export default function PortsSection({ form, telemetry }) {
   const fw = telemetry?.fc?.version
   const hasMavOptions = atLeast(fw, 4, 7) || form.has('MAV1_OPTIONS')
+  // SERIAL0 is the USB console: counted for the MAVLink numbering, but not
+  // drawn, because there is nothing useful to change on it from here
   const ports = [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => form.has(`SERIAL${n}_PROTOCOL`))
+  const usbIsMav = form.has('SERIAL0_PROTOCOL')
+    && IS_MAV(form.value('SERIAL0_PROTOCOL', -1))
 
   return (
     <>
@@ -89,6 +118,9 @@ export default function PortsSection({ form, telemetry }) {
           {hasMavOptions
             ? ' This firmware has MAVn_OPTIONS, so the MAVLink-specific settings live there rather than in the port options.'
             : ''}
+          {usbIsMav
+            ? ' SERIAL0 is the USB console and is MAVLink, so it takes MAV1 — which is why the first port below is MAV2.'
+            : ''}
         </p>
         {!ports.length && (
           <p className={styles.note}><Icon name="warn" size={14} />
@@ -98,15 +130,8 @@ export default function PortsSection({ form, telemetry }) {
         <div className={styles.portGrid}>
           {ports.map((n) => {
             const proto = form.value(`SERIAL${n}_PROTOCOL`, -1)
-            const isMav = proto === 1 || proto === 2 || proto === 43
-            // ArduPilot numbers the MAVLink channels in port order, so the
-            // first MAVLink port is MAV1 and so on
-            const mavIndex = isMav
-              ? ports.filter((p) => {
-                const q = form.value(`SERIAL${p}_PROTOCOL`, -1)
-                return (q === 1 || q === 2 || q === 43) && p <= n
-              }).length
-              : null
+            const isMav = IS_MAV(proto)
+            const mavIndex = isMav ? mavChannel(form, n) : null
             const mavName = mavIndex ? `MAV${mavIndex}_OPTIONS` : null
             return (
               <div key={n} className={styles.port}>

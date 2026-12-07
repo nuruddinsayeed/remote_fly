@@ -19,7 +19,15 @@ import urllib.error
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parent / "drone-dashboard"
+def _find_root(here):
+    """The dashboard, whether these tools sit beside it (the working tree) or
+    inside it (the shipped package)."""
+    for cand in (here.parent, here.parent / "drone-dashboard"):
+        if (cand / "backend" / "app" / "main.py").exists():
+            return cand
+    raise SystemExit("cannot find the dashboard next to or above " + str(here))
+
+ROOT = _find_root(HERE)
 PORT = 8099
 BASE = f"http://127.0.0.1:{PORT}"
 PASS, FAIL = [], []

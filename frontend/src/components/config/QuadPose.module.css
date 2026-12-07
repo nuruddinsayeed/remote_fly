@@ -1,0 +1,45 @@
+/* The drawn quad. One 3D model, six rotations; every rule here is a surface
+   of that model. Sizes come from --qp-size so one component serves both the
+   big step illustration and the small row of thumbnails. */
+.wrap {
+  margin: 0; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; width: var(--qp-size, 180px);
+}
+.wrap figcaption {
+  font-size: 12px; color: var(--text-2); text-align: center; line-height: 1.35;
+}
+.svg { width: 100%; height: auto; display: block; }
+.dim { opacity: 0.38; filter: saturate(0.35); }
+
+/* Arms. Front warm, rear cool: which way round, at a glance. */
+.armFront, .armRear { stroke-width: 7.5; stroke-linecap: round; fill: none; }
+.armFront { stroke: var(--accent); }
+.armRear { stroke: #44576e; }
+
+/* Motor cans */
+.motorFront { fill: #c2691a; stroke: var(--accent); stroke-width: 1; }
+.motorRear { fill: #35475c; stroke: #4e6480; stroke-width: 1; }
+.hubFront { fill: var(--accent); stroke: none; }
+.hubRear { fill: #7e93aa; stroke: none; }
+
+/* Propeller discs: translucent so the frame reads through them */
+.prop {
+  fill: rgba(61, 214, 245, 0.1); stroke: var(--live); stroke-width: 1.2;
+  opacity: 0.8;
+}
+
+/* Body: a lit top plate, a darker underside, and sides between them */
+.body { fill: #0b1119; stroke: #2b3b4e; stroke-width: 1.2; }
+.bodyTop { fill: var(--panel-3); stroke: #3a4d64; stroke-width: 1.2; }
+.bodySide { fill: #151f2b; stroke: #2b3b4e; stroke-width: 1; }
+.fcBoard { fill: #10323c; stroke: var(--live); stroke-width: 1.2; }
+
+/* Camera block and lens */
+.cam { fill: #26323f; stroke: #5b7390; stroke-width: 1.1; }
+.lens { fill: #04080c; stroke: var(--live); stroke-width: 1.6; }
+.glint { fill: var(--live); opacity: 0.9; }
+
+.floor { fill: rgba(255, 255, 255, 0.022); stroke: var(--line-2);
+  stroke-width: 1; }
+.grid line { stroke: var(--line-2); stroke-width: 0.8; opacity: 0.5; }
+.shadow { fill: #000; opacity: 0.42; }

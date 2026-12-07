@@ -732,8 +732,15 @@ class ParamStore:
                                  f"{fmt(got, p.ptype)}, not "
                                  f"{fmt(value, p.ptype)}. That is usually its "
                                  f"own limit on this parameter."}
-            # no echo at all: the request or the answer was lost, so repeat it
-            self._link.param_request_read_name(p.name)
+            # No echo at all: the request or the answer was lost, so send the
+            # same PARAM_SET again. It used to ask for the parameter by name
+            # here as well, which was worse than useless -- the answer to that
+            # read is an ordinary PARAM_VALUE carrying the *current* value,
+            # and if it arrived a moment later it was read as the next
+            # attempt's echo. A parameter the flight controller had quietly
+            # ignored was then reported as one it had clamped, which is the
+            # exact misreading this whole loop exists to prevent. Re-sending
+            # the set is idempotent and produces an echo of its own.
             time.sleep(0.15)
         return {"ok": False, "before": before, "value": last_seen,
                 "error": f"no confirmation from the flight controller after "

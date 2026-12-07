@@ -55,6 +55,53 @@ STREAMS = {ml.MAVLINK_MSG_ID_HEARTBEAT: 0, ml.MAVLINK_MSG_ID_ATTITUDE: 4,
            ml.MAVLINK_MSG_ID_SYS_STATUS: 1, ml.MAVLINK_MSG_ID_BATTERY_STATUS: 1,
            ml.MAVLINK_MSG_ID_GPS_RAW_INT: 1}
 
+# ───────────── live inertial and magnetic readings
+#
+# ArduPilot carries the raw sensors in three messages, one per instance:
+# RAW_IMU is instance 0, SCALED_IMU2 is 1, SCALED_IMU3 is 2. All three have
+# the same fields and the same units (GCS_Common.cpp, send_raw_imu and
+# send_scaled_imu): acceleration in milli-g, angular rate in milli-rad/s,
+# magnetic field in milliGauss, temperature in centi-degrees. The instance
+# also indexes the compass, so one stream feeds both calibration pages. A
+# message is not sent at all when that instance has no sensor of any kind,
+# which is how the number of IMUs and compasses becomes visible.
+#
+# Their `temperature` is a MAVLink 2 extension field, and this dashboard
+# parses with pymavlink's 1.0 dialect: a MAVLink 2 frame from the board is
+# accepted and its core fields are correct, but the extension bytes are
+# dropped. So there is no live sensor temperature here, and none is
+# pretended. INS_ACCn_CALTEMP -- already in the parameter table -- holds the
+# temperature the last calibration was done at, which is the one worth
+# comparing anything against. The same goes for MAG_CAL_REPORT: its fitness
+# and offsets are core fields and arrive, its orientation does not.
+SENSOR_MSGS = (ml.MAVLINK_MSG_ID_RAW_IMU,
+               ml.MAVLINK_MSG_ID_SCALED_IMU2,
+               ml.MAVLINK_MSG_ID_SCALED_IMU3)
+SENSOR_INSTANCE = {"RAW_IMU": 0, "SCALED_IMU2": 1, "SCALED_IMU3": 2}
+# MAG_CAL_PROGRESS and MAG_CAL_REPORT ride in EXTRA3, which this dashboard
+# never asks for, so a compass calibration has to request them by name.
+MAG_CAL_MSGS = (ml.MAVLINK_MSG_ID_MAG_CAL_PROGRESS,
+                ml.MAVLINK_MSG_ID_MAG_CAL_REPORT)
+
+# ───────────── guided accelerometer calibration
+#
+# A six-position accelerometer calibration is a conversation, not a command.
+# The board answers MAV_CMD_PREFLIGHT_CALIBRATION (param5 = 1) by asking for
+# a position every two seconds as a COMMAND_LONG of its own --
+# MAV_CMD_ACCELCAL_VEHICLE_POS with the position in param1 (AP_AccelCal.cpp,
+# send_accelcal_vehicle_position) -- and waits. The ground station sends the
+# same command back, with the same position, once the vehicle is actually in
+# it. Two out-of-band values end the run: SUCCESS and FAILED.
+ACCEL_POS = {1: "level", 2: "left", 3: "right", 4: "nose_down",
+             5: "nose_up", 6: "back"}
+ACCEL_POS_SUCCESS = ml.ACCELCAL_VEHICLE_POS_SUCCESS   # 16777215
+ACCEL_POS_FAILED = ml.ACCELCAL_VEHICLE_POS_FAILED     # 16777216
+# CompassCalibrator::Status (AP_Compass/CompassCalibrator.h)
+MAG_CAL_STATUS = {0: "not_started", 1: "waiting", 2: "step_one", 3: "step_two",
+                  4: "success", 5: "failed", 6: "bad_orientation",
+                  7: "bad_radius"}
+MAG_CAL_DONE = ("success", "failed", "bad_orientation", "bad_radius")
+
 # ───────────── why a flight controller can go silent
 #
 # Every message the flight controller writes for a human -- a mode change, a
@@ -108,6 +155,20 @@ def statustext_suspects(value_of: Callable[[str], Optional[float]]
     return out
 
 
+class _SimMag:
+    """A stand-in MAG_CAL_PROGRESS / MAG_CAL_REPORT for the simulator, so the
+    simulated run goes through exactly the same handlers as a real one."""
+
+    def __init__(self, compass_id: int, pct: int, report: bool = False) -> None:
+        self.compass_id = compass_id
+        self.completion_pct = pct
+        self.attempt = 1
+        self.cal_status = 4 if report else (2 if pct < 50 else 3)
+        self.fitness = 4.2 + compass_id
+        self.autosaved = 1
+        self.ofs_x, self.ofs_y, self.ofs_z = -31.5, 88.0, 142.5
+
+
 def _blank() -> Dict[str, Any]:
     return {
         "connected": False, "source": "sim" if SIM else "mavlink",
@@ -131,6 +192,20 @@ def _blank() -> Dict[str, Any]:
         # rest of the time
         "rc": {"channels": [], "rssi": None, "t": None},
         "servo": {"outputs": [], "t": None},
+        # per-instance inertial and magnetic readings, for the calibration
+        # pages. Only populated while someone is watching them.
+        "imu": {},          # index -> {acc: [x,y,z] m/s², gyro: [..] rad/s, t}
+        "mag": {},          # index -> {field: [x,y,z] mGauss, t}
+        "calibration": {
+            "kind": None,        # None | "accel" | "level" | "compass"
+            "state": None,       # "running" | "done" | "failed" | "cancelled"
+            "step": None,        # which position the board is asking for
+            "steps": [],         # the positions it has asked for so far
+            "progress": None,    # 0..1 for a compass run
+            "per_compass": {},   # index -> {pct, state, fitness}
+            "message": None,
+            "started": None,
+        },
         # A motor test arms the motors: ArduPilot does that itself for the
         # duration. Without knowing a test is what armed them, the dashboard
         # reads its own bench test as an aircraft in the air -- so the test is
@@ -392,6 +467,32 @@ class MavlinkHub:
                 T["link"]["rssi"], T["link"]["remrssi"] = m.rssi, m.remrssi
             elif t == "COMMAND_ACK":
                 self._ack[m.command] = (m.result, now)
+            elif t == "COMMAND_LONG":
+                # the only command the board sends us: the next position it
+                # wants the vehicle put in for the accelerometer calibration
+                if m.command == ml.MAV_CMD_ACCELCAL_VEHICLE_POS:
+                    self._on_accel_pos(int(m.param1))
+            elif t in SENSOR_INSTANCE:
+                i = str(SENSOR_INSTANCE[t])
+                wall, G = time.time(), 9.80665
+                # a zeroed triple means "this instance has no such sensor":
+                # send_scaled_imu leaves the vector at zero rather than
+                # omitting the field, and a real accelerometer at rest always
+                # reads one g on some axis.
+                if m.xacc or m.yacc or m.zacc or m.xgyro or m.ygyro or m.zgyro:
+                    T["imu"][i] = {
+                        "acc": [m.xacc * G / 1000, m.yacc * G / 1000,
+                                m.zacc * G / 1000],
+                        "gyro": [m.xgyro / 1000, m.ygyro / 1000,
+                                 m.zgyro / 1000],
+                        "t": wall}
+                if m.xmag or m.ymag or m.zmag:
+                    T["mag"][i] = {"field": [m.xmag, m.ymag, m.zmag],
+                                   "t": wall}
+            elif t == "MAG_CAL_PROGRESS":
+                self._on_mag_progress(m)
+            elif t == "MAG_CAL_REPORT":
+                self._on_mag_report(m)
             elif t == "RC_CHANNELS":
                 T["rc"] = {"channels": [getattr(m, f"chan{i}_raw", 0)
                                         for i in range(1, 17)],
@@ -430,10 +531,20 @@ class MavlinkHub:
         with self._lock:
             self._t["motor_test"] = {"until": None, "seq": None, "active": False}
 
+    # A sensor reading older than this is not a live reading. The board goes
+    # on sending for a moment after it is told to stop, so those last few
+    # messages land after sensor_stream() has cleared the table; ageing them
+    # out is what actually makes the readings stop.
+    SENSOR_FRESH_S = 3.0
+
     def telemetry(self) -> Dict[str, Any]:
         now = time.monotonic()
         with self._lock:
             T = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self._t.items()}
+            wall = time.time()
+            for key in ("imu", "mag"):
+                T[key] = {i: r for i, r in T[key].items()
+                          if wall - (r.get("t") or 0) < self.SENSOR_FRESH_S}
             mt = T.get("motor_test") or {}
             mt["active"] = bool(mt.get("until") and time.time() < mt["until"])
             T["motor_test"] = mt
@@ -868,6 +979,185 @@ class MavlinkHub:
                 self._t["servo"] = {"outputs": [], "t": None}
         return ok
 
+    def sensor_stream(self, on: bool, hz: float = 10.0) -> bool:
+        """Start or stop the per-instance IMU and compass readings.
+
+        Same bargain as rc_stream: three messages at 10 Hz is real bandwidth
+        on an ELRS link, so the calibration pages ask for them while they are
+        open and give them back when they are not.
+        """
+        sysid, comp = self._target
+        every = int(1e6 / hz) if on else -1
+        if SIM:
+            with self._lock:
+                self._sim["sensors"] = on
+        ok = True
+        for mid in SENSOR_MSGS:
+            ok = self._send(self._enc.command_long_encode(
+                sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                mid, every, 0, 0, 0, 0, 0)) and ok
+        if not on:
+            with self._lock:
+                self._t["imu"] = {}
+                self._t["mag"] = {}
+        return ok
+
+    # ───────────── calibration
+    #
+    # Both calibrations are conversations rather than commands, so each one
+    # keeps its progress in telemetry["calibration"] and the pages read it
+    # from there. _on_* are fed from _handle and so are called with the hub's
+    # lock already held; they must not take it again.
+    def _cal(self, **kw: Any) -> None:
+        """Replace the calibration record. Takes the lock itself."""
+        with self._lock:
+            self._t["calibration"] = {
+                "kind": None, "state": None, "step": None, "steps": [],
+                "progress": None, "per_compass": {}, "message": None,
+                "started": time.time(), **kw}
+
+    def _on_accel_pos(self, pos: int) -> None:
+        cal = self._t["calibration"]
+        if cal["kind"] not in ("accel", "level"):
+            return                       # not ours: an echo, or a stale run
+        if pos == ACCEL_POS_SUCCESS:
+            cal.update(state="done", step=None,
+                       message="Accelerometer calibration saved.")
+        elif pos == ACCEL_POS_FAILED:
+            cal.update(state="failed", step=None,
+                       message="Accelerometer calibration failed.")
+        elif pos in ACCEL_POS:
+            name = ACCEL_POS[pos]
+            cal.update(state="running", step=name)
+            if name not in cal["steps"]:
+                cal["steps"] = cal["steps"] + [name]
+
+    def _on_mag_progress(self, m: Any) -> None:
+        cal = self._t["calibration"]
+        if cal["kind"] != "compass":
+            return
+        i = str(int(m.compass_id))
+        per = dict(cal["per_compass"])
+        per[i] = {"pct": int(m.completion_pct),
+                  "state": MAG_CAL_STATUS.get(int(m.cal_status), "?"),
+                  "attempt": int(m.attempt),
+                  "fitness": None}
+        cal["per_compass"] = per
+        pcts = [c["pct"] for c in per.values()]
+        cal["progress"] = (min(pcts) / 100) if pcts else None
+        cal["state"] = "running"
+
+    def _on_mag_report(self, m: Any) -> None:
+        cal = self._t["calibration"]
+        if cal["kind"] != "compass":
+            return
+        i = str(int(m.compass_id))
+        state = MAG_CAL_STATUS.get(int(m.cal_status), "?")
+        per = dict(cal["per_compass"])
+        per[i] = {**per.get(i, {}), "state": state,
+                  "pct": 100 if state == "success" else per.get(i, {}).get("pct", 0),
+                  "fitness": round(float(m.fitness), 1),
+                  "autosaved": bool(m.autosaved),
+                  "offsets": [round(m.ofs_x, 1), round(m.ofs_y, 1),
+                              round(m.ofs_z, 1)],
+                  # only present when the link is parsed as MAVLink 2; see
+                  # the note above the sensor messages
+                  "orientation": (int(m.new_orientation)
+                                  if hasattr(m, "new_orientation") else None)}
+        cal["per_compass"] = per
+        # the run as a whole is only over once every compass has reported
+        done = [c.get("state") for c in per.values()]
+        if done and all(s in MAG_CAL_DONE for s in done):
+            good = all(s == "success" for s in done)
+            cal["state"] = "done" if good else "failed"
+            cal["progress"] = 1.0 if good else cal["progress"]
+            if good:
+                saved = all(c.get("autosaved") for c in per.values())
+                cal["message"] = ("Compass calibration saved. Reboot to use "
+                                  "the new offsets." if saved else
+                                  "Compass calibration finished — accept it "
+                                  "to save the offsets.")
+            else:
+                bad = {"bad_orientation": "a compass is mounted or rotated "
+                                          "differently than its parameters say",
+                       "bad_radius": "the measured field strength is out of "
+                                     "range — look for a magnet or a current "
+                                     "near the compass"}
+                why = next((bad[s] for s in done if s in bad), None)
+                cal["message"] = ("Compass calibration failed"
+                                  + (f" — {why}." if why else "."))
+
+    def calibration(self) -> Dict[str, Any]:
+        with self._lock:
+            return dict(self._t["calibration"])
+
+    def calibrate_accel(self) -> bool:
+        """Start the guided six-position accelerometer calibration."""
+        sysid, comp = self._target
+        self._cal(kind="accel", state="running",
+                  message="Waiting for the flight controller…")
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_PREFLIGHT_CALIBRATION, 0,
+            0, 0, 0, 0, 1, 0, 0))        # param5 = 1: accelerometer
+
+    def calibrate_level(self) -> bool:
+        """Level the board where it stands. One position, no conversation."""
+        sysid, comp = self._target
+        self._cal(kind="level", state="running",
+                  message="Hold the drone still and level…")
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_PREFLIGHT_CALIBRATION, 0,
+            0, 0, 0, 0, 2, 0, 0))        # param5 = 2: level
+
+    def accel_position(self, pos: int) -> bool:
+        """Tell the board the vehicle is now in the position it asked for."""
+        sysid, comp = self._target
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_ACCELCAL_VEHICLE_POS, 0,
+            float(int(pos)), 0, 0, 0, 0, 0, 0))
+
+    def compass_cal_start(self, mask: int = 0, retry: bool = True,
+                          autosave: bool = True, delay: float = 0.0,
+                          autoreboot: bool = False) -> bool:
+        """Start a compass calibration and ask for its progress messages."""
+        sysid, comp = self._target
+        self._cal(kind="compass", state="running", progress=0.0,
+                  message="Rotate the drone slowly around every axis.")
+        ok = True
+        for mid in MAG_CAL_MSGS:
+            ok = self._send(self._enc.command_long_encode(
+                sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                mid, int(1e6 / 2), 0, 0, 0, 0, 0)) and ok
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_DO_START_MAG_CAL, 0,
+            int(mask), 1 if retry else 0, 1 if autosave else 0, float(delay),
+            1 if autoreboot else 0, 0, 0)) and ok
+
+    def compass_cal_accept(self, mask: int = 0) -> bool:
+        sysid, comp = self._target
+        with self._lock:
+            if self._t["calibration"]["kind"] == "compass":
+                self._t["calibration"]["message"] = (
+                    "Offsets saved. Reboot to use them.")
+        return self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_DO_ACCEPT_MAG_CAL, 0,
+            int(mask), 0, 0, 0, 0, 0, 0))
+
+    def compass_cal_cancel(self, mask: int = 0) -> bool:
+        sysid, comp = self._target
+        ok = self._send(self._enc.command_long_encode(
+            sysid, comp, ml.MAV_CMD_DO_CANCEL_MAG_CAL, 0,
+            int(mask), 0, 0, 0, 0, 0, 0))
+        for mid in MAG_CAL_MSGS:        # and give the bandwidth back
+            self._send(self._enc.command_long_encode(
+                sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                mid, -1, 0, 0, 0, 0, 0))
+        with self._lock:
+            if self._t["calibration"]["kind"] == "compass":
+                self._t["calibration"].update(
+                    state="cancelled", message="Compass calibration stopped.")
+        return ok
+
     def motor_test(self, seq: int, throttle_pct: float, timeout_s: float
                    ) -> bool:
         """Spin one motor, by its place in the frame's test order.
@@ -1019,7 +1309,72 @@ class MavlinkHub:
                            "version": "4.7.1", "os": "simulated", "git": None}
                 T["local"] = {"x": round(s["x"], 2), "y": 0.0, "z": -round(s["alt"], 2)}
                 T["link"].update(rssi=random.randint(160, 190), rx_packets_s=38.0)
+                self._sim_sensors(T)
+                self._sim_cal(T)
             time.sleep(dt)
+
+    # ───────────── the simulated board's sensors and calibrations
+    #
+    # Two IMUs and two compasses, which is what the MicoAir743v2 carries, so
+    # the calibration pages have the same shape in the simulator as on the
+    # bench. Only fed while someone has asked for the stream.
+    def _sim_sensors(self, T: Dict[str, Any]) -> None:
+        if not self._sim.get("sensors"):
+            return
+        s, wall = self._sim, time.time()
+        tilt = math.radians(T["attitude"]["roll_deg"])
+        shake = 2.5 if s["armed"] else 0.25     # motors running is motors felt
+        for i in range(2):
+            n = lambda w=1.0: random.gauss(0, 0.02 * shake * w)
+            T["imu"][str(i)] = {
+                "acc": [round(9.80665 * math.sin(tilt) + n(), 3),
+                        round(n(), 3),
+                        round(-9.80665 * math.cos(tilt) + n(), 3)],
+                "gyro": [round(n(0.4), 4), round(n(0.4), 4), round(n(0.4), 4)],
+                "temp_c": round(41.0 + i * 1.5 + random.uniform(-0.1, 0.1), 1),
+                "t": wall}
+            yaw = math.radians(T["heading_deg"])
+            T["mag"][str(i)] = {
+                "field": [round(480 * math.cos(yaw) + random.gauss(0, 4), 1),
+                          round(-480 * math.sin(yaw) + random.gauss(0, 4), 1),
+                          round(190 + random.gauss(0, 4), 1)],
+                "t": wall}
+
+    def _sim_cal(self, T: Dict[str, Any]) -> None:
+        """Play the flight controller's half of a calibration.
+
+        A level calibration finishes after a couple of seconds. An
+        accelerometer calibration asks for each position in turn and waits for
+        the page to confirm it. A compass calibration climbs to 100%.
+        """
+        cal = T["calibration"]
+        if cal["state"] != "running":
+            return
+        age = time.time() - (cal["started"] or time.time())
+        if cal["kind"] == "level":
+            if age > 2.5:
+                cal.update(state="done", message="Level calibration saved.")
+        elif cal["kind"] == "accel":
+            # the first position is asked for a moment after the command, the
+            # rest only once the page has confirmed the one before
+            if cal["step"] is None and not cal["steps"] and age > 0.6:
+                self._on_accel_pos(1)
+        elif cal["kind"] == "compass":
+            pct = min(100, int(age / 0.25))
+            for i in range(2):
+                self._on_mag_progress(_SimMag(i, pct))
+            if pct >= 100:
+                for i in range(2):
+                    self._on_mag_report(_SimMag(i, pct, report=True))
+
+    def sim_accel_position(self, pos: int) -> None:
+        """The page has put the simulated drone in a position: take the
+        sample, and ask for the next one."""
+        with self._lock:
+            cal = self._t["calibration"]
+            if cal["kind"] != "accel" or cal["step"] != ACCEL_POS.get(pos):
+                return
+            self._on_accel_pos(pos + 1 if pos < 6 else ACCEL_POS_SUCCESS)
 
 
 HUB = MavlinkHub()

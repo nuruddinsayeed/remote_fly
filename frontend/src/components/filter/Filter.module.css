@@ -268,3 +268,21 @@
   font-size: 12.5px; color: var(--text-2);
 }
 .harmTag > i { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+
+/* a row of toggles where a dropdown would hide the options behind a click */
+.segGroup {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.seg {
+  display: inline-flex; align-items: center;
+  padding: 5px 11px; border-radius: 7px;
+  font-size: 12.5px; color: var(--text-3); cursor: pointer;
+  white-space: nowrap; user-select: none;
+}
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg:hover { color: var(--text-2); }
+.segOn { background: var(--panel-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.segOff { opacity: 0.4; cursor: not-allowed; }
+.segOff:hover { color: var(--text-3); }

@@ -1,7 +1,7 @@
 // Drive the Params tab in a real browser: look at it, use it, and check the
 // things a screenshot alone would not show.
 const { chromium } = require('playwright')
-const OUT = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/shots'
+const OUT = process.env.OUT || '.'
 const B = 'http://127.0.0.1:8011'
 
 const fail = []

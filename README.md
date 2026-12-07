@@ -267,7 +267,9 @@ both directions, so the same page serves a 4.6 board and a 4.7 one. A setting
 that is genuinely absent says so quietly and names the spellings it looked
 for — adding a newly renamed parameter is one line in that file.
 
-Sections down the left:
+Sections down the left, roughly the order a drone is set up in — what it is,
+how it is wired, what its sensors read, what flies it, then tuning and the
+things that catch a flight going wrong:
 
 - **Frame type** — `FRAME_CLASS` and `FRAME_TYPE`, as pictures. The diagrams
   are generated from ArduPilot's own motor table (`AP_MotorsMatrix.cpp`): each
@@ -313,13 +315,98 @@ Sections down the left:
   `SERVO_BLH_AUTO`, `SERVO_BLH_MASK` and `SERVO_BLH_PORT` bridge them to
   BLHeliSuite, ESC Configurator or AM32 over USB so direction can be set in
   the ESC itself.
+- **Accelerometer** — board orientation first, then the two calibrations,
+  then the sensors themselves.
+
+  **`AHRS_ORIENTATION` can be measured rather than guessed.** It says how the
+  flight controller is mounted in the frame, every attitude the drone reports
+  is turned by it, and a wrong value makes the accelerometer calibration, the
+  compass and the EKF wrong together — yet on a finished drone there is no way
+  to check it by eye. So **Measure it** asks for the drone in two or three
+  known attitudes and works out which rotation explains all of them. The
+  readings are already in body frame — ArduPilot applies the orientation
+  inside `AP_InertialSensor` before anything sees them — so a board whose
+  orientation is right reads one g straight down its body z when the drone is
+  level, and a board whose orientation is wrong puts that g on the wrong axis
+  by exactly the rotation that is missing. Every one of ArduPilot's 44
+  orientations is scored, and the best fit wins.
+
+  The 44 matrices are not transcribed. ArduPilot writes each rotation out by
+  hand in `Vector3::rotate()`, and all 41 of those cases that can be evaluated
+  reproduce `from_euler(roll, pitch, yaw)` of their own name exactly, to 1e-9;
+  `testtools/gen_rotations.py` derives the matrices straight from that C++ and
+  `test_rotations.mjs` checks the app's table against them. The detector is
+  then run against a simulated board in all 44 orientations, with hand-held
+  noise, and finds every one.
+
+  Two pairs of those rotations are the same rotation under different names
+  (`rotations.h` says so in a comment), and `NONE` and `PITCH_7` are 7° apart,
+  which no pair of hands can tell apart. Where several fit equally well the
+  one already set wins — there is no sense talking someone into a change that
+  measures the same — and the page names the alternatives rather than hiding
+  them. A drone that was never actually moved gets no answer at all.
+
+  **Calibrate level** trims where the drone stands now. **Calibrate
+  accelerometer** is the six-position run, and it is a conversation rather
+  than a command: the board asks for each position in turn and waits, so the
+  page draws the drone in the position being asked for and confirms only when
+  you say it is there. The drawings are one 3D model of an FPV quad, rotated
+  by the pose and dropped onto the ground, projected the same way every time.
+
+  Each of the six attitudes is written down twice — the world-down direction
+  in body axes, which the detector scores against, and the roll/pitch/yaw the
+  drawing turns the quad by — and `test_rotations.mjs` checks the pair against
+  each other: turning a pose by its rotation has to put its own down vector
+  straight down. That check exists because the first build of this page kept
+  its own copy of the rotations, got the sign of the pitch backwards (positive
+  pitch is nose *up* in ArduPilot's convention), and so drew nose up for nose
+  down and the other way round. Nothing in the arithmetic noticed — the
+  detector never reads the rotation — but the picture was telling the operator
+  to hold the drone the opposite way to the one the flight controller was
+  waiting for.
+
+  Below that, one tab per IMU with live accelerometer and gyroscope traces and
+  what the parameters say about that sensor — whether the EKF uses it, whether
+  it has ever been calibrated, at what temperature, and its offsets and scale.
+- **Compass** — one tab per compass with a live field trace and its offsets,
+  and a guided calibration that reports progress, state and fitness for each
+  compass separately as `MAG_CAL_PROGRESS` and `MAG_CAL_REPORT` come in.
+  Fitness is the number worth reading afterwards: under about 15 is good, over
+  30 usually means something magnetic or current-carrying is too close to the
+  sensor, and no amount of turning will fix that. The live field strength is
+  checked against the 250–650 mGauss the Earth's field actually is, which is
+  the quickest way to spot a compass sitting inside something else's field.
+
+  Both pages ask the flight controller for `RAW_IMU`, `SCALED_IMU2` and
+  `SCALED_IMU3` only while they are open, the way the RC page asks for
+  `RC_CHANNELS`; on an ELRS link three messages at 10 Hz is real bandwidth. A
+  reading older than three seconds is dropped rather than shown, because the
+  board keeps sending for a moment after it is told to stop and those last
+  messages would otherwise sit on screen for ever.
+
+  One limit, stated rather than papered over: this dashboard parses with
+  pymavlink's 1.0 dialect, which drops MAVLink 2 extension fields even out of
+  a MAVLink 2 frame. The core fields — acceleration, rotation rate, field
+  strength, calibration fitness and offsets — all arrive. Sensor temperature
+  and the orientation a compass calibration settled on do not, so neither is
+  shown. `INS_ACCn_CALTEMP`, which is the temperature actually worth comparing
+  anything against, is in the parameter table and is.
 - **RC input** — live channel bars, the six flight-mode slots with the band
   each one answers to, and `RCn_OPTION` for the auxiliary switches.
   `RC_CHANNELS` is streamed only while this page is open; on an ELRS link it
   is not worth the bandwidth otherwise.
 - **Ports** — every `SERIALn` with protocol, baud and options. A port set to
   MAVLink is tagged with its MAVLink channel number, and on 4.7 and later it
-  also gets `MAVn_OPTIONS`, where the MAVLink-specific bits moved. Thirteen
+  also gets `MAVn_OPTIONS`, where the MAVLink-specific bits moved.
+
+  **The channel numbers count SERIAL0.** ArduPilot hands out MAV1, MAV2 and so
+  on across every serial port in order, and SERIAL0 — the USB console — is
+  MAVLink by default, so it takes MAV1 and the first port in this list is
+  usually MAV2. This page used to start counting at SERIAL1 and so named every
+  MAVLink channel one too low: on a MicoAir743v2 it called the telemetry link
+  MAV2 when the board, and MicoAir's own configurator, call it MAV3. That
+  matters beyond a label, because it is `MAVn_OPTIONS` the quiet-link warning
+  below points at. It is right now, and the page says where MAV1 went. Thirteen
   port-option bits times eight ports is not what anyone opens this page to
   read, so each set folds behind a button showing how many bits are set.
 
@@ -636,6 +723,11 @@ audio to an online service, so it is not local.
 | GET | `/api/logs/files/{name}` | A fetched log, for the browser to save |
 | POST | `/api/config/motor_test` · `/stop` | Spin one motor by its frame test-order number; refused while armed or without a propellers-off confirmation, throttle and duration clamped |
 | POST | `/api/config/rc_stream` | Start or stop RC_CHANNELS and SERVO_OUTPUT_RAW |
+| POST | `/api/config/sensor_stream` | Start or stop RAW_IMU, SCALED_IMU2 and SCALED_IMU3 |
+| GET | `/api/config/calibration` | How the calibration in progress is going: kind, state, the position being asked for, progress per compass |
+| POST | `/api/config/calibrate/level` · `/accel` | Start a level or a six-position accelerometer calibration (refused while armed) |
+| POST | `/api/config/calibrate/accel/position` | Confirm the drone is in the position the board asked for (1–6) |
+| POST | `/api/config/calibrate/compass` · `/accept` · `/cancel` | Start a compass calibration, save the offsets it found, or stop it |
 | GET | `/api/cameras?os=&probe=` | Camera discovery |
 | POST | `/api/camera/select` | Open a camera (`index` or `null`) |
 | GET | `/api/camera/stream.mjpg` · `/snapshot.jpg` | Live video |
@@ -760,13 +852,14 @@ These were tested on Linux:
   where there is no instance offset at all, is read as post-filter rather
   than pre.
 
-- **The filter review in a browser** (`testtools/browser/filter.js`, 38
-  checks, all passing): the vertical rail, a log loaded through the file
+- **The filter review in a browser** (`shots/filter.js`, 40 checks, all
+  passing): the vertical rail, a log loaded through the file
   picker, the sample sets and rate read off it, all three spectrum sets with
   their axes, the configuration seeded from the log's own `PARM` records,
   Recalculate disabled until something changes and alive after, the
-  spectrogram with its notch tracking, and an edited bandwidth written to the
-  flight controller and read back from it — with nothing refused, because the
+  spectrogram with its notch tracking and its pre/post and axis toggles (which
+  replaced the dropdowns, and the test checks no dropdown came back), and an
+  edited bandwidth written to the flight controller and read back from it — with nothing refused, because the
   write set is narrowed to the parameters the aircraft actually reported and
   the rest are named as left out rather than offered and rejected.
 
@@ -794,7 +887,54 @@ These were tested on Linux:
     writes, and says a reboot is needed; ESC passthrough is offered behind a
     propellers-off warning.
 
+- **Board orientation, as arithmetic** (`testtools/test_rotations.mjs`, 41
+  checks, all passing): every one of ArduPilot's 44 rotation matrices against
+  matrices derived from `Vector3::rotate()` itself (`gen_rotations.py` reads
+  the C++ and evaluates each hand-written case on the three basis vectors), a
+  check that each is a proper rotation, six spot checks a person can verify by
+  hand, and then the detector run against a simulated board in all 44
+  orientations — found every time, with the parameter already set to something
+  else, and with ±0.75 m/s² of hand-held noise. The cases that *should* fail
+  are checked too: one attitude is refused outright, readings that are not one
+  g are thrown out, and a drone that was never actually moved gets no answer.
+  An unrotated board comes back as `NONE` rather than the 7° camera tilt it
+  cannot be told apart from, and a board already set to that tilt is not
+  talked out of it. Then the six calibration attitudes: each one's rotation
+  against its own down vector, the nose actually pointing up for nose up and
+  down for nose down, positive roll putting the right arms on the ground, and
+  all six being distinct.
+
+- **Both calibrations over a real MAVLink socket** (`testtools/test_calibrate.py`,
+  30 checks, all passing), against a fake board that plays ArduPilot's half of
+  each conversation — asking for a position every two seconds until the same
+  position comes back, climbing a compass run to 100% and then reporting:
+  - nothing is streamed until a page asks, and two IMUs and two compasses turn
+    up when one does;
+  - the accelerometer reads about −1 g on z, the gyro is in rad/s and near
+    zero at rest, the field strength is in the right range for the Earth's
+    field, and no sensor temperature is invented;
+  - a level calibration finishes and is reported as its own kind;
+  - all six accelerometer positions are asked for, in order, each confirmed
+    before the next, and the run ends saved;
+  - an out-of-range position and an out-of-range compass mask are both
+    refused;
+  - a compass run climbs, reports per compass, finishes with a fitness each,
+    says what to do next, accepts the offsets, and can be cancelled.
+
+- **The two calibration pages in a browser** (`shots/calibrate.js`, 30 checks,
+  all passing): the rail in its new order; board orientation first, named by
+  its parameter; the live traces and the IMU and compass tabs; the orientation
+  wizard measuring a board that the fake flight controller really does tip
+  into each attitude, and refusing to answer for one that never moved; the
+  six-position run clicked through end to end; a compass calibration from
+  start to saved offsets; and the sensor stream stopping when the pages are
+  left.
+
 Not yet tested:
+- the two calibrations against the real board: the conversations, the
+  parameters and the progress are all exercised against a fake ArduCopter that
+  follows the firmware's own sequence, but no real accelerometer or compass
+  has been calibrated through this page yet;
 - motor reversal against real ESCs: `SERVO_BLH_RVMASK` is written, read back
   and shown correctly, but whether a given ESC honours the DShot reverse
   command has only been checked against the fake flight controller;

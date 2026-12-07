@@ -153,12 +153,41 @@ REAL = [("EK3_SRC1_POSXY", 0, 1), ("EK3_SRC1_VELXY", 5, 1), ("EK3_SRC1_POSZ", 2,
         ("SERVO_BLH_RVMASK", 0, 6), ("SERVO_BLH_MASK", 0, 6),
         ("SERVO_BLH_AUTO", 1, 1), ("SERVO_BLH_PORT", 0, 1),
         ("MOT_PWM_TYPE", 6, 1),
+        # SERIAL0 is the USB console, and it is MAVLink: ArduPilot counts it
+        # when it hands out MAV1..MAVn, so leaving it out of the table hides
+        # the off-by-one this board is here to test. SERIAL8 is the telemetry
+        # link on the real MicoAir743v2.
+        ("SERIAL0_PROTOCOL", 2, 2), ("SERIAL0_BAUD", 115, 3),
         ("SERIAL1_PROTOCOL", 2, 2), ("SERIAL1_BAUD", 115, 3), ("SERIAL1_OPTIONS", 0, 3),
         ("SERIAL2_PROTOCOL", -1, 2), ("SERIAL2_BAUD", 57, 3), ("SERIAL2_OPTIONS", 0, 3),
         ("SERIAL3_PROTOCOL", 5, 2), ("SERIAL3_BAUD", 230, 3), ("SERIAL3_OPTIONS", 0, 3),
         ("SERIAL6_PROTOCOL", 2, 2), ("SERIAL6_BAUD", 460, 3), ("SERIAL6_OPTIONS", 0, 3),
         ("SERIAL7_PROTOCOL", 16, 2), ("SERIAL7_BAUD", 115, 3), ("SERIAL7_OPTIONS", 0, 3),
-        ("MAV1_OPTIONS", 0, 6), ("MAV2_OPTIONS", 2, 6)]
+        ("SERIAL8_PROTOCOL", 2, 2), ("SERIAL8_BAUD", 460, 3), ("SERIAL8_OPTIONS", 0, 3),
+        ("MAV1_OPTIONS", 0, 6), ("MAV2_OPTIONS", 2, 6),
+        ("MAV3_OPTIONS", 0, 6), ("MAV4_OPTIONS", 0, 6),
+        # what the accelerometer and compass pages read: the board's
+        # orientation, two IMUs' calibrations, two compasses
+        ("AHRS_ORIENTATION", 0, 1), ("AHRS_TRIM_X", 0.004, 9),
+        ("AHRS_TRIM_Y", -0.011, 9),
+        ("INS_USE", 1, 1), ("INS_USE2", 1, 1), ("INS_USE3", 0, 1),
+        ("INS_ACC1_CALTEMP", 41.2, 9), ("INS_ACC2_CALTEMP", 42.8, 9),
+        ("INS_ACCOFFS_X", 0.0312, 9), ("INS_ACCOFFS_Y", -0.0877, 9),
+        ("INS_ACCOFFS_Z", 0.1402, 9),
+        ("INS_ACCSCAL_X", 1.0021, 9), ("INS_ACCSCAL_Y", 0.9984, 9),
+        ("INS_ACCSCAL_Z", 1.0007, 9),
+        ("INS_ACC2OFFS_X", -0.0411, 9), ("INS_ACC2OFFS_Y", 0.0233, 9),
+        ("INS_ACC2OFFS_Z", 0.0918, 9),
+        ("INS_ACC2SCAL_X", 0.9996, 9), ("INS_ACC2SCAL_Y", 1.0038, 9),
+        ("INS_ACC2SCAL_Z", 0.9971, 9),
+        ("COMPASS_USE2", 1, 1), ("COMPASS_USE3", 0, 1),
+        ("COMPASS_EXTERNAL", 0, 1), ("COMPASS_EXTERN2", 1, 1),
+        ("COMPASS_AUTO_ROT", 2, 1), ("COMPASS_OFFS_MAX", 1800, 4),
+        ("COMPASS_LEARN", 0, 1),
+        ("COMPASS_OFS_X", -31.5, 9), ("COMPASS_OFS_Y", 88.0, 9),
+        ("COMPASS_OFS_Z", 142.5, 9),
+        ("COMPASS_OFS2_X", 12.0, 9), ("COMPASS_OFS2_Y", -40.5, 9),
+        ("COMPASS_OFS2_Z", 97.5, 9)]
 names, vals, types = [], {}, {}
 for n, v, ty in REAL[:a.params]:
     names.append(n); vals[n] = float(v); types[n] = ty
@@ -269,6 +298,49 @@ def send_banner():
 
 
 hb_next = 0.0
+# ── sensors and calibration, the Configure tab's two calibration pages
+# Two IMUs and two compasses, like the MicoAir743v2. RAW_IMU is instance 0,
+# SCALED_IMU2 is 1; a third is never sent, which is how a ground station
+# learns there are two.
+sensor_every = 0.0        # seconds between sensor messages; 0 = not asked for
+sensor_next = 0.0
+magcal_every = 0.0
+magcal_next = 0.0
+cal = {"kind": None, "step": 0, "at": 0.0, "asked": 0.0, "pct": 0,
+       "reported": False}
+# Which way is down, in body axes. An accelerometer at rest reads -g times
+# this, so level is (0, 0, 1) and reads (0, 0, -g). Sent an
+# ACCELCAL_VEHICLE_POS while no calibration is running, the fake board moves
+# itself into that attitude -- there is no other way for a test to pick the
+# drone up.
+POSE_DOWN = {1: (0, 0, 1), 2: (0, -1, 0), 3: (0, 1, 0),
+             4: (1, 0, 0), 5: (-1, 0, 0), 6: (0, 0, -1)}
+pose_down = (0, 0, 1)
+ACCEL_NAMES = {1: "level", 2: "on its LEFT side", 3: "on its RIGHT side",
+               4: "nose DOWN", 5: "nose UP", 6: "on its BACK"}
+
+
+def send_sensors(t, armed):
+    for inst in range(2):
+        # -g times the down vector, in milli-g: a level board reads -1000 on z
+        xacc = int(-1000 * pose_down[0] + random.gauss(0, 20))
+        yacc = int(-1000 * pose_down[1] + random.gauss(0, 20))
+        zacc = int(-1000 * pose_down[2] + random.gauss(0, 20))
+        gyro = [int(random.gauss(0, 8 if armed else 2)) for _ in range(3)]
+        yaw = math.radians(30 + t)
+        mag = [int(480 * math.cos(yaw)), int(-480 * math.sin(yaw)), 190]
+        # no temperature: it is a MAVLink 2 extension field and the
+        # dashboard parses with the 1.0 dialect, which drops extensions
+        if inst == 0:
+            send(mav.raw_imu_encode(int(t * 1e6), xacc, yacc, zacc,
+                                    gyro[0], gyro[1], gyro[2],
+                                    mag[0], mag[1], mag[2]))
+        else:
+            send(mav.scaled_imu2_encode(int(t * 1000), xacc, yacc, zacc,
+                                        gyro[0], gyro[1], gyro[2],
+                                        mag[0], mag[1], mag[2]))
+
+
 while time.time() - t0 < a.seconds:
     now = time.time(); dt, last = now - last, now; t = now - t0
     if down_until and now >= down_until:
@@ -298,6 +370,46 @@ while time.time() - t0 < a.seconds:
     send(mav.distance_sensor_encode(int(t * 1000), 2, 700, max(2, int(alt * 100)), 10, 1,
                                     ml.MAV_SENSOR_ROTATION_PITCH_270, 0))
     send(mav.sys_status_encode(0, 0, 0, 500, 15800, 950, 72, 0, 0, 0, 0, 0, 0))
+    if sensor_every and now >= sensor_next:
+        sensor_next = now + sensor_every
+        send_sensors(t, armed)
+    if cal["kind"] == "level" and now - cal["at"] > 1.5:
+        cal["kind"] = None
+        say("Calibration successful")
+        send(mav.command_long_encode(0, 0, 42429, 0, 16777215, 0, 0, 0, 0, 0, 0))
+    elif cal["kind"] == "accel" and now - cal["asked"] > 2.0:
+        # AP_AccelCal asks for the position every two seconds until the
+        # ground station sends the same position back
+        cal["asked"] = now
+        if cal["step"] == 0:
+            cal["step"] = 1
+        if cal["step"] <= 6:
+            pose_down = POSE_DOWN[cal["step"]]
+            say(f"Place vehicle {ACCEL_NAMES[cal['step']]} and press any key.")
+            send(mav.command_long_encode(0, 0, 42429, 0, cal["step"],
+                                         0, 0, 0, 0, 0, 0))
+        else:
+            say("Calibration successful")
+            send(mav.command_long_encode(0, 0, 42429, 0, 16777215,
+                                         0, 0, 0, 0, 0, 0))
+            cal["kind"] = None
+    elif cal["kind"] == "compass" and magcal_every and now >= magcal_next:
+        magcal_next = now + magcal_every
+        cal["pct"] = min(100, int((now - cal["at"]) / 0.12))
+        for i in range(2):
+            if cal["pct"] < 100:
+                send(mav.mag_cal_progress_encode(i, 0b11, 2 if cal["pct"] < 50
+                                                 else 3, 1, cal["pct"], bytes(10),
+                                                 0.0, 0.0, 0.0))
+            elif not cal["reported"]:
+                # the last four fields (orientation and scale) are MAVLink
+                # 2 extensions and have no place in a 1.0 frame
+                send(mav.mag_cal_report_encode(i, 0b11, 4, 1, 4.2 + i,
+                                               -31.5, 88.0, 142.5,
+                                               1.0, 1.0, 1.0, 0.0, 0.0, 0.0))
+        if cal["pct"] >= 100:
+            cal["reported"] = True
+            cal["kind"] = None
     # the parameter table goes out a few at a time, and every --drop'th one is
     # thrown away: a ground station that does not notice the gaps ends up with
     # a table full of silent holes
@@ -381,6 +493,51 @@ while time.time() - t0 < a.seconds:
                 if float(m.param1) >= 1:
                     print(f"FAKE FC: rebooting for {a.reboot_s:g} s", flush=True)
                     down_until = time.time() + a.reboot_s
+            elif m.get_type() == "COMMAND_LONG" and m.command == 511:
+                # SET_MESSAGE_INTERVAL: -1 stops a message, otherwise the
+                # interval is in microseconds
+                mid, every = int(m.param1), float(m.param2)
+                secs = 0.0 if every < 0 else every / 1e6
+                if mid in (27, 116, 129):
+                    sensor_every, sensor_next = secs, now
+                elif mid in (191, 192):
+                    magcal_every, magcal_next = secs, now
+                send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 241:
+                # PREFLIGHT_CALIBRATION. param5 = 1 accelerometer, 2 level
+                if armed:
+                    send(mav.command_ack_encode(m.command, ml.MAV_RESULT_FAILED))
+                    say("Disarm to allow calibration", 4)
+                else:
+                    which = int(m.param5)
+                    cal.update(kind="accel" if which == 1 else "level",
+                               step=0, at=now, asked=0.0, pct=0, reported=False)
+                    send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 42429:
+                # ACCELCAL_VEHICLE_POS coming back: the vehicle is in place
+                if cal["kind"] == "accel" and int(m.param1) == cal["step"]:
+                    say(f"Sample {cal['step']} collected")
+                    pose_down = POSE_DOWN.get(cal["step"], pose_down)
+                    cal["step"] += 1
+                    cal["asked"] = 0.0
+                elif cal["kind"] is None and int(m.param1) in POSE_DOWN:
+                    # no calibration running: a test picking the drone up
+                    pose_down = POSE_DOWN[int(m.param1)]
+            elif m.get_type() == "COMMAND_LONG" and m.command == 42424:
+                if armed:
+                    send(mav.command_ack_encode(m.command, ml.MAV_RESULT_FAILED))
+                    say("Disarm to allow compass calibration", 4)
+                else:
+                    cal.update(kind="compass", at=now, pct=0, reported=False)
+                    say("Compass calibration started")
+                    send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 42425:
+                say("Compass calibration saved")
+                send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 42426:
+                cal["kind"] = None
+                say("Compass calibration cancelled")
+                send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
             elif m.get_type() == "COMMAND_LONG" and m.command == 42428:
                 send_banner()                      # DO_SEND_BANNER
                 send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))

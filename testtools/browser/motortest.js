@@ -4,7 +4,7 @@
 // Spin button had just armed. Run against fake_fc.py, which now arms the same
 // way the real firmware does.
 const { chromium } = require('playwright')
-const OUT = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/shots'
+const OUT = process.env.OUT || '.'
 const B = process.env.RF || 'http://127.0.0.1:8011'
 const fail = []
 const ok = (c, what, d = '') => {

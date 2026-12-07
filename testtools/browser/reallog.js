@@ -2,8 +2,8 @@
 // MicoAir743 (two IMUs, pre- and post-filter recorded) that the ArduPilot
 // tool was used on, so the two can be compared directly.
 const { chromium } = require('playwright')
-const OUT = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/shots'
-const LOG = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/userlog/7.BIN'
+const OUT = process.env.OUT || '.'
+const LOG = `${process.env.RF_LOG_DIR || '.'}/7.BIN`
 const B = process.env.RF || 'http://127.0.0.1:8011'
 const fail = []
 const ok = (c, what, d = '') => {

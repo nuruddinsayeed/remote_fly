@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Button from '../common/Button'
 import Panel from '../common/Panel'
-import { Select } from '../common/Field'
 import { chainGain, toDb } from '../../lib/dsp'
 import { centresAt, escAt, throttleAt } from '../../lib/notch'
 import { axes, fit, heatmap, marker, rampCss } from './plot'
@@ -406,17 +405,29 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
       </div>
 
       <div className={styles.legend}>
-        <label className={styles.inline}>
-          <span>Filtering</span>
-          <Select value={set} onChange={(e) => setSet(e.target.value)}
-            options={SETS.filter(([v]) => v !== 'post' || hasPost)
-              .map(([value, label]) => ({ value, label }))} />
-        </label>
-        <label className={styles.inline}>
-          <span>Axis</span>
-          <Select value={axis} onChange={(e) => setAxis(e.target.value)}
-            options={AXES.map(([value, label]) => ({ value, label }))} />
-        </label>
+        <span className={styles.segGroup}>
+          {SETS.map(([value, label]) => {
+            const off = (value === 'post' && !hasPost) || (value === 'est' && !model)
+            return (
+              <label key={value}
+                className={`${styles.seg} ${set === value ? styles.segOn : ''} ${off ? styles.segOff : ''}`}>
+                <input type="radio" name="sgset" checked={set === value} disabled={off}
+                  onChange={() => setSet(value)} />
+                {label}
+              </label>
+            )
+          })}
+        </span>
+        <span className={styles.segGroup}>
+          {AXES.map(([value, label]) => (
+            <label key={value}
+              className={`${styles.seg} ${axis === value ? styles.segOn : ''}`}>
+              <input type="radio" name="sgaxis" checked={axis === value}
+                onChange={() => setAxis(value)} />
+              {label}
+            </label>
+          ))}
+        </span>
         <span className={styles.trackGroup}>
           <span className={styles.muted}>Notch tracking</span>
           {[1, 2, 3, 4].map((n) => {

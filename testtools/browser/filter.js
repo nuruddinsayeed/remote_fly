@@ -2,8 +2,8 @@
 // known, check the page reads it, shows the right peaks, lets the filters be
 // edited and recalculated, and writes the result to the flight controller.
 const { chromium } = require('playwright')
-const OUT = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/shots'
-const LOGS = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/build/remotefly-testtools/_binlogs'
+const OUT = process.env.OUT || '.'
+const LOGS = process.env.RF_BINLOGS || '../_binlogs'
 const B = process.env.RF || 'http://127.0.0.1:8011'
 const fail = []
 const ok = (c, what, d = '') => {
@@ -109,7 +109,16 @@ const val = async (name) => {
   const sgText = await sg.innerText()
   ok(/columns/.test(sgText) && /bins/.test(sgText), 'with its size', sgText.slice(0, 200))
   ok(/Notch tracking/.test(sgText), 'and notch tracking toggles')
-  ok(await sg.locator('select').count() >= 2, 'with filtering and axis pickers')
+  // filtering and axis are toggle rows rather than dropdowns: on a page this
+  // dense, one click beats open-pick-close
+  const segs = await sg.locator('[class*="segGroup"] label').allInnerTexts()
+  ok(segs.map((x) => x.trim()).join('|')
+    === 'Pre-filter|Post-filter|Estimated post-filter|X|Y|Z',
+  'with pre/post and the axis as toggle rows', segs.join('|'))
+  ok(await sg.locator('[class*="segGroup"] input[type="radio"]').count() === 6
+    && await sg.locator('select').count() === 0,
+  'and no dropdowns left on the spectrogram',
+  `${await sg.locator('select').count()} selects`)
   await sg.screenshot({ path: `${OUT}/62-spectrogram.png` })
 
   // ── write the result to the flight controller

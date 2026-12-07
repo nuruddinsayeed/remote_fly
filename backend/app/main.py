@@ -514,6 +514,114 @@ def rc_stream(body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "on": on}
 
 
+@app.post("/api/config/sensor_stream")
+def sensor_stream(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Turn the per-instance IMU and compass readings on or off. The
+    accelerometer and compass pages ask for them while they are open."""
+    on = bool(body.get("on"))
+    hz = min(20.0, max(1.0, float(body.get("hz", 10))))
+    HUB.sensor_stream(on, hz)
+    return {"ok": True, "on": on, "hz": hz}
+
+
+# ───────────────────────── accelerometer and compass calibration
+# Both are only ever done on the bench, so both refuse an armed aircraft and
+# a running mission. Neither can be hurried: the flight controller drives the
+# conversation and the page follows telemetry["calibration"].
+def _cal_ready(what: str) -> None:
+    if MISSION.active():
+        raise HTTPException(409, "A mission is running.")
+    armed, _mode, fresh = HUB.state_for_params()
+    if armed:
+        raise HTTPException(409, f"the drone is armed. Disarm before {what}.")
+    if not SIM and not fresh:
+        raise HTTPException(409, "no fresh heartbeat from the flight controller")
+    if not SIM and not HUB.link_ready():
+        raise HTTPException(409, "no MAVLink link to the drone")
+
+
+@app.get("/api/config/calibration")
+def calibration() -> Dict[str, Any]:
+    return HUB.calibration()
+
+
+@app.post("/api/config/calibrate/level")
+def calibrate_level() -> Dict[str, Any]:
+    """Level the board where it stands: one position, no conversation.
+
+    This writes AHRS_TRIM_* so the attitude the board reports matches the
+    frame sitting level. It needs the drone still and on a level surface.
+    """
+    _cal_ready("calibrating")
+    BUS.logline("config", "calibrate level: starting", "warn")
+    if not HUB.calibrate_level():
+        raise HTTPException(502, "nothing could be sent to the drone")
+    return {"ok": True, "kind": "level"}
+
+
+@app.post("/api/config/calibrate/accel")
+def calibrate_accel() -> Dict[str, Any]:
+    """Start the guided six-position accelerometer calibration.
+
+    The board asks for each position in turn and waits; the page shows which
+    one and posts /position when the drone is in it.
+    """
+    _cal_ready("calibrating")
+    BUS.logline("config", "accelerometer calibration: starting", "warn")
+    if not HUB.calibrate_accel():
+        raise HTTPException(502, "nothing could be sent to the drone")
+    return {"ok": True, "kind": "accel"}
+
+
+@app.post("/api/config/calibrate/accel/position")
+def calibrate_accel_position(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Confirm the drone is in the position the board asked for."""
+    try:
+        pos = int(body["position"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, "position must be 1-6")
+    if not 1 <= pos <= 6:
+        raise HTTPException(400, "position must be 1-6")
+    if not HUB.accel_position(pos):
+        raise HTTPException(502, "nothing could be sent to the drone")
+    if SIM:
+        HUB.sim_accel_position(pos)
+    return {"ok": True, "position": pos}
+
+
+@app.post("/api/config/calibrate/compass")
+def calibrate_compass(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Start a compass calibration on every compass, or on a mask of them."""
+    _cal_ready("calibrating")
+    mask = int(body.get("mask", 0) or 0)
+    if not 0 <= mask <= 255:
+        raise HTTPException(400, "mask is out of range")
+    BUS.logline("config", "compass calibration: starting", "warn")
+    if not HUB.compass_cal_start(
+            mask, retry=bool(body.get("retry", True)),
+            autosave=bool(body.get("autosave", True)),
+            delay=float(body.get("delay", 0) or 0)):
+        raise HTTPException(502, "nothing could be sent to the drone")
+    return {"ok": True, "kind": "compass", "mask": mask}
+
+
+@app.post("/api/config/calibrate/compass/accept")
+def calibrate_compass_accept(body: Dict[str, Any]) -> Dict[str, Any]:
+    mask = int(body.get("mask", 0) or 0)
+    if not HUB.compass_cal_accept(mask):
+        raise HTTPException(502, "nothing could be sent to the drone")
+    BUS.logline("config", "compass calibration: offsets accepted", "info")
+    return {"ok": True}
+
+
+@app.post("/api/config/calibrate/compass/cancel")
+def calibrate_compass_cancel(body: Dict[str, Any]) -> Dict[str, Any]:
+    mask = int(body.get("mask", 0) or 0)
+    HUB.compass_cal_cancel(mask)
+    BUS.logline("config", "compass calibration: stopped", "warn")
+    return {"ok": True}
+
+
 # ───────────────────────── the flight controller's own logs (the Logs tab)
 # These are the `.bin` dataflash logs. They come down the same link the
 # aircraft flies on and a megabyte takes tens of minutes over this radio, so

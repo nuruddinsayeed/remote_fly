@@ -13,6 +13,8 @@ import FrameSection from '../components/config/sections/FrameSection'
 import MotorsSection from '../components/config/sections/MotorsSection'
 import RcSection from '../components/config/sections/RcSection'
 import PortsSection from '../components/config/sections/PortsSection'
+import AccelSection from '../components/config/sections/AccelSection'
+import CompassSection from '../components/config/sections/CompassSection'
 import TuneSection from '../components/config/sections/TuneSection'
 import EkfSection from '../components/config/sections/EkfSection'
 import FailsafeSection from '../components/config/sections/FailsafeSection'
@@ -20,13 +22,18 @@ import { MISSION_ACTIVE } from '../lib/status'
 import cfg from '../components/config/Config.module.css'
 import styles from './Views.module.css'
 
+// Roughly the order a drone is set up in: what it is, how it is wired, what
+// its sensors read, what flies it, then tuning and the things that catch a
+// flight going wrong.
 const SECTIONS = [
   { id: 'frame', label: 'Frame type', icon: 'drone', Body: FrameSection },
-  { id: 'motors', label: 'Motors', icon: 'power', Body: MotorsSection },
-  { id: 'rc', label: 'RC input', icon: 'radio', Body: RcSection },
   { id: 'ports', label: 'Ports', icon: 'link', Body: PortsSection },
+  { id: 'accel', label: 'Accelerometer', icon: 'speed', Body: AccelSection },
+  { id: 'compass', label: 'Compass', icon: 'compass', Body: CompassSection },
+  { id: 'rc', label: 'RC input', icon: 'radio', Body: RcSection },
+  { id: 'motors', label: 'Motors', icon: 'power', Body: MotorsSection },
   { id: 'tune', label: 'Auto tuning', icon: 'bolt', Body: TuneSection },
-  { id: 'ekf', label: 'EKF', icon: 'compass', Body: EkfSection },
+  { id: 'ekf', label: 'EKF', icon: 'gps', Body: EkfSection },
   { id: 'failsafe', label: 'Fail safe', icon: 'shield', Body: FailsafeSection },
 ]
 

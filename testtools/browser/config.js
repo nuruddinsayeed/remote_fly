@@ -1,6 +1,6 @@
 // Drive the Configure Flight Controller tab.
 const { chromium } = require('playwright')
-const OUT = '/tmp/claude-0/-home-claude/f198bd07-7f85-5293-9839-a805b19d27a5/scratchpad/shots'
+const OUT = process.env.OUT || '.'
 const B = process.env.RF || 'http://127.0.0.1:8111'
 const fail = []
 const ok = (c, what, d = '') => {
@@ -87,6 +87,14 @@ const ok = (c, what, d = '') => {
   const portText = await page.locator('main').innerText()
   ok(/SERIAL1/.test(portText) && /SERIAL8/.test(portText), 'every serial port is listed')
   ok(/MAV\d/.test(portText), 'and MAVLink ports are tagged', portText.slice(0, 200))
+  // ArduPilot counts SERIAL0, the USB console, when it hands out MAVn. The
+  // fake board is MAVLink on SERIAL0, 1, 6 and 8, so the first port in the
+  // list is MAV2 and the last is MAV4 -- the numbering MicoAir's own
+  // configurator shows, and the one this page used to get wrong.
+  const mavTags = await page.locator('[class*="tagMav"]').allInnerTexts()
+    .then((t) => t.map((x) => x.replace(/\D/g, '')))
+  ok(mavTags.join(',') === '2,3,4', 'and numbered the way the firmware does, '
+    + 'counting the USB console as MAV1', mavTags.join(','))
   ok(/MAVLink options/.test(portText), 'with MAVn_OPTIONS on 4.7')
   await page.screenshot({ path: `${OUT}/25-config-ports.png`, fullPage: true })
 

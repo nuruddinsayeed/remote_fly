@@ -87,7 +87,7 @@ def main() -> int:
         print("the backend is in simulator mode; run it without DRONE_SIM=1")
         return 2
 
-    print("fake flight controller: 420 parameters, every 7th PARAM_VALUE lost,")
+    print("fake flight controller: 420+ parameters, every 7th PARAM_VALUE lost,")
     print("ATC_RAT_PIT_P clamped to 0.2, FENCE_ALT_MAX never answered\n")
     fc = start_fc("--params", "420", "--drop", "7",
                   "--clamp", "ATC_RAT_PIT_P=0.2", "--ignore", "FENCE_ALT_MAX")
@@ -101,8 +101,11 @@ def main() -> int:
         print(f"     {p['status']}: {p['received']} of {p['count']} in "
               f"{time.time() - t0:.1f} s")
         ok(p["status"] == "ready", "the read completes", p)
-        ok(p["received"] == 420 and p["count"] == 420,
-           "all 420 parameters arrive despite the losses", p)
+        # 420 asked for, plus the enable-style gate fake_fc.py adds so the
+        # growing-table case has something to grow. The point of the check is
+        # that a lossy link still delivers every one of them, not the total.
+        ok(p["received"] == p["count"] and p["count"] >= 420,
+           "every parameter arrives despite the losses", p)
         by = {r["name"]: r for r in table["params"]}
         ok(by.get("EK3_SRC1_VELXY", {}).get("value") == 5.0,
            "a known parameter has its real value", by.get("EK3_SRC1_VELXY"))
@@ -187,7 +190,8 @@ def main() -> int:
         with urllib.request.urlopen(B + "/api/params/export", timeout=20) as r:
             text = r.read().decode()
         rows = [x for x in text.splitlines() if x and not x.startswith("#")]
-        ok(len(rows) == 420, "every parameter is in the file", len(rows))
+        ok(len(rows) == table["progress"]["count"],
+           "every parameter is in the file", f"{len(rows)} rows")
         ok(all("," in x for x in rows), "in NAME,VALUE form")
     finally:
         fc.terminate()
