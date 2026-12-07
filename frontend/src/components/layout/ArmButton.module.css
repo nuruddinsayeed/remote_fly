@@ -37,7 +37,7 @@
   border-color: var(--ok);
   color: #ecfdf5;
   background: linear-gradient(180deg, #0f5a38, #0a3b25);
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35), 0 0 16px rgba(52, 211, 153, 0.4);
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.35), 0 0 16px rgba(74, 222, 128, 0.4);
   animation: glow 1.6s ease-in-out infinite;
 }
 .armed .icon { background: var(--ok); color: #04281a; }
@@ -59,7 +59,7 @@
 }
 
 @keyframes glow {
-  50% { box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.7), 0 0 30px rgba(52, 211, 153, 0.75); }
+  50% { box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.7), 0 0 30px rgba(74, 222, 128, 0.75); }
 }
 @keyframes shrink { from { width: 100%; } to { width: 0; } }
 

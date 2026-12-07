@@ -16,9 +16,9 @@
 .logo {
   width: 36px; height: 36px; border-radius: 10px;
   display: grid; place-items: center;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid rgba(255, 138, 31, 0.35);
+  color: #fff;
+  background: var(--accent-deep);
+  border: 1px solid var(--accent);
 }
 .brandText { display: flex; flex-direction: column; line-height: 1.1; }
 .brandText strong { font-size: 15px; letter-spacing: 0.02em; }
@@ -50,7 +50,7 @@
 .fc:empty { display: none; }
 .board {
   padding: 3px 9px; border-radius: 999px;
-  background: var(--live-soft); border: 1px solid rgba(61, 214, 245, 0.3);
+  background: var(--live-soft); border: 1px solid rgba(var(--live-rgb), 0.3);
   color: var(--live); font-size: 11.5px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

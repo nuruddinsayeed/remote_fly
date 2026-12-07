@@ -17,8 +17,8 @@
 .md { height: 38px; padding: 0 14px; font-size: 13.5px; }
 .lg { height: 48px; padding: 0 20px; font-size: 15px; }
 
-.primary { background: var(--accent); color: #1a0d02; }
-.primary:hover:not(:disabled) { background: #ff9a3d; }
+.primary { background: var(--accent); color: var(--accent-ink); }
+.primary:hover:not(:disabled) { background: var(--accent-hi); }
 
 .secondary { background: var(--panel-3); border-color: var(--line-2); color: var(--text); }
 .secondary:hover:not(:disabled) { border-color: #3a4d63; background: #1b2838; }

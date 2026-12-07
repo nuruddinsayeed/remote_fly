@@ -1,5 +1,5 @@
-/* Logs: the same panels as the rest of the app. Orange is the transfer in
-   progress, green is a log already on disk. */
+/* Logs: the same panels as the rest of the app. The accent is the transfer
+   in progress, green is a log already on disk. */
 
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .bar {
@@ -25,7 +25,7 @@
 .okNote {
   display: flex; gap: 8px; align-items: center;
   margin: 12px 0 0; padding: 8px 12px; border-radius: var(--r);
-  background: var(--ok-soft); border: 1px solid rgba(52, 211, 153, 0.35);
+  background: var(--ok-soft); border: 1px solid rgba(74, 222, 128, 0.35);
   color: var(--ok); font-size: 12.5px; overflow-wrap: anywhere;
 }
 .okNote svg { flex: none; }

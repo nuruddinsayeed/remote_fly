@@ -1,7 +1,9 @@
 /* Params: a dense table on the same dark panels as the rest of the app.
-   Orange (--accent) marks what has been changed and not yet written, cyan
-   (--live) is focus and live data, and nothing else is coloured, so a staged
-   change is the only thing on the page competing for attention. */
+   The accent marks what has been changed and not yet written, --live is
+   focus and live data, and nothing else is coloured, so a staged change is
+   the only thing on the page competing for attention. Those two meet on the
+   same row, which is why --live is a teal rather than the cyan it used to be:
+   against a blue accent the pair read as one colour. */
 
 /* ── the flight-controller panel */
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -11,7 +13,7 @@
 }
 .barFill {
   display: block; height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--warn));
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-hi));
   transition: width 0.25s ease;
 }
 .progressLine { margin: 10px 0 0; font-size: 12.5px; color: var(--text-3); }
@@ -243,7 +245,7 @@
 /* ── staged changes: the bar that writes them */
 .pending {
   position: sticky; bottom: 0; z-index: 5;
-  border: 1px solid rgba(255, 138, 31, 0.45); border-radius: var(--r-lg);
+  border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: var(--r-lg);
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.45);
   overflow: hidden;

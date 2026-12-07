@@ -24,8 +24,8 @@ export default function FlightData ({ log, range, onRange, full, onAuto }) {
     const el = canvas.current
     if (!el) return
     const { ctx, w, h } = fit(el)
-    const accent = css(el, '--accent', '#ff8a1f')
-    const live = css(el, '--live', '#3dd6f5')
+    const accent = css(el, '--accent', '#51a1db')
+    const live = css(el, '--live', '#2dd4bf')
     const ok = css(el, '--ok', '#36d399')
     const warn = css(el, '--warn', '#f59e0b')
 
@@ -35,7 +35,7 @@ export default function FlightData ({ log, range, onRange, full, onAuto }) {
       el, xMin: t0, xMax: t1, yMin: lo, yMax: hi,
       xLabel: 'Time (s)', yLabel: 'Attitude (°)',
     })
-    band(ctx, box, range[0], range[1], 'rgba(255,138,31,0.12)')
+    band(ctx, box, range[0], range[1], 'rgba(81,161,219,0.14)')
     series(ctx, box, f.t, f.roll, live, 1.3)
     series(ctx, box, f.t, f.pitch, accent, 1.3)
 

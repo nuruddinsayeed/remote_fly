@@ -1,5 +1,5 @@
-/* Configure: the same panels and tokens as the rest of the app. Orange is a
-   staged change everywhere, as it is on the Params tab. */
+/* Configure: the same panels and tokens as the rest of the app. The accent
+   is a staged change everywhere, as it is on the Params tab. */
 
 /* ── the vertical section rail */
 .sideNav {
@@ -168,7 +168,7 @@
 .warnBox strong { color: var(--text); font-size: 13px; }
 .warnBox p { margin: 4px 0 0; }
 .warnBox svg { flex: none; }
-.warnDone { border-color: rgba(52, 211, 153, 0.4); background: var(--ok-soft); color: var(--ok); }
+.warnDone { border-color: rgba(74, 222, 128, 0.4); background: var(--ok-soft); color: var(--ok); }
 .confirm {
   display: flex; gap: 8px; align-items: center; white-space: nowrap;
   font-size: 12.5px; color: var(--text); cursor: pointer;
@@ -211,7 +211,7 @@
 .portHead strong { font-size: 12.5px; color: var(--text); }
 .tagMav {
   padding: 1px 8px; border-radius: 999px; background: var(--ok-soft);
-  border: 1px solid rgba(52, 211, 153, 0.3); color: var(--ok);
+  border: 1px solid rgba(74, 222, 128, 0.3); color: var(--ok);
   font-size: 10px; font-weight: 700;
 }
 
@@ -242,7 +242,7 @@
 .resultLine {
   display: flex; gap: 8px; align-items: center; margin: 0;
   padding: 8px 12px; border-radius: var(--r);
-  background: var(--ok-soft); border: 1px solid rgba(52, 211, 153, 0.3);
+  background: var(--ok-soft); border: 1px solid rgba(74, 222, 128, 0.3);
   color: var(--ok); font-size: 12px;
 }
 
@@ -344,7 +344,7 @@
 }
 .dirRow + .dirRow { border-top: 1px solid var(--line); }
 .dirRow { font-size: 12.5px; color: var(--text-2); }
-.dirOn { background: rgba(255, 138, 31, 0.07); }
+.dirOn { background: rgba(var(--accent-rgb), 0.07); }
 .dirMotor { font-weight: 600; color: var(--text); }
 .dirWant { display: flex; align-items: center; gap: 5px; }
 .dirNow { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-weight: 600; }
@@ -386,7 +386,7 @@
 }
 .guidedList li > button:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
 .guidedList li > button:disabled { opacity: 0.45; cursor: not-allowed; }
-.guidedOn > button { border-color: var(--accent); background: rgba(255, 138, 31, 0.08); }
+.guidedOn > button { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); }
 .revTag {
   margin-left: auto; flex: none;
   font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;

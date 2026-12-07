@@ -1,6 +1,27 @@
 /* RemoteFly Mission Control: design tokens and base styles.
-   Dark, low-glare palette for a ground station; one warm accent (the same
-   orange as the thesis figures) and one cool accent for live data. */
+   Dark, low-glare palette for a ground station, built around the Frankfurt
+   University of Applied Sciences blue.
+
+   ───────── the accent
+   The logo blue is #2D89CC. It is kept exactly, as --accent-deep, for solid
+   surfaces. It cannot be the whole story though, because --accent is asked to
+   be text or a thin stroke on a near-black background about seventy times,
+   and at its own lightness the logo blue only reaches 5.2:1 there — legible,
+   but dimmer than this interface is tuned for. So --accent is the same hue
+   and saturation lifted to 59% lightness, which reads at 7.0:1, close to the
+   presence the old accent had. Same colour, enough of it to see.
+
+   ───────── and why the other cool colours moved
+   A blue accent sits 15° from the cyan that used to mark live data, and the
+   two meet on the same parameter rows — changed-not-yet-written against
+   live-from-the-aircraft — where they would have read as one colour. So live
+   moved to teal and ok to a truer green, which spreads the whole palette out:
+   every pair of colours here is now at least 31° apart, where the closest
+   pair before this change was 15°.
+
+   Charts do not take their colours from here. A data series is not a brand,
+   and tying one to --accent is what made a change of brand colour break the
+   filter review's spectrum. They are the --series-* tokens below. */
 :root {
   --bg: #070b10;
   --bg-2: #0a1017;
@@ -13,17 +34,39 @@
   --text-2: #a3b3c3;
   --text-3: #6d7f92;
 
-  --accent: #ff8a1f;        /* action, active step */
-  --accent-soft: rgba(255, 138, 31, 0.14);
-  --live: #3dd6f5;          /* live data, telemetry */
-  --live-soft: rgba(61, 214, 245, 0.12);
-  --ok: #34d399;
-  --ok-soft: rgba(52, 211, 153, 0.13);
+  /* action, selection, the step being worked on */
+  --accent: #51a1db;        /* hsl(205 66% 59%) — 7.0:1 on --bg */
+  --accent-rgb: 81, 161, 219;
+  --accent-deep: #2d89cc;   /* the logo blue itself, for solid surfaces */
+  --accent-hi: #77bcee;     /* hover */
+  --accent-ink: #061018;    /* text that sits on an --accent fill, 6.8:1 */
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+
+  --live: #2dd4bf;          /* live data, telemetry */
+  --live-rgb: 45, 212, 191;
+  --live-soft: rgba(var(--live-rgb), 0.12);
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.13);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.13);
   --danger: #ef4444;
   --danger-2: #b91c1c;
   --danger-soft: rgba(239, 68, 68, 0.14);
+
+  /* Chart series. Chosen against each other, not against the brand: the
+     measured pair sit either side of the spectrum and the predicted line gets
+     a family of its own, so the three never collapse into one another the way
+     they would if they borrowed the semantic colours above. */
+  --series-1: #2dd4bf;      /* pre-filter   — what the sensor saw */
+  --series-2: #f2a93b;      /* post-filter  — what the filters left */
+  --series-3: #a78bfa;      /* estimated    — what a new filter would leave */
+
+  /* The three axes of a sensor, wherever one is plotted. Named rather than
+     written into each chart, so x is the same colour in the accelerometer
+     trace as in the gyroscope one. */
+  --axis-x: #ff6b6b;
+  --axis-y: #2dd4bf;
+  --axis-z: #9df56a;
 
   --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -45,8 +88,8 @@ html, body, #root { height: 100%; }
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 600px at 70% -10%, rgba(61, 214, 245, 0.05), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(255, 138, 31, 0.04), transparent 60%),
+    radial-gradient(1200px 600px at 70% -10%, rgba(var(--accent-rgb), 0.06), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(var(--live-rgb), 0.035), transparent 60%),
     var(--bg);
   color: var(--text);
   font-family: var(--font-ui);

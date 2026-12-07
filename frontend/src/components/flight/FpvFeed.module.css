@@ -40,7 +40,7 @@
 .placeholder span { max-width: 360px; font-size: 13px; }
 
 .boxes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.boxes rect { fill: rgba(52, 211, 153, 0.08); stroke: var(--ok); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.boxes rect { fill: rgba(74, 222, 128, 0.08); stroke: var(--ok); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .boxLabel {
   position: absolute; transform: translateY(-100%);
   padding: 2px 6px; border-radius: 4px 4px 4px 0;
@@ -70,8 +70,8 @@
 }
 .badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
 .live i { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: rec 1.2s steps(2) infinite; }
-.armed { color: var(--accent); border-color: rgba(255, 138, 31, 0.5); }
-.step { color: var(--accent); border-color: rgba(255, 138, 31, 0.5); }
+.armed { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.5); }
+.step { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.5); }
 @keyframes rec { 50% { opacity: 0.2; } }
 
 .tape { flex: 1; max-width: 46%; height: 2.4em; overflow: visible; }
@@ -96,7 +96,7 @@
   position: absolute; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: center;
   min-width: 4.6em; padding: 6px 8px; border-radius: 6px;
-  background: rgba(3, 6, 10, 0.55); border: 1px solid rgba(61, 214, 245, 0.45);
+  background: rgba(3, 6, 10, 0.55); border: 1px solid rgba(var(--live-rgb), 0.45);
 }
 .side small { font-size: 0.72em; letter-spacing: 0.1em; color: #9be9f8; }
 .side strong { font-size: 1.5em; color: var(--live); }

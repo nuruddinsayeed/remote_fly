@@ -43,6 +43,6 @@
   flex: 1;
 }
 
-.accent { border-color: rgba(255, 138, 31, 0.45); }
+.accent { border-color: rgba(var(--accent-rgb), 0.45); }
 .accent .icon { color: var(--accent); }
 .danger { border-color: rgba(239, 68, 68, 0.5); }

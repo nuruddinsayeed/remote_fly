@@ -7,8 +7,8 @@
   transition: border-color 0.15s, background 0.15s;
 }
 .itemOn {
-  border-color: rgba(255, 138, 31, 0.55);
-  background: linear-gradient(180deg, rgba(255, 138, 31, 0.08), rgba(255, 138, 31, 0.02));
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.08), rgba(var(--accent-rgb), 0.02));
 }
 
 .row { display: flex; align-items: flex-start; gap: 8px; padding: 10px 8px 10px 12px; }
@@ -45,7 +45,7 @@
 .actions { flex: none; display: flex; align-items: center; gap: 2px; }
 .inUse {
   margin-right: 4px; padding: 3px 8px;
-  border: 1px solid rgba(255, 138, 31, 0.45); border-radius: 999px;
+  border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: 999px;
   color: var(--accent); font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
 }
 .iconBtn {

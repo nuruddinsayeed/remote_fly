@@ -5,10 +5,14 @@ import { axes, band, css, fit, marker, series } from './plot'
 import styles from './Filter.module.css'
 
 const AXES = ['x', 'y', 'z']
+// The three traces are data, so they take the chart's own series tokens
+// rather than the interface's semantic ones. Borrowing --accent for the
+// post-filter line is what made a change of brand colour land in the middle
+// of this plot.
 const SETS = [
-  ['pre', 'Pre-filter', '--live'],
-  ['post', 'Post-filter', '--accent'],
-  ['est', 'Estimated post-filter', '--ok'],
+  ['pre', 'Pre-filter', '--series-1'],
+  ['post', 'Post-filter', '--series-2'],
+  ['est', 'Estimated post-filter', '--series-3'],
 ]
 const LABEL = { pre: 'Pre-filter', post: 'Post-filter', est: 'Estimated' }
 
@@ -140,7 +144,7 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
       const px = b.sx(hover.x)
       if (px >= b.x0 && px <= b.x1) {
         ctx.save()
-        ctx.strokeStyle = css(el, '--accent', '#ff8a1f')
+        ctx.strokeStyle = css(el, '--accent', '#51a1db')
         ctx.lineWidth = 1
         ctx.setLineDash([2, 3])
         ctx.beginPath(); ctx.moveTo(px, b.y1); ctx.lineTo(px, b.y0); ctx.stroke()
@@ -311,4 +315,6 @@ function shade (base, ax, isVar = false) {
 }
 // the tooltip is HTML, not canvas, so it cannot read the custom properties
 // off the element the way the plot does
-const VAR_HEX = { '--live': '#3dd6f5', '--accent': '#ff8a1f', '--ok': '#34d399' }
+const VAR_HEX = {
+  '--series-1': '#2dd4bf', '--series-2': '#f2a93b', '--series-3': '#a78bfa',
+}

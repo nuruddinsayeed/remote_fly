@@ -6,7 +6,7 @@
   margin: 0 0 14px; padding: 8px 12px; border-radius: var(--r);
   background: var(--warn-soft); border: 1px solid rgba(251, 191, 36, 0.35); color: var(--warn); font-size: 12.5px;
 }
-.okNote { background: var(--ok-soft); border-color: rgba(52, 211, 153, 0.35); color: var(--ok); }
+.okNote { background: var(--ok-soft); border-color: rgba(74, 222, 128, 0.35); color: var(--ok); }
 
 .toggles { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 
@@ -40,7 +40,7 @@
   display: flex; align-items: center; gap: 12px;
   padding: 9px 10px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg-2);
 }
-.camOn { border-color: rgba(52, 211, 153, 0.55) !important; background: var(--ok-soft) !important; }
+.camOn { border-color: rgba(74, 222, 128, 0.55) !important; background: var(--ok-soft) !important; }
 .camMeta { opacity: 0.55; }
 .camNum {
   width: 34px; height: 34px; flex: none; border-radius: 8px;

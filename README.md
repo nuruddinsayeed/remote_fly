@@ -485,8 +485,8 @@ description, the options behind the number, the documented range, the type, and
 whether it needs a reboot.
 
 **Editing.** A parameter with named options gets a dropdown; a bitmask gets one
-chip per bit; everything else is a box. A row that differs from the drone turns
-orange and shows `old → new` with a revert button. Values are compared as
+chip per bit; everything else is a box. A row that differs from the drone takes
+the accent colour and shows `old → new` with a revert button. Values are compared as
 32-bit floats, which is what the wire carries, so `0.105` read back as
 `0.10499999672` is not a change. An integer parameter refuses a fractional
 value, and while any box holds something its parameter cannot take, nothing is
@@ -733,6 +733,41 @@ audio to an online service, so it is not local.
 | GET | `/api/camera/stream.mjpg` · `/snapshot.jpg` | Live video |
 | GET/POST | `/api/voice/status` · `/api/voice/transcribe` | Speech to text |
 | WS | `/ws` | Live: telemetry (5 Hz), camera, mission, detections, log |
+
+## Colour
+
+The palette is built around the Frankfurt University of Applied Sciences blue,
+**#2D89CC**. It is kept exactly, as `--accent-deep`, for the brand mark and
+the progress bars — anywhere a solid surface carries no text on it.
+
+`--accent`, the colour that does the work, is the same hue and saturation
+lifted to 59% lightness: **#51A1DB**. That is not a liberty taken with the
+brand, it is what the background forces. `--accent` is text or a thin stroke
+on near-black about seventy times in this interface, and at its own lightness
+the logo blue reaches only 5.2:1 there — legible, but visibly dimmer than the
+rest of the app is tuned for. Lifted, it reads at 7.0:1. On a white page the
+correction would go the other way.
+
+Two other colours moved to make room. A blue accent sits 15° from the cyan
+that used to mark live data, and those two meet on the same parameter row —
+changed-not-yet-written against live-from-the-aircraft — where they would have
+read as one colour. So live went to teal **#2DD4BF** and ok to a truer green
+**#4ADE80**. The result is a wider palette than before: every pair of colours
+is now at least 31° apart, where the closest pair in the old palette (the
+orange accent and the amber warning) was 15°.
+
+Charts do not take their colours from the interface. A data series is not a
+brand, and the filter review's spectrum borrowing `--accent` for its
+post-filter trace is exactly what made a change of brand colour land in the
+middle of a measurement. The three traces now have `--series-1/2/3` of their
+own, chosen against each other: teal for what the sensor saw, gold for what
+the filters left, violet for what a different filter would leave. The closest
+pair of those is 86° apart, where the old cyan/green pair was 32°. The three
+sensor axes have `--axis-x/y/z` for the same reason.
+
+Everything else — every tint, border and glow that used to be a hard-coded
+`rgba(255, 138, 31, …)` — now goes through `--accent-rgb`. Changing the brand
+colour again is one line.
 
 ## Where to extend
 

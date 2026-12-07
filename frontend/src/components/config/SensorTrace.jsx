@@ -16,7 +16,9 @@ import styles from './Sensors.module.css'
 // flatten everything after it.
 
 const AXES = ['x', 'y', 'z']
-const COLOURS = ['#ff6b6b', '#3dd6f5', '#9df56a']
+// read off the stylesheet rather than written in, so the traces follow the
+// theme; the fallbacks are only for a canvas that has not been laid out yet
+const AXIS_FALLBACK = ['#ff6b6b', '#2dd4bf', '#9df56a']
 
 export default function SensorTrace ({ history, kind, unit, floor,
   centre = 0, height = 132, label }) {
@@ -41,6 +43,8 @@ export default function SensorTrace ({ history, kind, unit, floor,
     const css = getComputedStyle(cv)
     const line = css.getPropertyValue('--line').trim() || '#1c2836'
     const dim = css.getPropertyValue('--text-3').trim() || '#6d7f92'
+    const colours = AXES.map((ax, i) =>
+      css.getPropertyValue(`--axis-${ax}`).trim() || AXIS_FALLBACK[i])
 
     // ── scale
     let need = floor
@@ -81,7 +85,7 @@ export default function SensorTrace ({ history, kind, unit, floor,
           const y = yOf(history[i][a])
           if (i === 0) g.moveTo(x, y); else g.lineTo(x, y)
         }
-        g.strokeStyle = COLOURS[a]; g.lineWidth = 1.5
+        g.strokeStyle = colours[a]; g.lineWidth = 1.5
         g.lineJoin = 'round'
         g.stroke()
       }
@@ -101,7 +105,7 @@ export default function SensorTrace ({ history, kind, unit, floor,
         <span className={styles.traceVals}>
           {AXES.map((ax, i) => (
             <span key={ax} className={styles.axVal}
-              style={{ '--ax': COLOURS[i] }}>
+              style={{ '--ax': `var(--axis-${ax}, ${AXIS_FALLBACK[i]})` }}>
               <i />{ax}
               <b>{latest ? latest[i].toFixed(digits) : '—'}</b>
             </span>

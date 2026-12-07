@@ -25,7 +25,7 @@
   width: 24px; height: 24px; flex: none; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--accent-soft); color: var(--accent);
-  font-weight: 800; font-size: 12px; border: 1px solid rgba(255, 138, 31, 0.4);
+  font-weight: 800; font-size: 12px; border: 1px solid rgba(var(--accent-rgb), 0.4);
 }
 .auto { opacity: 0.7; border-style: dashed !important; }
 .auto .num { background: var(--panel-3); color: var(--text-2); border-color: var(--line-2); }
