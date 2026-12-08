@@ -103,7 +103,9 @@ cd backend  && uvicorn app.main:app --reload       # API on :8000
 cd frontend && npm install && npm run dev          # UI on :5173
 ```
 
-Frontend: React 18 + Vite. Backend: FastAPI + pymavlink + OpenCV.
+Frontend: React 18 + Vite. Backend: FastAPI + pymavlink + OpenCV. The API
+reference and a map of the backend code are in
+[backend/README.md](backend/README.md).
 
 ## Versioning
 

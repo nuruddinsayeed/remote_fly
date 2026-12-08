@@ -1,0 +1,90 @@
+# RemoteFly Mission Control: backend
+
+FastAPI + pymavlink + OpenCV. It owns the MAVLink link to the drone (ELRS
+radio on UDP 14550, or a USB/serial cable), the camera, the planner and the
+mission process, and serves the built web app from `../frontend/dist`.
+
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload              # live: MAVLink on UDP 14550
+DRONE_SIM=1 uvicorn app.main:app --reload  # simulator: no drone, no camera
+```
+
+| Environment variable | Purpose |
+|---|---|
+| `DRONE_SIM=1` | Simulated telemetry, video and missions; nothing is sent to a drone |
+| `DASHBOARD_SETTINGS` | Path of the settings file (default `backend/settings.json`) |
+
+Interactive API docs are at <http://localhost:8000/docs> while it runs.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/system` | Dashboard version, backend OS, simulator flag, drone_agent found, voice engine |
+| GET | `/api/stack/check?refresh=` | Can the stack's Python import what `run_mission.py` needs? |
+| GET/PUT | `/api/settings` | Settings (saved to `backend/settings.json`; the API key is never sent back) |
+| POST | `/api/llm/test` | `GET {url}/models` and a one-word chat |
+| POST | `/api/plan` | Instruction → checked plan, waiting for approval |
+| POST | `/api/mission/approve` · `/reject` · `/abort` | Operator decisions |
+| GET | `/api/mission` | Mission state and checklist |
+| GET | `/api/logs?n=` | The most recent lines of the live log panel (default 300) |
+| POST | `/api/emergency/land` | LAND straight to the flight controller (`skipped` when disarmed with no mission) |
+| POST | `/api/emergency/cancel` | Leave LAND after an emergency landing (409 if the FC is not in LAND) |
+| POST | `/api/arm` · `/api/disarm` | Not forced; 409 during a mission, 422 with the FC's reason if refused |
+| POST | `/api/reboot` | Restart the flight controller (refused while armed or during a mission) |
+| GET/POST | `/api/drones` | List (with each calibration file checked) · add a drone |
+| PUT/DELETE | `/api/drones/{id}` | Edit · delete a drone |
+| POST | `/api/drones/{id}/select` | Fly with this drone |
+| GET | `/api/intrinsics/check?file=` | Size, model and tilt of a calibration file (never its contents) |
+| GET | `/api/quick` | Quick missions and whether each is available |
+| POST | `/api/quick/{id}` | Start one (409 with the reason if it cannot) |
+| GET | `/api/telemetry` | Latest telemetry |
+| GET | `/api/link` | How the drone is reached now, the backend's serial ports, and the baud list |
+| POST | `/api/link/serial` | Use a wire: `device` plus optional `baud` (default 921600). 404 if the path is not there, 502 with the reason if it will not open |
+| POST | `/api/link/udp` | Back to the radio. Both refuse with 409 while armed, during a mission, or under the simulator |
+| GET | `/api/params` | The table as last heard from the drone, with group, description, unit, range and options |
+| POST | `/api/params/read` · `/api/params/cancel` | Start · stop a read (409 during a mission) |
+| POST | `/api/params/write` | Write named parameters, each confirmed by the FC's echo. 200 with a per-parameter `results` even when all were refused; 409 only when the aircraft itself refuses the request (armed, mission, no link, nothing read) |
+| GET | `/api/params/export` | The table as a `.param` file |
+| POST | `/api/params/compare` | What a `.param` file would change (writes nothing) |
+| GET | `/api/params/backups` · `/{name}` | The automatic pre-write backups · what one would change |
+| POST | `/api/params/descriptions` | Download ArduPilot's own parameter definitions for the connected firmware |
+| GET | `/api/logs/fc` | The flight controller's log list, the transfer in progress, and the logs already fetched |
+| POST | `/api/logs/fc/refresh` | Ask the flight controller for its log list |
+| POST | `/api/logs/fc/{id}/download` | Start fetching one log (fetching it again resumes from the gaps) |
+| POST | `/api/logs/fc/cancel` | Stop the transfer in progress (what arrived is kept) |
+| POST | `/api/logs/fc/erase` | Erase every log on the flight controller (refused while armed) |
+| GET | `/api/logs/files/{name}` | A fetched log, for the browser to save |
+| POST | `/api/config/motor_test` · `/stop` | Spin one motor by its frame test-order number; refused while armed or without a propellers-off confirmation, throttle and duration clamped |
+| POST | `/api/config/rc_stream` | Start or stop RC_CHANNELS and SERVO_OUTPUT_RAW |
+| POST | `/api/config/sensor_stream` | Start or stop RAW_IMU, SCALED_IMU2 and SCALED_IMU3 |
+| GET | `/api/config/calibration` | How the calibration in progress is going: kind, state, the position being asked for, progress per compass |
+| POST | `/api/config/calibrate/level` · `/accel` | Start a level or a six-position accelerometer calibration (refused while armed) |
+| POST | `/api/config/calibrate/accel/position` | Confirm the drone is in the position the board asked for (1–6) |
+| POST | `/api/config/calibrate/compass` · `/accept` · `/cancel` | Start a compass calibration, save the offsets it found, or stop it |
+| GET | `/api/cameras?os=&probe=` | Camera discovery |
+| POST | `/api/camera/select` | Open a camera (`index` or `null`) |
+| GET | `/api/camera/status` | The open camera, its size and frame rate |
+| GET | `/api/camera/stream.mjpg` · `/snapshot.jpg` | Live video |
+| GET/POST | `/api/voice/status` · `/api/voice/transcribe` | Speech to text |
+| WS | `/ws` | Live: telemetry (5 Hz), camera, mission, detections, log |
+
+## Where to extend
+
+| Integration point | File |
+|---|---|
+| Routes | `app/main.py` |
+| LLM test and planning | `app/llm.py` |
+| drone_agent discovery and import | `app/agent.py` |
+| Camera discovery, capture, MJPEG | `app/cameras.py` |
+| MAVLink relay, telemetry, arm/disarm, emergency LAND and its cancel, simulator | `app/mavlink_link.py` |
+| Parameter read, verified write, `.param` files, backups | `app/params.py` |
+| What a parameter means: groups, units, options, `apm.pdef` and its download | `app/params_meta.py` |
+| Flight-controller log list, download with gap-filling, erase | `app/logs.py` |
+| Drone profiles and calibration files | `app/drones.py` |
+| Quick missions | `app/quick.py` |
+| Mission execution and progress | `app/mission.py`, `mission_runner.py` |
+| Speech to text | `app/voice.py` |
+| Settings and `DRONE_SIM` | `app/settings.py` |
+| Version (read from `../VERSION`) | `app/version.py` |
