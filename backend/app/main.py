@@ -26,6 +26,7 @@ from .cameras import CAMERA
 from .mavlink_link import HUB, serial_ports
 from .mission import MISSION
 from .settings import SETTINGS, SIM
+from .version import VERSION
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -51,7 +52,7 @@ async def lifespan(app: FastAPI):
     if idx is not None:
         await asyncio.to_thread(CAMERA.open, idx)
     task = asyncio.create_task(_telemetry_pump())
-    BUS.logline("system", f"backend up ({'SIMULATOR' if SIM else 'live'}, {cameras.host_os()})")
+    BUS.logline("system", f"backend v{VERSION} up ({'SIMULATOR' if SIM else 'live'}, {cameras.host_os()})")
     yield
     task.cancel()
     MISSION.abort("backend shutting down")
@@ -59,7 +60,7 @@ async def lifespan(app: FastAPI):
     HUB.stop()
 
 
-app = FastAPI(title="RemoteFly Mission Control", lifespan=lifespan)
+app = FastAPI(title="RemoteFly Mission Control", version=VERSION, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -68,7 +69,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
 @app.get("/api/system")
 def system() -> Dict[str, Any]:
     py, how = agent.stack_python()
-    return {"host_os": cameras.host_os(), "platform": platform.platform(),
+    return {"version": VERSION, "host_os": cameras.host_os(), "platform": platform.platform(),
             "python": platform.python_version(), "sim": SIM,
             "drone_agent": agent.info(), "stack_python": {"path": py, "how": how},
             "voice": voice.status(), "time": time.time()}

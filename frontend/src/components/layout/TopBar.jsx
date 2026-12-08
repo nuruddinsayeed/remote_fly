@@ -24,7 +24,7 @@ export default function TopBar({ tab, onTab }) {
 
   return (
     <header className={styles.bar}>
-      <div className={styles.brand}>
+      <div className={styles.brand} title={`RemoteFly Mission Control v${__APP_VERSION__}`}>
         <span className={styles.logo}><Icon name="drone" size={20} strokeWidth={2} /></span>
         <div className={styles.brandText}>
           <strong>RemoteFly</strong>
