@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDrone } from '../../context/DroneContext'
-import { onGroundIdle } from '../../lib/status'
+import { noLinkIdle, onGroundIdle } from '../../lib/status'
 import Icon from '../common/Icon'
 import styles from './EmergencyLandButton.module.css'
 
@@ -18,6 +18,8 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const idle = onGroundIdle(telemetry, mission)
+  // no link and nothing flying: calm look, still pressable
+  const quiet = !idle && noLinkIdle(telemetry, mission) && state === 'idle'
 
   const press = async () => {
     clearTimeout(timer.current)
@@ -57,7 +59,7 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
       type="button"
       onClick={press}
       disabled={disabled}
-      className={`${styles.btn} ${compact ? styles.compact : ''} ${nav ? styles.nav : ''} ${idle ? styles.off : ''} ${state === 'failed' ? styles.failed : ''} ${landing ? styles.landing : ''} ${state === 'skipped' ? styles.skipped : ''}`}
+      className={`${styles.btn} ${compact ? styles.compact : ''} ${nav ? styles.nav : ''} ${idle ? styles.off : ''} ${quiet ? styles.quiet : ''} ${state === 'failed' ? styles.failed : ''} ${landing ? styles.landing : ''} ${state === 'skipped' ? styles.skipped : ''}`}
       aria-label={idle ? 'Emergency landing (disabled: the drone is disarmed on the ground)' : 'Emergency landing: sends LAND directly to the flight controller'}
       title={idle
         ? 'The drone is disarmed on the ground and no mission is running: nothing to land.'
@@ -67,6 +69,7 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
       <span className={styles.text}>
         <span>{nav ? short : label}</span>
         {!nav && !compact && idle && <small>drone disarmed: nothing to land</small>}
+        {!nav && !compact && quiet && <small>no link to the drone</small>}
       </span>
     </button>
   )

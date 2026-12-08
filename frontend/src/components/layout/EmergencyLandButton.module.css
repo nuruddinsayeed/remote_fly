@@ -39,6 +39,21 @@
 }
 .off:active { transform: none; }
 
+/* no link and nothing flying: the same calm look as .off, but still pressable */
+.quiet {
+  background: var(--danger-soft);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: var(--text-3);
+  box-shadow: none;
+}
+.quiet:hover {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: var(--text-2);
+  box-shadow: none;
+  filter: none;
+}
+.nav.quiet { box-shadow: none; }
+
 .compact { height: 40px; padding: 0 14px; font-size: 13.5px; }
 .nav { height: 46px; padding: 0 10px; gap: 6px; font-size: 14px; letter-spacing: 0.1em; box-shadow: 0 0 0 2px var(--eland-ring); }
 .nav.off { box-shadow: none; }

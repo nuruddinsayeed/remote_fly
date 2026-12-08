@@ -9,13 +9,18 @@
   background: var(--panel-3);
   border: 1px solid var(--line-2);
   border-left: 4px solid var(--live);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow);
+  color: var(--text);
   font-size: 14px;
   animation: in 0.18s ease-out;
 }
 .ok { border-left-color: var(--ok); }
 .warn { border-left-color: var(--warn); }
-.error { border-left-color: var(--danger); background: #2a1215; }
+/* a red wash over the theme's own surface, so the text colour always fits */
+.error {
+  border-left-color: var(--danger);
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--panel-3);
+}
 @keyframes in { from { transform: translateY(8px); opacity: 0; } }
 
 @media (max-width: 1000px) { .stack { bottom: 78px; } }
