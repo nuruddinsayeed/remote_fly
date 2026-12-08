@@ -82,8 +82,14 @@
 @media (max-width: 1450px) {
   .fc { display: none; }                          /* board and firmware */
 }
+@media (max-width: 1300px) {
+  .tab { padding: 0 10px; }          /* the last stretch before the tabs leave */
+}
 @media (max-width: 1200px) {
   .tabs { display: none; }           /* the bottom bar takes over: tabs + LAND */
+}
+@media (max-width: 520px) {
+  .brandText { display: none; }      /* the logo alone; the buttons need the room */
 }
 @media (max-width: 800px) {
   .status > :not(:nth-child(2)) { display: none; }   /* the link, and no more */

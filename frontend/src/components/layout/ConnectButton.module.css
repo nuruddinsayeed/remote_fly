@@ -1,0 +1,85 @@
+/* Same shape as the reboot button beside it. */
+.wrap { position: relative; flex: none; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-2);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  text-align: left; cursor: pointer; white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.btn:disabled { cursor: not-allowed; opacity: 0.45; }
+.btn:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
+
+.text { display: flex; flex-direction: column; line-height: 1.15; }
+.text strong { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.text small { font-size: 11px; color: var(--text-3); letter-spacing: 0.02em; }
+
+/* connected: the live colour; waiting: amber; nothing: the accent, asking to be clicked */
+.on { border-color: rgba(var(--live-rgb), 0.45); color: var(--live); }
+.on .text small { color: var(--live); }
+.wait { border-color: var(--warn); color: var(--warn); }
+.wait .text small { color: var(--warn); }
+.off { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.busy { border-color: var(--live); color: var(--live); }
+
+.pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+  width: 340px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--panel); border: 1px solid var(--line-2);
+  border-radius: var(--r); box-shadow: var(--shadow);
+  color: var(--text);
+}
+.where { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 2px; font-size: 13px; color: var(--text-2); }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4, var(--text-3)); transform: translateY(-1px); }
+.dotOn { background: var(--ok); }
+.note { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--warn); background: rgba(245, 158, 11, 0.1); }
+
+.opt {
+  display: flex; align-items: flex-start; gap: 10px;
+  width: 100%; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--line-2);
+  background: var(--panel-2); color: var(--text);
+  font-family: var(--font-ui); text-align: left; cursor: pointer;
+}
+button.opt:hover:not(:disabled) { background: var(--panel-3); border-color: var(--accent); }
+.opt:disabled, .optOff { opacity: 0.55; cursor: not-allowed; }
+.opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.opt strong { font-size: 13.5px; font-weight: 650; }
+.opt small { font-size: 12px; color: var(--text-3); line-height: 1.35; }
+.usb { cursor: default; }
+.usbRow { display: flex; gap: 8px; margin-top: 6px; }
+.usbRow select {
+  flex: 1; min-width: 0; height: 32px; padding: 0 8px;
+  border-radius: 8px; border: 1px solid var(--line-2);
+  background: var(--panel); color: var(--text); font-size: 12.5px;
+}
+.go {
+  height: 32px; padding: 0 12px; border-radius: 8px; border: 0;
+  background: var(--accent); color: var(--accent-ink); font-weight: 650; font-size: 12.5px;
+  cursor: pointer; white-space: nowrap;
+}
+.go:disabled { opacity: 0.5; cursor: not-allowed; }
+.opt.off { border-color: rgba(239, 68, 68, 0.3); background: var(--danger-soft); color: var(--text); }
+.err { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--danger-text, var(--danger)); background: var(--danger-soft); }
+
+/* like the reboot button: the sub-label goes first, then the words */
+@media (max-width: 1480px) {
+  .text small { display: none; }
+  .btn { height: 38px; }
+}
+/* icon only while the tabs are still in the bar (they leave at 1200px);
+   its colour still says connected / waiting / not connected */
+@media (max-width: 1360px) {
+  .text { display: none; }
+  .btn { padding: 0 10px; }
+}
+@media (max-width: 520px) {
+  .pop { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
+}

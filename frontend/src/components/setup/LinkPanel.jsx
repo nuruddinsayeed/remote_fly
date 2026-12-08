@@ -61,7 +61,11 @@ export default function LinkPanel () {
   useEffect(() => { load() }, [load])
 
   const link = telemetry?.link || state?.link || {}
-  const wired = link.transport === 'serial'
+  // serial: a port on the backend's machine; browser: a USB port on this
+  // computer, relayed by the browser (top bar > Connect); null: disconnected
+  const browser = link.transport === 'browser'
+  const none = link.transport === null
+  const wired = link.transport === 'serial' || browser
   const sim = state?.sim
 
   const target = device === OTHER ? typed.trim() : device
@@ -115,10 +119,18 @@ export default function LinkPanel () {
         <Icon name={wired ? 'usb' : 'link'} size={18} />
         <div>
           <strong>
-            {wired ? `Wired — ${link.device}` : `Radio — listening on ${link.listen || 'UDP'}`}
+            {none ? 'Not connected'
+              : browser ? `USB on this computer — ${link.device}`
+                : wired ? `Wired — ${link.device}` : `Radio — listening on ${link.listen || 'UDP'}`}
           </strong>
           <p>
-            {wired
+            {none
+              ? 'Nothing is listening for the drone. Use Connect in the top bar, '
+                + 'or pick a port below.'
+              : browser
+                ? 'Relayed by this browser. Closing the tab or unplugging the cable '
+                  + 'puts the backend back on the radio.'
+                : wired
               ? `${link.baud} baud. The radio comes back the moment you disconnect, `
                 + 'and whenever the backend restarts.'
               : link.drone_addr
@@ -202,10 +214,18 @@ export default function LinkPanel () {
             Disconnect, back to the radio
           </Button>
         ) : (
-          <Button variant="primary" icon="link" loading={busy === 'serial'}
-            disabled={!!busy || !target} onClick={connect}>
-            Connect over the wire
-          </Button>
+          <>
+            <Button variant="primary" icon="link" loading={busy === 'serial'}
+              disabled={!!busy || !target} onClick={connect}>
+              Connect over the wire
+            </Button>
+            {none && (
+              <Button variant="secondary" icon="radio" loading={busy === 'udp'}
+                disabled={!!busy} onClick={disconnect}>
+                Connect to the radio
+              </Button>
+            )}
+          </>
         )}
       </div>
     </Panel>

@@ -39,7 +39,8 @@
   .text small { display: none; }
   .btn { height: 38px; }
 }
-@media (max-width: 1120px) {
+/* icon only once the bar gets tight (the tabs are still in it down to 1200px) */
+@media (max-width: 1300px) {
   .text { display: none; }
   .btn { padding: 0 10px; }
 }

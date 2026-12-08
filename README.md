@@ -75,10 +75,16 @@ ollama serve                # with gpt-oss:20b (or another model) pulled
 ./start.sh
 ```
 
-1. Join the ELRS backpack's WiFi (MAVLink on UDP 14550), or plug in a USB
-   cable and pick it in **Setup → Connection**.
+1. Join the ELRS backpack's WiFi (MAVLink on UDP 14550). The dashboard
+   connects to the radio by itself.
 2. Close QGroundControl / Mission Planner, since only one program can use the link.
 3. Open <http://localhost:8000>.
+
+**Connect** (top right) shows the link and lets you disconnect, go back to
+the radio, or use a **USB cable on your own computer**. Your browser asks
+which port, so this works even when the backend runs on a remote server. It
+needs Chrome or Edge, and the page must be on `https` or `localhost`.
+**Setup → Connection** still lists the backend machine's own serial ports.
 
 ## How to use
 

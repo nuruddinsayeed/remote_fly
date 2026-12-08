@@ -85,6 +85,7 @@ export const api = {
   linkState: () => request('GET', '/api/link'),
   linkSerial: (device, baud) => request('POST', '/api/link/serial', { device, baud }),
   linkUdp: () => request('POST', '/api/link/udp'),
+  linkDisconnect: () => request('POST', '/api/link/disconnect'),
   // the per-instance IMU and compass readings, asked for while the
   // accelerometer and compass pages are open
   sensorStream: (on, hz) => request('POST', '/api/config/sensor_stream', { on, hz }),

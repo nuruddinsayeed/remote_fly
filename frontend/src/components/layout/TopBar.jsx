@@ -2,6 +2,7 @@ import { useDrone } from '../../context/DroneContext'
 import Icon from '../common/Icon'
 import StatusPill from '../common/StatusPill'
 import ArmButton from './ArmButton'
+import ConnectButton from './ConnectButton'
 import RebootButton from './RebootButton'
 import ThemeToggle from './ThemeToggle'
 import styles from './TopBar.module.css'
@@ -63,6 +64,7 @@ export default function TopBar({ tab, onTab }) {
       {/* the emergency button is in each view (and in the bottom bar on narrow screens) */}
       <div className={styles.arm}>
         <ThemeToggle />
+        <ConnectButton />
         <RebootButton />
         <ArmButton />
       </div>

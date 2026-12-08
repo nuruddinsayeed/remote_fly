@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import os
+import queue
 import random
 import re
 import socket
@@ -316,6 +317,63 @@ class SerialLink(Transport):
                 "baud": self.baud, "drone_addr": None}
 
 
+class BrowserLink(Transport):
+    """A wire plugged into the operator's computer, not the backend's.
+
+    The backend may run on another machine entirely, so the browser opens the
+    port itself (Web Serial) and relays the raw MAVLink bytes over a
+    WebSocket: whatever arrives from the browser is fed in here, and whatever
+    the hub sends goes out through `send_cb`, which hands it back to the
+    socket. When the socket goes, recv() raises ConnectionError, which is how
+    an unplugged wire looks to the receive thread already.
+    """
+
+    kind = "browser"
+
+    def __init__(self, label: str, baud: int,
+                 send_cb: Callable[[bytes], bool],
+                 on_close: Callable[[], None]) -> None:
+        self.device, self.baud = label, int(baud)
+        self._in: "queue.Queue[Optional[bytes]]" = queue.Queue()
+        self._send_cb, self._on_close = send_cb, on_close
+        self._closed = False
+
+    def feed(self, data: bytes) -> None:
+        if not self._closed:
+            self._in.put(data)
+
+    def recv(self) -> Optional[bytes]:
+        if self._closed:
+            raise ConnectionError("the browser's wire was closed")
+        try:
+            data = self._in.get(timeout=0.5)
+        except queue.Empty:
+            return None
+        if data is None:
+            raise ConnectionError("the browser's wire was closed")
+        return data
+
+    def send(self, data: bytes) -> bool:
+        return not self._closed and self._send_cb(data)
+
+    def ready(self) -> bool:
+        return not self._closed
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self._in.put(None)            # wake a recv() that is waiting
+        try:
+            self._on_close()          # and tell the socket to hang up
+        except Exception:                                      # noqa: BLE001
+            pass
+
+    def describe(self) -> Dict[str, Any]:
+        return {"transport": "browser", "device": self.device,
+                "baud": self.baud, "drone_addr": None}
+
+
 def _by_id(dev: str) -> Optional[str]:
     """The /dev/serial/by-id name for a port, when the system has one."""
     root = "/dev/serial/by-id"
@@ -574,6 +632,23 @@ class MavlinkHub:
             lambda: UdpLink(host, int(port)),
             f"listening for MAVLink on {host}:{port}",
             f"could not listen on {host}:{port}")
+
+    def use_browser(self, link: "BrowserLink") -> Dict[str, Any]:
+        return self._swap(
+            lambda: link,
+            f"connected over the wire on the operator's computer: {link.device}",
+            "could not use the browser's wire")
+
+    def disconnect(self) -> Dict[str, Any]:
+        """No link at all, until somebody connects again. Nothing listens on
+        UDP meanwhile, so a drone on the radio is not picked up by itself."""
+        with self._link_lock:
+            old, self._link = self._link, None
+            if old is not None:
+                old.close()
+        self.forget_drone()
+        BUS.logline("link", "disconnected from the drone")
+        return {"ok": True, "transport": None}
 
     def _fall_back(self, dead: "Transport") -> None:
         """A wire that has been unplugged. Go back to listening on UDP."""

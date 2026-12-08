@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from . import agent, cameras, drones, llm, quick, voice
 from .bus import BUS
 from .cameras import CAMERA
-from .mavlink_link import HUB, serial_ports
+from .mavlink_link import HUB, BrowserLink, serial_ports
 from .mission import MISSION
 from .settings import SETTINGS, SIM
 from .version import VERSION
@@ -588,6 +588,85 @@ def link_udp() -> Dict[str, Any]:
     if not res.get("ok"):
         raise HTTPException(502, res.get("error", "could not listen again"))
     return res
+
+
+@app.post("/api/link/disconnect")
+def link_disconnect() -> Dict[str, Any]:
+    """Drop the link entirely; nothing is picked up until Connect is used."""
+    _link_switchable()
+    return HUB.disconnect()
+
+
+@app.websocket("/ws/serial")
+async def ws_serial(socket: WebSocket, label: str = "USB", baud: int = 115200) -> None:
+    """A wire on the operator's computer, relayed by the browser (Web Serial).
+
+    Binary frames both ways carry raw MAVLink bytes. The socket closes with
+    code 4409 and the reason when the switch is refused, and closing it from
+    the browser (or unplugging the cable) puts the backend back on the radio,
+    as an unplugged wire on the backend's own port does.
+    """
+    await socket.accept()
+    try:
+        _link_switchable()
+    except HTTPException as e:
+        await socket.close(code=4409, reason=str(e.detail)[:120])
+        return
+
+    loop = asyncio.get_running_loop()
+    out: "asyncio.Queue[Optional[bytes]]" = asyncio.Queue()
+
+    def send_cb(data: bytes) -> bool:            # called from hub threads
+        try:
+            loop.call_soon_threadsafe(out.put_nowait, data)
+            return True
+        except RuntimeError:                     # the loop is gone
+            return False
+
+    def on_close() -> None:
+        try:
+            loop.call_soon_threadsafe(out.put_nowait, None)
+        except RuntimeError:
+            pass
+
+    link = BrowserLink(label[:60] or "USB", baud, send_cb, on_close)
+    res = HUB.use_browser(link)
+    if not res.get("ok"):
+        await socket.close(code=4502, reason=str(res.get("error", "refused"))[:120])
+        return
+    await socket.send_json({"ok": True, **res})     # the browser waits for this
+
+    async def pump_out() -> None:
+        while True:
+            data = await out.get()
+            if data is None:                     # the hub let go of this link
+                break
+            await socket.send_bytes(data)
+
+    sender = asyncio.create_task(pump_out())
+    try:
+        while not sender.done():
+            recv = asyncio.create_task(socket.receive())
+            done, _ = await asyncio.wait({recv, sender}, return_when=asyncio.FIRST_COMPLETED)
+            if recv not in done:
+                recv.cancel()
+                break
+            msg = recv.result()
+            if msg.get("type") == "websocket.disconnect":
+                break
+            if msg.get("bytes"):
+                link.feed(msg["bytes"])
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        sender.cancel()
+        # The browser went away while this was still the link: treat it as an
+        # unplugged cable. If the hub had already switched away, this is a no-op.
+        link.close()
+        try:
+            await socket.close()
+        except Exception:                        # noqa: BLE001
+            pass
 
 
 @app.post("/api/config/sensor_stream")

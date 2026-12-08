@@ -43,6 +43,8 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | GET | `/api/link` | How the drone is reached now, the backend's serial ports, and the baud list |
 | POST | `/api/link/serial` | Use a wire: `device` plus optional `baud` (default 921600). 404 if the path is not there, 502 with the reason if it will not open |
 | POST | `/api/link/udp` | Back to the radio. Both refuse with 409 while armed, during a mission, or under the simulator |
+| POST | `/api/link/disconnect` | No link at all until one is chosen again (409 as above) |
+| WS | `/ws/serial?label=&baud=` | A USB port on the *browser's* computer (Web Serial), relayed as raw MAVLink in binary frames. Answers `{"ok": true}` once it is the link; closes with 4409 and the reason if refused. Closing it falls back to the radio |
 | GET | `/api/params` | The table as last heard from the drone, with group, description, unit, range and options |
 | POST | `/api/params/read` · `/api/params/cancel` | Start · stop a read (409 during a mission) |
 | POST | `/api/params/write` | Write named parameters, each confirmed by the FC's echo. 200 with a per-parameter `results` even when all were refused; 409 only when the aircraft itself refuses the request (armed, mission, no link, nothing read) |
@@ -79,6 +81,7 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | drone_agent discovery and import | `app/agent.py` |
 | Camera discovery, capture, MJPEG | `app/cameras.py` |
 | MAVLink relay, telemetry, arm/disarm, emergency LAND and its cancel, simulator | `app/mavlink_link.py` |
+| Transports: radio (`UdpLink`), backend serial port (`SerialLink`), browser USB (`BrowserLink`) | `app/mavlink_link.py` |
 | Parameter read, verified write, `.param` files, backups | `app/params.py` |
 | What a parameter means: groups, units, options, `apm.pdef` and its download | `app/params_meta.py` |
 | Flight-controller log list, download with gap-filling, erase | `app/logs.py` |
