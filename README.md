@@ -90,7 +90,11 @@ needs Chrome or Edge, and the page must be on `https` or `localhost`.
 
 1. **Setup.** Point *drone_agent folder* at your stack, pick your drone,
    press **Check** for the stack's Python, test the LLM, and **Probe** to
-   choose the camera.
+   choose the camera. The camera button on a drone calibrates its lens:
+   print the board it offers, hold it in front of the drone's camera, and
+   the views, the fit, the check and the `camera_<drone>.json` file are done
+   for you. For the camera's tilt, face the drone at a wall, measure two
+   heights and click where the wall meets the floor.
 2. **Flight.** Type or speak an instruction and press **Plan**.
 3. **Review.** Read the steps, then press **Approve & fly** (or **Reject**).
 4. **Watch.** Follow progress on **Mission**. Use **Stop mission** to land

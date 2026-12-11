@@ -17,6 +17,7 @@ export function DroneProvider({ children }) {
   const [planning, setPlanning] = useState(null)
   const [paramRead, setParamRead] = useState(null)   // progress of a parameter read
   const [logProgress, setLogProgress] = useState(null)   // a log being fetched
+  const [camcal, setCamcal] = useState(null)             // a camera calibration in progress
   const [system, setSystem] = useState(null)
   const [settings, setSettings] = useState(null)
   const [toasts, setToasts] = useState([])
@@ -53,6 +54,7 @@ export function DroneProvider({ children }) {
             break
           case 'params': setParamRead(d); break
           case 'logs': setLogProgress(d); break
+          case 'camcal': setCamcal(d); break
           case 'telemetry': setTelemetry(d); break
           case 'camera': setCamera(d); break
           case 'mission':
@@ -182,7 +184,8 @@ export function DroneProvider({ children }) {
   }, [notify])
 
   const value = {
-    wsUp, telemetry, camera, mission, detections, logs, planning, paramRead, logProgress, system, settings, toasts,
+    wsUp, telemetry, camera, mission, detections, logs, planning, paramRead, logProgress, camcal, setCamcal,
+    system, settings, toasts,
     notify, refreshSystem, refreshSettings, saveSettings, plan, approve, reject, abort, emergencyLand,
     cancelLanding, armDrone, disarmDrone, runQuick,
   }

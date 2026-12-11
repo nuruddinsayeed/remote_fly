@@ -20,8 +20,9 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, cameras, drones, llm, quick, voice
+from . import agent, camcal, cameras, drones, llm, quick, voice
 from .bus import BUS
+from .camcal import CAMCAL
 from .cameras import CAMERA
 from .mavlink_link import HUB, BrowserLink, serial_ports
 from .mission import MISSION
@@ -56,6 +57,7 @@ async def lifespan(app: FastAPI):
     yield
     task.cancel()
     MISSION.abort("backend shutting down")
+    CAMCAL.stop()
     CAMERA.close()
     HUB.stop()
 
@@ -892,6 +894,133 @@ async def stream(request: Request) -> StreamingResponse:
                    + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
     return StreamingResponse(gen(), media_type="multipart/x-mixed-replace; boundary=frame",
                              headers={"Cache-Control": "no-store"})
+
+
+# ───────────────────────── camera calibration (Setup → Drones → Calibrate camera)
+def _cal(fn: Any, *args: Any) -> Any:
+    try:
+        return fn(*args)
+    except camcal.CalError as e:
+        raise HTTPException(409, str(e))
+
+
+class CamCalStart(BaseModel):
+    drone_id: str
+    cols: int = 9
+    rows: int = 6
+    square_mm: float = 55.0
+
+
+class CamCalSave(BaseModel):
+    file: str
+    keep_tilt: bool = True
+    keep_boresight: bool = True
+    confirm_poor: bool = False
+
+
+class CamCalFit(BaseModel):
+    exclude: Optional[list] = None       # 0-based views to leave out; None keeps the last choice
+
+
+class CamCalChoose(BaseModel):
+    fit: str
+
+
+class CamCalTilt(BaseModel):
+    mark_height: float
+    camera_height: float
+    junction_v: Optional[float] = None
+    distance: Optional[float] = None
+
+
+@app.get("/api/camcal")
+async def camcal_state(drone: str = "") -> Dict[str, Any]:
+    out = await asyncio.to_thread(CAMCAL.state)
+    if drone:
+        out["drone"] = await asyncio.to_thread(_cal, CAMCAL.drone_info, drone)
+    return out
+
+
+@app.post("/api/camcal/start")
+async def camcal_start(body: CamCalStart) -> Dict[str, Any]:
+    return await asyncio.to_thread(_cal, CAMCAL.start, body.drone_id, body.cols, body.rows, body.square_mm)
+
+
+@app.post("/api/camcal/resume")
+async def camcal_resume() -> Dict[str, Any]:
+    return await asyncio.to_thread(_cal, CAMCAL.resume)
+
+
+@app.post("/api/camcal/stop")
+async def camcal_stop() -> Dict[str, Any]:
+    return await asyncio.to_thread(CAMCAL.stop)
+
+
+@app.post("/api/camcal/reset")
+async def camcal_reset() -> Dict[str, Any]:
+    return await asyncio.to_thread(CAMCAL.reset)
+
+
+@app.post("/api/camcal/take")
+def camcal_take() -> Dict[str, Any]:
+    return _cal(CAMCAL.take)
+
+
+@app.post("/api/camcal/fit")
+async def camcal_fit(body: Optional[CamCalFit] = None) -> Dict[str, Any]:
+    return await asyncio.to_thread(_cal, CAMCAL.fit, body.exclude if body else None)
+
+
+@app.post("/api/camcal/choose")
+def camcal_choose(body: CamCalChoose) -> Dict[str, Any]:
+    return _cal(CAMCAL.choose, body.fit)
+
+
+@app.post("/api/camcal/verify")
+async def camcal_verify() -> Dict[str, Any]:
+    return await asyncio.to_thread(_cal, CAMCAL.start_verify)
+
+
+@app.post("/api/camcal/tilt")
+async def camcal_tilt(body: CamCalTilt) -> Dict[str, Any]:
+    return await asyncio.to_thread(_cal, CAMCAL.set_tilt, body.mark_height, body.camera_height,
+                                   body.junction_v, body.distance)
+
+
+@app.post("/api/camcal/tilt/clear")
+def camcal_tilt_clear() -> Dict[str, Any]:
+    return CAMCAL.clear_tilt()
+
+
+@app.get("/api/camcal/tilt/suggest")
+async def camcal_tilt_suggest() -> Dict[str, Any]:
+    return await asyncio.to_thread(_cal, CAMCAL.suggest_junction)
+
+
+@app.post("/api/camcal/save")
+async def camcal_save(body: CamCalSave) -> Dict[str, Any]:
+    if MISSION.active():
+        raise HTTPException(409, "A mission is flying: save the calibration after the landing.")
+    before = cameras.requested_size()
+    out = await asyncio.to_thread(_cal, CAMCAL.save, body.file, body.keep_tilt, body.keep_boresight,
+                                  body.confirm_poor)
+    await _reopen_if_resized(before)
+    return out
+
+
+@app.get("/api/camcal/view/{i}.jpg")
+def camcal_view(i: int) -> Response:
+    jpg = CAMCAL.thumb(i)
+    if not jpg:
+        raise HTTPException(404, "no such view")
+    return Response(jpg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/camcal/board.pdf")
+async def camcal_board(paper: str = "a2", cols: int = 9, rows: int = 6, square_mm: float = 55.0) -> Response:
+    pdf, name = await asyncio.to_thread(_cal, camcal.board_pdf, paper.lower(), cols, rows, square_mm)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ───────────────────────── voice

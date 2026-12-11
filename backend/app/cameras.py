@@ -165,6 +165,13 @@ class CameraManager:
         self._stop = threading.Event()
         self.index: Optional[int] = None
         self.jpeg: Optional[bytes] = None
+        # The frame as the card delivered it. Camera calibration reads this,
+        # not the JPEG: compression moves checkerboard corners by a fraction
+        # of a pixel, which is the size of the error being measured.
+        self.raw: Optional[np.ndarray] = None
+        # Simulator only: a callable that returns the next picture to show
+        # instead of the test scene (the calibration's synthetic board).
+        self.sim_source: Optional[Any] = None
         self.frame_id = 0
         self.size = (0, 0)
         self.fps = 0.0
@@ -192,7 +199,7 @@ class CameraManager:
             self._thread.join(timeout=3)
         self._thread = None
         with self._cv:
-            self.jpeg, self.frame_id, self.fps = None, 0, 0.0
+            self.jpeg, self.raw, self.frame_id, self.fps = None, None, 0, 0.0
             self._cv.notify_all()
 
     def release_for_mission(self) -> None:
@@ -222,11 +229,20 @@ class CameraManager:
                               timeout=timeout)
             return self.frame_id, self.jpeg
 
+    def wait_raw(self, after: int, timeout: float = 2.0):
+        """(frame id, the uncompressed frame) once a newer one than `after`
+        has arrived. The array is never written to again, so it needs no copy."""
+        with self._cv:
+            self._cv.wait_for(lambda: self.frame_id != after or self._stop.is_set(),
+                              timeout=timeout)
+            return self.frame_id, self.raw
+
     def _publish(self, frame: np.ndarray, q: int) -> None:
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, q])
         if not ok:
             return
         with self._cv:
+            self.raw = frame
             self.jpeg = buf.tobytes()
             self.frame_id += 1
             self.size = (int(frame.shape[1]), int(frame.shape[0]))
@@ -274,6 +290,14 @@ class CameraManager:
         w, h = (w or 720), (h or 576)
         t0 = time.monotonic()
         while not self._stop.is_set():
+            src = self.sim_source
+            if src is not None:
+                img = src()
+                if img is not None:
+                    self._publish(img, q)
+                    self.fps = 25.0
+                    time.sleep(1 / 25)
+                    continue
             t = time.monotonic() - t0
             tel = HUB.telemetry()
             yaw = (tel.get("heading_deg") or 0.0)

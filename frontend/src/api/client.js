@@ -55,6 +55,25 @@ export const api = {
   selectDrone: (id) => request('POST', `/api/drones/${encodeURIComponent(id)}/select`),
   checkIntrinsics: (file) => request('GET', `/api/intrinsics/check?file=${encodeURIComponent(file)}`),
 
+  // camera calibration (Setup > Drones > Calibrate camera); live progress
+  // arrives on the WebSocket as `camcal`
+  camcal: (droneId) => request('GET', `/api/camcal?drone=${encodeURIComponent(droneId || '')}`),
+  camcalStart: (b) => request('POST', '/api/camcal/start', b),
+  camcalResume: () => request('POST', '/api/camcal/resume'),
+  camcalStop: () => request('POST', '/api/camcal/stop'),
+  camcalReset: () => request('POST', '/api/camcal/reset'),
+  camcalTake: () => request('POST', '/api/camcal/take'),
+  camcalFit: (exclude) => request('POST', '/api/camcal/fit', exclude ? { exclude } : undefined),
+  camcalChoose: (fit) => request('POST', '/api/camcal/choose', { fit }),
+  camcalVerify: () => request('POST', '/api/camcal/verify'),
+  camcalTilt: (b) => request('POST', '/api/camcal/tilt', b),
+  camcalTiltClear: () => request('POST', '/api/camcal/tilt/clear'),
+  camcalTiltSuggest: () => request('GET', '/api/camcal/tilt/suggest'),
+  camcalSave: (b) => request('POST', '/api/camcal/save', b),
+  camcalViewUrl: (sid, i) => `/api/camcal/view/${i}.jpg?s=${sid}`,
+  camcalBoardUrl: ({ paper, cols, rows, square_mm }) =>
+    `/api/camcal/board.pdf?paper=${paper}&cols=${cols}&rows=${rows}&square_mm=${square_mm}`,
+
   // quick missions: fixed plans, no LLM, no camera
   quickMissions: () => request('GET', '/api/quick'),
   runQuick: (id) => request('POST', `/api/quick/${encodeURIComponent(id)}`),

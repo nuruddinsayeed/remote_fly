@@ -23,7 +23,7 @@ const INFO = {
     <span key="b">The stack does not tune itself from it. It keeps the logs apart: hover throttle, climb authority and sensors differ between frames, so a figure measured on one does not carry over to another.</span>,
   ],
   intrinsics: [
-    <span key="a">This drone&apos;s <strong>camera calibration</strong>: a JSON file made with <code>tools/calibrate_camera.py</code> through the whole video path (camera, VTX, receiver, capture card), passed as <code>--intrinsics</code>.</span>,
+    <span key="a">This drone&apos;s <strong>camera calibration</strong>: a JSON file made through the whole video path (camera, VTX, receiver, capture card), passed as <code>--intrinsics</code>. Make one with the camera button on the drone, or with <code>tools/calibrate_camera.py</code>.</span>,
     <span key="b">It holds the lens model (fisheye or pinhole), the focal lengths and image centre (<code>fx fy cx cy</code>), the distortion (<code>k1</code>–<code>k4</code>), the size it was calibrated at (<code>width_px</code> × <code>height_px</code>), how far the camera points up (<code>tilt_up_deg</code>) and where the forward rangefinder points in the image (<code>boresight</code>).</span>,
     <span key="c">The stack uses it to turn pixels into bearings and distances; the dashboard opens the camera at its size. Give the path relative to the drone_agent folder. Files found there are suggested.</span>,
   ],
@@ -215,6 +215,12 @@ export default function DronesPanel() {
                     </button>
                     <div className={styles.actions}>
                       {on && <span className={styles.inUse}>In use</span>}
+                      <button type="button" className={styles.iconBtn} disabled={busy || flying}
+                        onClick={() => { window.location.hash = `setup/camera/${encodeURIComponent(d.id)}` }}
+                        aria-label={`Calibrate the camera of ${d.name}`}
+                        title={flying ? 'Calibrate after the mission: it has the camera' : 'Calibrate camera'}>
+                        <Icon name="camera" size={15} />
+                      </button>
                       <button type="button" className={styles.iconBtn} disabled={busy || lock}
                         onClick={() => openForm({ mode: 'edit', id: d.id, initial: d })}
                         aria-label={`Edit ${d.name}`} title={lock ? 'Edit after the mission' : 'Edit'}>

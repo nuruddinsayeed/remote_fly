@@ -48,6 +48,24 @@ SIM_DISARM_DELAY_S = 10.0      # like ArduCopter's DISARM_DELAY
 GPS_FIX = {0: "no GPS", 1: "no fix", 2: "2D fix", 3: "3D fix", 4: "DGPS",
            5: "RTK float", 6: "RTK fixed", 7: "static", 8: "PPP"}
 
+# SYS_STATUS says, for each sensor and subsystem, whether the board has it
+# (present), uses it (enabled) and finds it working (health): three bitmasks
+# with MAVLink's MAV_SYS_STATUS_SENSOR values. ArduPilot fills them in
+# GCS_Common.cpp (update_sensor_status_flags), and a copter adds its downward
+# rangefinder in GCS_MAVLink_Copter.cpp as LASER_POSITION. Two of its rules
+# show on a bench: GPS is healthy only with a 3D fix, and PREARM_CHECK is
+# healthy only while the pre-arm checks pass.
+SYS_SENSORS = (("gyro", 0x01), ("accel", 0x02), ("mag", 0x04), ("baro", 0x08),
+               ("gps", 0x20), ("flow", 0x40), ("vision", 0x80), ("rangefinder", 0x100),
+               ("motors", 0x8000), ("rc", 0x10000), ("ahrs", 0x200000),
+               ("logging", 0x1000000), ("battery", 0x2000000), ("proximity", 0x4000000),
+               ("prearm", 0x10000000))
+
+
+def _sensor_flags(present: int, enabled: int, health: int) -> Dict[str, Dict[str, bool]]:
+    return {k: {"present": bool(present & b), "enabled": bool(enabled & b), "healthy": bool(health & b)}
+            for k, b in SYS_SENSORS}
+
 # what the dashboard asks for when no mission is running (Hz); kept low
 # because the ELRS link is narrow
 STREAMS = {ml.MAVLINK_MSG_ID_HEARTBEAT: 0, ml.MAVLINK_MSG_ID_ATTITUDE: 4,
@@ -469,6 +487,9 @@ def _blank() -> Dict[str, Any]:
         # recorded here and the armed state is read in that light.
         "motor_test": {"until": None, "seq": None, "active": False},
         "statustext": [],
+        # SYS_STATUS's sensor bits, by name (see SYS_SENSORS); None until the
+        # first one arrives
+        "sensors": None,
         # whether the flight controller is saying anything at all, and what
         # would be stopping it (see STATUSTEXT_BITS)
         "fc_quiet": {"quiet": False, "lines": 0, "since_s": None,
@@ -779,6 +800,10 @@ class MavlinkHub:
                 T["autopilot"] = "ArduPilot" if m.autopilot == ml.MAV_AUTOPILOT_ARDUPILOTMEGA else str(m.autopilot)
             elif t == "SYS_STATUS":
                 self._seen["battery"] = now
+                self._seen["sys"] = now
+                T["sensors"] = _sensor_flags(m.onboard_control_sensors_present,
+                                             m.onboard_control_sensors_enabled,
+                                             m.onboard_control_sensors_health)
                 if m.voltage_battery not in (0, 65535):
                     T["battery"]["voltage"] = m.voltage_battery / 1000
                 if m.current_battery != -1:
@@ -941,7 +966,7 @@ class MavlinkHub:
                                  else {"transport": None, "drone_addr": None})
                 # seconds since each group last arrived (None: never)
                 T["ages"] = {k: round(now - self._seen[k], 1) if k in self._seen else None
-                             for k in ("battery", "gps", "attitude", "range", "local", "hud")}
+                             for k in ("battery", "gps", "attitude", "range", "local", "hud", "sys")}
             if SIM:
                 T["state_known"] = True
             e = self._eland
@@ -1661,11 +1686,27 @@ class MavlinkHub:
                 T["speed"] = {"ground_mps": round(abs(s["vx"]), 2),
                               "vertical_mps": round((s["target_alt"] - s["alt"]) * 0.8, 2) if s["armed"] else 0.0}
                 T["heading_deg"] = round(s["yaw"], 1)
-                T["attitude"] = {"roll_deg": random.uniform(-1.5, 1.5),
-                                 "pitch_deg": -6 * s["vx"] / 0.35 + random.uniform(-1, 1),
+                # In the air, the slow wobble of a hover and the nose-down lean
+                # of moving forward; on the bench, still (a bench is rarely
+                # quite level). Smooth, so a picture of it does not shake.
+                tt = time.monotonic()
+                if s["armed"] and s["alt"] > 0.05:
+                    roll = 2.0 * math.sin(tt * 1.3) + 0.7 * math.sin(tt * 3.1 + 1.0)
+                    pitch = -6 * s["vx"] / 0.35 + 1.4 * math.sin(tt * 1.1 + 0.5)
+                else:
+                    roll, pitch = 0.6 + 0.05 * math.sin(tt * 2.0), -0.9 + 0.05 * math.sin(tt * 1.7)
+                T["attitude"] = {"roll_deg": round(roll, 2), "pitch_deg": round(pitch, 2),
                                  "yaw_deg": s["yaw"]}
                 T["gps"] = {"fix_type": 1, "fix_label": "no fix", "satellites": 4,
                             "lat": None, "lon": None, "hdop": None}
+                # what the simulated board would report in SYS_STATUS: the
+                # MicoAir743v2's own sensors, a flow sensor and a rangefinder,
+                # no external vision. Indoors, so no 3D fix, so GPS unhealthy.
+                bits = dict(SYS_SENSORS)
+                have = ("gyro", "accel", "mag", "baro", "gps", "flow", "rangefinder", "motors", "rc",
+                        "ahrs", "logging", "battery", "prearm")
+                present = sum(bits[k] for k in have)
+                T["sensors"] = _sensor_flags(present, present, present & ~bits["gps"])
                 T["fc"] = {"board": "MicoAir743v2", "vehicle": "ArduCopter",
                            "version": "4.7.1", "os": "simulated", "git": None}
                 T["local"] = {"x": round(s["x"], 2), "y": 0.0, "z": -round(s["alt"], 2)}

@@ -1,5 +1,7 @@
 import { useDrone } from '../context/DroneContext'
+import CameraCalWizard from '../components/camcal/CameraCalWizard'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
+import useHashPath from '../hooks/useHashPath'
 import CameraSetupPanel from '../components/setup/CameraSetupPanel'
 import DronesPanel from '../components/setup/DronesPanel'
 import LinkPanel from '../components/setup/LinkPanel'
@@ -10,6 +12,12 @@ import { MISSION_ACTIVE } from '../lib/status'
 import styles from './Views.module.css'
 
 export default function SetupView() {
+  const path = useHashPath()
+  if (path[0] === 'camera' && path[1]) return <CameraCalWizard droneId={path[1]} />
+  return <SetupPanels />
+}
+
+function SetupPanels() {
   const { telemetry, mission } = useDrone()
   // only while there may be something to land: the drone is armed, a mission
   // is running, or the link to a drone seen before has gone stale

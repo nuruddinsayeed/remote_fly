@@ -17,8 +17,12 @@ const VIEWS = {
   params: ParamsView, logs: LogsView, setup: SetupView,
 }
 
+// #setup/camera/<drone> opens a page inside a tab: the first part is the tab
 function useHashTab() {
-  const read = () => (window.location.hash.replace('#', '') in VIEWS ? window.location.hash.replace('#', '') : 'flight')
+  const read = () => {
+    const t = window.location.hash.replace('#', '').split('/')[0]
+    return t in VIEWS ? t : 'flight'
+  }
   const [tab, setTab] = useState(read)
   useEffect(() => {
     const on = () => setTab(read())

@@ -131,7 +131,9 @@ function build () {
   return parts
 }
 
-const MODEL = build()
+// shared with the Status tab's live drone, which turns the same model by the
+// attitude the flight controller reports
+export const MODEL = build()
 
 // ───────── poses, as the rotation each one is
 //

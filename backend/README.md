@@ -37,6 +37,15 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | PUT/DELETE | `/api/drones/{id}` | Edit · delete a drone |
 | POST | `/api/drones/{id}/select` | Fly with this drone |
 | GET | `/api/intrinsics/check?file=` | Size, model and tilt of a calibration file (never its contents) |
+| GET | `/api/camcal?drone=` | The camera calibration in progress, whether the stack's tools load, the camera, paper sizes, and the drone's current file. Live progress is the `camcal` message on `/ws` |
+| POST | `/api/camcal/start` · `/resume` · `/stop` · `/reset` | Start capturing board views for a drone (`drone_id`, `cols`, `rows` inner corners, `square_mm`) · go on after a pause · pause, keeping the views · discard |
+| POST | `/api/camcal/take` · `/fit` | Take the view in front of the camera now · fit with the views so far (at least 6 left in); `{"exclude": [i, …]}` leaves those views out (0-based). When the stack names outlier views but keeps them, a second fit without them is made too |
+| POST | `/api/camcal/choose` | Use the other fit (`fit`: `a` or `b`) |
+| POST | `/api/camcal/verify` | Six new views for the straightness test, against every fit; the straightest is chosen |
+| POST | `/api/camcal/tilt` · `/tilt/clear` | Work out the camera's tilt from a wall (`mark_height`, `camera_height` in m, and `junction_v`, where the wall meets the floor as a fraction of the height, or `distance`) with the stack's `solve_from_floor` · forget it |
+| GET | `/api/camcal/tilt/suggest` | Where the wall seems to meet the floor on the centre column, for the operator to confirm |
+| POST | `/api/camcal/save` | Write the fit (`file`, `keep_tilt`, `keep_boresight`, `confirm_poor`) into the drone_agent folder, backing up a file of the same name, and set it on the drone. A measured tilt goes in; a fit marked Recapture needs `confirm_poor` |
+| GET | `/api/camcal/view/{i}.jpg` · `/api/camcal/board.pdf?paper=&cols=&rows=&square_mm=` | A captured view · the printable board |
 | GET | `/api/quick` | Quick missions and whether each is available |
 | POST | `/api/quick/{id}` | Start one (409 with the reason if it cannot) |
 | GET | `/api/telemetry` | Latest telemetry |
@@ -80,6 +89,8 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | LLM test and planning | `app/llm.py` |
 | drone_agent discovery and import | `app/agent.py` |
 | Camera discovery, capture, MJPEG | `app/cameras.py` |
+| Camera calibration: drives the stack's `tools/calibrate_camera.py` on the open camera; the printable board | `app/camcal.py` |
+| The simulator's synthetic board and wall, drawn through a known lens (the wall with a known tilt) | `app/camcal_sim.py` |
 | MAVLink relay, telemetry, arm/disarm, emergency LAND and its cancel, simulator | `app/mavlink_link.py` |
 | Transports: radio (`UdpLink`), backend serial port (`SerialLink`), browser USB (`BrowserLink`) | `app/mavlink_link.py` |
 | Parameter read, verified write, `.param` files, backups | `app/params.py` |
