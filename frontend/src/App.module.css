@@ -4,11 +4,9 @@
   width: 100%;
   max-width: 1880px;
   margin: 0 auto;
-  padding: var(--gap) 18px 24px;
-}
-@media (max-width: 1000px) {
-  .main { padding-bottom: 84px; }    /* room for the bottom bar */
+  /* --bottombar-h is the bar at the bottom of narrow screens, 0 without it */
+  padding: var(--gap) 18px calc(var(--bottombar-h) + 24px);
 }
 @media (max-width: 760px) {
-  .main { padding: 10px 10px 84px; }
+  .main { padding: 10px 10px calc(var(--bottombar-h) + 20px); }
 }

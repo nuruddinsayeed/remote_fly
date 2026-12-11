@@ -42,7 +42,11 @@ function stateOf (k, f, t) {
 function detailOf (k, t) {
   if (!t) return null
   if (k === 'mag' && t.heading_deg != null) return `${String(Math.round(t.heading_deg) % 360).padStart(3, '0')}°`
-  if (k === 'gps' && t.gps?.fix_label) return `${t.gps.fix_label} · ${t.gps.satellites ?? '—'} sats`
+  // without a 3D fix the state line already says so: just the satellites
+  if (k === 'gps' && t.gps) {
+    const sats = `${t.gps.satellites ?? '—'} sats`
+    return (t.gps.fix_type ?? 0) < 3 || !t.gps.fix_label ? sats : `${t.gps.fix_label} · ${sats}`
+  }
   if (k === 'rangefinder' && t.altitude?.rangefinder_m != null) return `${t.altitude.rangefinder_m.toFixed(2)} m`
   return null
 }
@@ -73,7 +77,7 @@ export default function SensorGrid ({ t }) {
               <span className={s.sIcon}><Icon name={icon} size={24} strokeWidth={1.7} /></span>
               <span className={s.sName}>{label}{sub && <small> {sub}</small>}</span>
               <span className={s.sState}><span className={s.dot} />{st.text}</span>
-              {d && <span className={`${s.sDetail} mono`}>{d}</span>}
+              {d && <span className={`${s.sDetail} mono`} title={d}>{d}</span>}
             </div>
           )
         })}

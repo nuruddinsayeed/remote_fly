@@ -10,10 +10,11 @@ import LogsView from './views/LogsView'
 import MissionView from './views/MissionView'
 import ParamsView from './views/ParamsView'
 import SetupView from './views/SetupView'
+import StatusView from './views/StatusView'
 import styles from './App.module.css'
 
 const VIEWS = {
-  flight: FlightView, mission: MissionView, config: ConfigView,
+  flight: FlightView, status: StatusView, mission: MissionView, config: ConfigView,
   params: ParamsView, logs: LogsView, setup: SetupView,
 }
 

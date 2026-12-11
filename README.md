@@ -24,6 +24,9 @@ watch the flight with live FPV video, telemetry and logs.
   them"* → plan → approve → fly. Nothing flies until you approve the plan.
 - **Quick missions.** Arm check, hover, hover and turn, with no LLM or camera
   needed.
+- **The drone at a glance.** A live 3D view of how the drone is sitting or
+  flying, which of its sensors are fitted and healthy, battery, radio link,
+  GPS and the log, on one screen.
 - **Safety first.** An **Emergency Land** button is on every screen, plus an
   arm/disarm switch and a reboot button for the flight controller.
 - **Set up the flight controller.** Frame type, motor test and direction,
@@ -97,8 +100,9 @@ needs Chrome or Edge, and the page must be on `https` or `localhost`.
    heights and click where the wall meets the floor.
 2. **Flight.** Type or speak an instruction and press **Plan**.
 3. **Review.** Read the steps, then press **Approve & fly** (or **Reject**).
-4. **Watch.** Follow progress on **Mission**. Use **Stop mission** to land
-   through the stack, or **Emergency Land** to command LAND directly.
+4. **Watch.** Follow progress on **Mission**, and the drone itself on
+   **Status**. Use **Stop mission** to land through the stack, or
+   **Emergency Land** to command LAND directly.
 5. **Configure / Params / Logs.** Use these on the ground to set up and tune
    the aircraft. Writes are refused while armed.
 

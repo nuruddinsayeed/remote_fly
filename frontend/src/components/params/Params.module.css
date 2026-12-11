@@ -244,7 +244,9 @@
 
 /* ── staged changes: the bar that writes them */
 .pending {
-  position: sticky; bottom: 0; z-index: 5;
+  /* flush with the bottom of the screen, or 8px above the bottom bar on
+     narrow screens (--bottombar-h), so it never sits under it */
+  position: sticky; bottom: calc(var(--bottombar-h) + min(var(--bottombar-h), 8px)); z-index: 5;
   border: 1px solid rgba(var(--accent-rgb), 0.45); border-radius: var(--r-lg);
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.45);
@@ -267,11 +269,6 @@
 .pendingList li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13.5px; }
 .pendingList .name { color: var(--text-2); }
 
-@media (max-width: 1000px) {
-  /* the bottom bar holds the view tabs and the emergency button: the staged
-     changes sit above it rather than under it */
-  .pending { bottom: 72px; }
-}
 @media (max-width: 760px) {
   .row { grid-template-columns: minmax(0, 1fr) 128px; grid-template-areas: "name edit" "side side"; row-gap: 4px; }
   .nameCell { grid-area: name; }

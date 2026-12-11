@@ -1,0 +1,160 @@
+/* ───────── the attitude panel */
+.attitude { min-height: 0; }
+.stage {
+  position: relative;
+  height: clamp(250px, 46vh, 440px);
+  overflow: hidden;
+}
+/* the drawing keeps its own shape inside whatever box the stage is */
+.stage > svg { position: absolute; inset: 8px 12px 6px; width: calc(100% - 24px); height: calc(100% - 14px); }
+.readout {
+  position: absolute; left: 14px; top: 10px; margin: 0;
+  display: grid; grid-template-columns: auto auto; gap: 2px 12px;
+  font-size: 13.5px; color: var(--text-2);
+  padding: 8px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(4px);
+}
+.readout dt { font-weight: 600; }
+.readout dd { margin: 0; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.badge {
+  position: absolute; right: 14px; top: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  background: var(--panel-3); color: var(--text-2); border: 1px solid var(--line-2);
+}
+.badgeArmed { background: var(--danger-soft); color: var(--danger-text); border-color: rgba(239, 68, 68, 0.45); }
+.badgeWarn { background: var(--warn-soft); color: var(--warn-text); border-color: rgba(251, 191, 36, 0.45); }
+.dial { position: absolute; right: 12px; bottom: 10px; opacity: 0.95; }
+.front { display: inline-flex; align-items: center; gap: 6px; }
+.offset { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.iconBtn {
+  width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 8px; border: 1px solid var(--line-2);
+  background: var(--panel-3); color: var(--text-2); cursor: pointer;
+}
+.iconBtn:hover { color: var(--text); background: var(--panel-4); }
+.iconBtn:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+
+/* ───────── sensors */
+.note {
+  display: flex; gap: 7px; align-items: baseline;
+  margin: 0 0 10px; font-size: 13px; color: var(--text-3); line-height: 1.45;
+}
+.note svg { flex: none; transform: translateY(2px); }
+.sensors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+  gap: 10px;
+}
+.sensor {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon name" "icon state" "icon detail";
+  align-items: center; column-gap: 12px; row-gap: 2px;
+  min-height: 78px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.sIcon {
+  grid-area: icon;
+  width: 44px; height: 44px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: var(--panel-3); color: var(--text-3);
+}
+.sName { grid-area: name; font-weight: 700; font-size: 14px; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.sName small { font-weight: 600; color: var(--text-3); font-size: 11.5px; }
+.sState { grid-area: state; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; }
+.sDetail { grid-area: detail; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* healthy: the sensor lit */
+.t_ok { border-color: rgba(74, 222, 128, 0.35); }
+.t_ok .sIcon { background: var(--ok-soft); color: var(--ok); }
+.t_ok .sState { color: var(--ok-text); }
+/* on but not right: amber for a known reason (no 3D fix), red otherwise */
+.t_warn { border-color: rgba(251, 191, 36, 0.45); }
+.t_warn .sIcon { background: var(--warn-soft); color: var(--warn); }
+.t_warn .sState { color: var(--warn-text); }
+.t_bad { border-color: rgba(239, 68, 68, 0.5); }
+.t_bad .sIcon { background: var(--danger-soft); color: var(--danger); }
+.t_bad .sState { color: var(--danger-text); }
+/* fitted but switched off */
+.t_off { border-style: dashed; }
+.t_off .sState { color: var(--text-3); }
+/* not fitted, or nothing heard: grey and quiet */
+.t_absent, .t_none { opacity: 0.5; }
+.t_absent .sState, .t_none .sState { color: var(--text-3); }
+.t_absent .sIcon, .t_none .sIcon { background: transparent; border: 1px dashed var(--line-2); }
+.staleSensors .sensors, .staleSensors .systems { opacity: 0.7; }
+
+.systems { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg-2);
+  font-size: 12.5px; font-weight: 650; color: var(--text-2);
+}
+.chipState { font-weight: 600; color: var(--text-3); }
+.chip.t_ok svg { color: var(--ok); }
+.chip.t_ok .chipState { color: var(--ok-text); }
+.chip.t_bad { background: var(--danger-soft); }
+.chip.t_bad svg, .chip.t_bad .chipState { color: var(--danger-text); }
+.chip.t_warn svg, .chip.t_warn .chipState { color: var(--warn-text); }
+.prearm {
+  display: flex; gap: 7px; align-items: baseline; margin: 10px 0 0;
+  font-size: 13px; color: var(--danger-text); font-family: var(--font-mono);
+}
+.prearm svg { flex: none; transform: translateY(2px); }
+
+/* ───────── vehicle */
+.src { font-size: 11px; color: var(--text-3); letter-spacing: 0.08em; }
+.groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.group {
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--bg-2); border: 1px solid var(--line);
+  min-width: 0;
+}
+.group:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.gTitle {
+  margin: 0 0 6px; display: flex; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3);
+}
+.gTitle svg { color: var(--text-3); }
+.gAside { margin-left: auto; font-size: 11px; letter-spacing: 0.02em; text-transform: none; color: var(--warn-text); font-weight: 600; }
+.g_ok .gTitle svg { color: var(--ok); }
+.g_warn .gTitle svg { color: var(--warn); }
+.g_bad { border-color: rgba(239, 68, 68, 0.45); }
+.g_bad .gTitle svg { color: var(--danger); }
+.g_armed { border-color: rgba(239, 68, 68, 0.45); }
+.rows { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; font-size: 13px; }
+.rows dt { color: var(--text-3); white-space: nowrap; }
+.rows dd { margin: 0; text-align: right; color: var(--text); overflow-wrap: anywhere; }
+.group:last-child:nth-child(odd) .rows { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+.raw { color: var(--text-3); font-size: 11px; }
+.big { display: flex; align-items: baseline; gap: 4px; margin-bottom: 6px; }
+.big .mono { font-size: 24px; font-weight: 700; color: var(--text); }
+.big small { color: var(--text-3); font-size: 13px; }
+.bigSide { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; margin-bottom: 6px; }
+.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 0.4s; }
+.g_warn .bar > span { background: var(--warn); }
+.g_bad .bar > span { background: var(--danger); }
+
+@media (max-width: 560px) {
+  .groups { grid-template-columns: minmax(0, 1fr); }
+  .group:last-child:nth-child(odd) .rows { grid-template-columns: auto minmax(0, 1fr); }
+  /* two to a row, the icon above the name */
+  .sensors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sensor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "icon" "name" "state" "detail";
+    justify-items: center; text-align: center;
+    min-height: 0; padding: 12px 8px; row-gap: 3px;
+  }
+  .sIcon { width: 40px; height: 40px; margin-bottom: 4px; }
+  .readout { font-size: 12.5px; padding: 6px 10px; }
+}

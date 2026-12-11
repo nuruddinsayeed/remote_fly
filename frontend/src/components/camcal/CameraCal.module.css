@@ -54,7 +54,7 @@
   /* the picture's width, shared with the strip of views under it. Limited
      by width, not height: a capped height with a full width would stretch
      the picture and leave the overlay off the board's corners. */
-  --vw: min(100%, calc((100dvh - var(--topbar-h) - 230px) * var(--ar, 1.333)));
+  --vw: min(100%, calc((100dvh - var(--topbar-h) - var(--bottombar-h) - 230px) * var(--ar, 1.333)));
 }
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 

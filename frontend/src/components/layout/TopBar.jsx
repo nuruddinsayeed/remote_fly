@@ -9,6 +9,7 @@ import styles from './TopBar.module.css'
 
 export const TABS = [
   { id: 'flight', label: 'Flight', icon: 'flight' },
+  { id: 'status', label: 'Status', icon: 'drone' },
   { id: 'mission', label: 'Mission', icon: 'mission' },
   { id: 'config', label: 'Configure', icon: 'wrench', full: 'Configure Flight Controller' },
   { id: 'params', label: 'Params', icon: 'sliders' },
@@ -37,7 +38,7 @@ export default function TopBar({ tab, onTab }) {
         {TABS.map((x) => (
           <button key={x.id} type="button" className={`${styles.tab} ${tab === x.id ? styles.active : ''}`}
             onClick={() => onTab(x.id)} aria-current={tab === x.id ? 'page' : undefined}>
-            <Icon name={x.icon} size={16} /> {x.label}
+            {x.label}
           </button>
         ))}
       </nav>

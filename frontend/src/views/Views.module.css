@@ -15,8 +15,8 @@
 .colCenter {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--gap) - 24px);
-  height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--gap) - 24px);
+  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - var(--gap) - 24px);
+  height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - var(--gap) - 24px);
   min-height: 520px;
 }
 .fpv { flex: 1 1 0; min-height: 240px; display: flex; }
@@ -42,9 +42,33 @@
 .mLog {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - 2 * var(--gap));
+  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
 }
 .mLog > section { height: 100%; }
+
+/* Status: the drone and its sensors | what it reports, and the log. The
+   right column stays in view at full height, the log taking what is left. */
+.status {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.stCol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.stSide {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
+  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  min-height: 560px;
+}
+.stLog { flex: 1 1 0; min-height: 220px; display: flex; }
+.stLog > section { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 1100px) {
+  .status { grid-template-columns: minmax(0, 1fr); }
+  .stSide { position: static; height: auto; min-height: 0; }
+  .stLog { flex: none; height: 420px; }
+}
 
 /* Setup: two columns */
 .setup {
@@ -88,8 +112,8 @@
 .pSide {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  max-height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - 2 * var(--gap));
-  max-height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - 2 * var(--gap));
+  max-height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  max-height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
   overflow: auto;
   padding-right: 2px;             /* room for the scrollbar, not the panels */
 }
@@ -111,6 +135,9 @@
   .elandMid { display: block; position: static; flex: none; }
   .elandMid > button { height: 52px; font-size: 16px; }
 }
+@media (max-width: 1200px) {
+  .elandBig, .elandMid { display: none; }   /* the bottom bar has the emergency button */
+}
 @media (max-width: 1000px) {
   /* one column, page scroll: video, mission, telemetry, then the log */
   .flight { display: flex; flex-direction: column; align-items: stretch; }
@@ -119,7 +146,6 @@
   .colLeft { order: 1; }
   .colRight { order: 2; }
   .log { order: 3; flex: none; height: 360px; }
-  .elandBig, .elandMid { display: none; }   /* the bottom bar has the emergency button */
   .colRight, .stretch { align-self: auto; }
   .mission, .setup { grid-template-columns: 1fr; }
   /* one column, and the table first: on a phone the parameters are the point,

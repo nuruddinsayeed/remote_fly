@@ -1,22 +1,44 @@
 .nav { display: none; }
 
-@media (max-width: 1000px) {
+/* --tabs and --cols come from BottomNav.jsx (the length of TABS), so adding
+   a view needs no change here. LAND is placed first and fills the right-hand
+   end of every row; the tabs flow into the cells left of it. The bar's height
+   is --bottombar-h (theme.css), which the rest of the page keeps clear of. */
+@media (max-width: 1200px) {
   .nav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-    display: grid; grid-template-columns: repeat(3, 1fr) minmax(96px, 1.3fr);
-    align-items: center;
-    height: 64px; padding-bottom: env(safe-area-inset-bottom);
+    display: grid;
+    grid-template-columns: repeat(var(--tabs), minmax(0, 1fr)) minmax(96px, 1.2fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: var(--bottombar-h); padding-bottom: env(safe-area-inset-bottom);
     background: var(--bar-bg);
     backdrop-filter: blur(10px);
     border-top: 1px solid var(--line);
   }
   .item {
-    height: 100%;
+    min-width: 0; padding: 0 2px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 0; background: transparent; color: var(--text-3);
-    font-size: 12px; font-weight: 600; cursor: pointer;
+    font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer;
   }
+  .item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .active { color: var(--accent); }
-  .land { padding: 0 10px 0 4px; }
+  .land { grid-column: -2 / -1; grid-row: 1 / -1; align-self: center; padding: 0 10px 0 4px; }
   .land > button { width: 100%; }
+}
+
+/* a phone held upright: seven tabs and LAND will not fit in one row, so the
+   tabs take two and LAND grows to the height of both */
+@media (max-width: 560px) {
+  .nav {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr)) minmax(100px, 1.3fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .land { align-self: stretch; padding: 10px 10px 10px 4px; }
+  .land > button { height: 100%; flex-direction: column; gap: 4px; }
+}
+/* the narrowest phones: a size smaller, so "Configure" still fits */
+@media (max-width: 340px) {
+  .nav { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)) minmax(88px, 1.3fr); }
+  .item { font-size: 11px; }
 }

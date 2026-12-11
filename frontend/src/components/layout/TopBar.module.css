@@ -32,6 +32,9 @@
   background: var(--panel);
   border: 1px solid var(--line);
 }
+/* words only: seven views with an icon each need ~160px more than the bar
+   can spare beside the status pills and the arm switch (the bottom bar on
+   narrow screens keeps the icons, stacked over the words) */
 .tab {
   display: inline-flex; align-items: center; gap: 7px;
   height: 34px; padding: 0 14px;

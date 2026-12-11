@@ -48,7 +48,7 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | GET | `/api/camcal/view/{i}.jpg` · `/api/camcal/board.pdf?paper=&cols=&rows=&square_mm=` | A captured view · the printable board |
 | GET | `/api/quick` | Quick missions and whether each is available |
 | POST | `/api/quick/{id}` | Start one (409 with the reason if it cannot) |
-| GET | `/api/telemetry` | Latest telemetry |
+| GET | `/api/telemetry` | Latest telemetry. `sensors` is what SYS_STATUS says of each sensor and subsystem (`present`, `enabled`, `healthy`; `null` until the first one); `ages` is how many seconds old each part is (`ages.sys` for `sensors`) |
 | GET | `/api/link` | How the drone is reached now, the backend's serial ports, and the baud list |
 | POST | `/api/link/serial` | Use a wire: `device` plus optional `baud` (default 921600). 404 if the path is not there, 502 with the reason if it will not open |
 | POST | `/api/link/udp` | Back to the radio. Both refuse with 409 while armed, during a mission, or under the simulator |

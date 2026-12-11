@@ -261,6 +261,8 @@
   .navOn { box-shadow: inset 0 -2px 0 var(--accent); }
   .navItem span { display: none; }
   .navOn span { display: inline; }
+}
+@media (max-width: 1200px) {
   .navLand { display: none; }   /* the bottom bar has the emergency button */
 }
 

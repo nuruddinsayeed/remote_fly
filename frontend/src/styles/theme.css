@@ -115,7 +115,15 @@
   --gap: 14px;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
   --topbar-h: 66px;
+  --bottombar-h: 0px;   /* set below for narrow screens; see BottomNav.module.css */
 }
+
+/* The bottom bar (narrow screens only) holds every view tab and LAND: one
+   row where the tabs fit beside LAND, two rows on a phone held upright.
+   The page padding, the toasts and the staged-changes tray all keep clear
+   of it by reading this one value. */
+@media (max-width: 1200px) { :root { --bottombar-h: 64px; } }
+@media (max-width: 560px) { :root { --bottombar-h: 100px; } }
 
 /* ───────── daylight
    Same hues, redistributed. Two things flip rather than lighten: --accent

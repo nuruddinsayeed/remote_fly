@@ -18,15 +18,14 @@ import s from './LiveQuad.module.css'
 // drawing eases toward each new attitude so it moves rather than jumps.
 
 const D = Math.PI / 180
-const EL = 22 * D              // how far the viewer looks down on it
-const CAM = 5.2                // viewer distance in model units (an arm is 0.46): mild perspective
-const FLOOR_Z = 0.62           // the floor, below the drone's centre (z is down)
-const FLOOR_R = 1.3
+const EL = 28 * D              // how far the viewer looks down on it
+const CAM = 6.5                // viewer distance in model units (an arm is 0.46): mild perspective
+const FLOOR_Z = 0.6            // the floor, below the drone's centre (z is down)
+const FLOOR_R = 1.0
 const W = 480
 const H = 320
-const SCALE = 166
+const SCALE = 142
 const CX = W / 2
-const CY = H * 0.42
 const TAU = 0.12               // seconds: how quickly it catches up with a new attitude
 
 // Behind and above, looking forward and down. NED: x forward, y right, z down.
@@ -35,10 +34,10 @@ const UP = [Math.sin(EL), 0, -Math.cos(EL)]
 const FWD = [Math.cos(EL), 0, Math.sin(EL)]          // into the screen
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-function toScreen (p) {
+function project (p) {
   const z = dot(FWD, p)
   const k = CAM / (CAM + z)
-  return [CX + SCALE * k * dot(RIGHT, p), CY - SCALE * k * dot(UP, p), z, k]
+  return [SCALE * k * dot(RIGHT, p), -SCALE * k * dot(UP, p), z, k]
 }
 
 const path = (pts, close = true) =>
@@ -84,6 +83,13 @@ function ring (r, steps = 72) {
   })
 }
 
+// the drone's centre placed so the near edge of the floor just fits
+const CY = H - 6 - Math.max(...ring(FLOOR_R).map((p) => project(p)[1]))
+const toScreen = (p) => {
+  const [x, y, z, k] = project(p)
+  return [CX + x, CY + y, z, k]
+}
+
 // the floor does not move with the drone: drawn once
 const FLOOR = {
   disc: path(ring(FLOOR_R).map(toScreen)),
@@ -99,10 +105,6 @@ function scene (roll, pitch, yaw, view) {
   const spokes = Array.from({ length: 12 }, (_, i) => {
     const h = i * 30
     return { h, d: path([at(h, FLOOR_R * 0.36), at(h, FLOOR_R)].map(toScreen), false) }
-  })
-  const labels = [['N', 0], ['E', 90], ['S', 180], ['W', 270]].map(([t, h]) => {
-    const [x, y, , k] = toScreen(at(h, FLOOR_R + 0.16))
-    return { t, x, y, k }
   })
 
   const R = fromEuler(roll, pitch, yaw - view)
@@ -120,7 +122,7 @@ function scene (roll, pitch, yaw, view) {
         k: sp.reduce((m, v) => m + v[3], 0) / sp.length }
     })
     .sort((a, b) => b.depth - a.depth)              // far first, near last
-  return { spokes, labels, shadow, pieces }
+  return { spokes, shadow, pieces }
 }
 
 /**
@@ -144,10 +146,6 @@ export default function LiveQuad ({ attitude, view = 0, armed = false, dim = fal
       <path className={s.floor} d={FLOOR.disc} />
       {FLOOR.rings.map((d, i) => <path key={i} className={s.ring} d={d} />)}
       {sc.spokes.map((x) => <path key={x.h} className={x.h % 90 ? s.spoke : s.spokeMain} d={x.d} />)}
-      {sc.labels.map((l) => (
-        <text key={l.t} x={l.x} y={l.y} dy="0.35em" fontSize={15 * l.k}
-          className={l.t === 'N' ? s.north : s.label}>{l.t}</text>
-      ))}
       {sc.shadow.map((d, i) => <path key={i} className={s.shadow} d={d} />)}
       {sc.pieces.map((p, i) => (p.kind === 'arm'
         ? <line key={i} className={q[p.cls]} style={{ strokeWidth: 11 * p.k }}

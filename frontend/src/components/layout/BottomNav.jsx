@@ -3,11 +3,13 @@ import Icon from '../common/Icon'
 import { TABS } from './TopBar'
 import styles from './BottomNav.module.css'
 
-// Narrow screens (up to 1000 px): the view tabs and the emergency button sit
-// in a bar at the bottom of the screen, always in reach.
+// Narrow screens (up to 1200 px, where the tabs leave the top bar): the view
+// tabs and the emergency button sit in a bar at the bottom of the screen,
+// always in reach.
 export default function BottomNav({ tab, onTab }) {
   return (
-    <nav className={styles.nav} aria-label="Views">
+    <nav className={styles.nav} aria-label="Views"
+      style={{ '--tabs': TABS.length, '--cols': Math.ceil(TABS.length / 2) }}>
       {TABS.map((x) => (
         <button key={x.id} type="button" onClick={() => onTab(x.id)}
           className={`${styles.item} ${tab === x.id ? styles.active : ''}`}>
