@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.0.1-2D89CC)
+![version](https://img.shields.io/badge/version-1.0.2-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 
 A web dashboard for flying and setting up an ArduPilot drone with the

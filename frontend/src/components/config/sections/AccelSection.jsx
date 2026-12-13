@@ -346,6 +346,11 @@ function OrientationWizard ({ form, notify, history, disabled, why }) {
   if (!open) {
     return (
       <div className={s.wizOpen}>
+        {/* a label of its own, as the dropdown beside it has: that is what
+            puts the two controls on one line rather than a number of pixels */}
+        <span className={cfg.labelRow}>
+          <span className={cfg.label}>Not sure which?</span>
+        </span>
         <Button icon="search" disabled={disabled} onClick={() => setOpen(true)}>
           Measure it
         </Button>

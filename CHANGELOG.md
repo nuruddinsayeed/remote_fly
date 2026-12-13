@@ -4,6 +4,23 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.0.2] - 2026-12-13
+
+Added
+
+- Configure → Ports shows the flight controller with what is wired to each
+  serial port. Press a port to choose a device (ExpressLRS, VTX, flow sensor,
+  rangefinder, GPS, external VIO) and its protocol, baud rate and options are
+  filled in.
+- A line along the top of every page while parameters are being read. It grows
+  from left to right as they arrive, and disappears when they are all in.
+
+Fixed
+
+- The Measure it button on the Accelerometer page sat higher than the dropdown
+  beside it.
+- Baud rates on the Ports page are the real speeds: 57600, not 57000.
+
 ## [1.0.1] - 2026-12-13
 
 Added

@@ -1,0 +1,32 @@
+/* above the top bar (20), below the toasts (50), and never in the way of a press */
+.line {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30;
+  overflow: hidden; pointer-events: none;
+  background: rgba(var(--accent-rgb), 0.18);
+}
+/* progress is heard twice a second; the line moves smoothly in between */
+.fill {
+  position: absolute; inset: 0; transform-origin: left;
+  background: var(--accent);
+  transition: transform 0.5s linear;
+}
+/* parameters lost on the radio are asked for again near the end, and the line
+   stands still meanwhile: a glint along it says that it is still working */
+.fill::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: across 1.6s ease-in-out infinite;
+}
+/* how many there are is not known yet */
+.search {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
+  background: linear-gradient(90deg, transparent, var(--accent));
+  animation: across 1.3s ease-in-out infinite;
+}
+@keyframes across {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(360%); }
+}
+/* time to reach the end before it goes */
+.leaving { opacity: 0; transition: opacity 0.3s ease 0.4s; }
+.leaving .fill { transition-duration: 0.3s; }

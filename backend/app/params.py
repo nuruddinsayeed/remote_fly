@@ -459,7 +459,7 @@ class ParamStore:
         indoor configuration."""
         table = sim_table()
         with self._lock:
-            self._count = len(table)
+            self._count = self._prog.count = len(table)
         for i, (name, value, ptype) in enumerate(table):
             if self._cancel.is_set():
                 break
@@ -996,8 +996,8 @@ def sim_table() -> List[Tuple[str, float, int]]:
         ("SCHED_LOOP_RATE", 400, 4),
         ("LOG_BITMASK", 180222, 6), ("LOG_DISARMED", 0, 1),
         ("LOG_FILE_DSRMROT", 1, 1),
-        ("SR1_POSITION", 2, 1), ("SR1_EXTRA1", 4, 1),
-        ("SR2_POSITION", 2, 1), ("SR2_EXTRA1", 4, 1),
+        ("RSSI_TYPE", 0, 1), ("OSD_TYPE", 1, 1), ("OSD_TYPE2", 0, 1),
+        ("VTX_ENABLE", 0, 1),
         ("FRAME_CLASS", 1, 1), ("FRAME_TYPE", 1, 1),
         ("AHRS_ORIENTATION", 0, 1), ("AHRS_TRIM_X", 0.0021, 9),
         ("AHRS_TRIM_Y", -0.0113, 9), ("AHRS_TRIM_Z", 0.0, 9),
@@ -1018,12 +1018,19 @@ def sim_table() -> List[Tuple[str, float, int]]:
         ("SERVO_BLH_RVMASK", 0, 6), ("SERVO_BLH_MASK", 0, 6),
         ("SERVO_BLH_PORT", 0, 1), ("SERVO_BLH_3DMASK", 0, 6),
         ("SERVO_DSHOT_RATE", 0, 1),
-        ("MAV1_OPTIONS", 0, 6), ("MAV2_OPTIONS", 2, 6), ("MAV3_OPTIONS", 0, 6),
+        # one group per MAVLink port, counted from SERIAL0: five of them here
+        *[(f"MAV{k}_{what}", 2 if (k, what) == (2, "OPTIONS") else 0,
+           6 if what == "OPTIONS" else 3)
+          for k in range(1, 6)
+          for what in ("OPTIONS", "RAW_SENS", "EXT_STAT", "RC_CHAN", "RAW_CTRL",
+                       "POSITION", "EXTRA1", "EXTRA2", "EXTRA3", "PARAMS",
+                       "ADSB")],
         ("SERIAL1_OPTIONS", 0, 3), ("SERIAL2_OPTIONS", 0, 3),
         ("SERIAL3_OPTIONS", 0, 3), ("SERIAL4_OPTIONS", 0, 3),
         ("SERIAL5_OPTIONS", 0, 3), ("SERIAL6_OPTIONS", 0, 3),
         ("SERIAL7_OPTIONS", 0, 3), ("SERIAL8_OPTIONS", 0, 3),
-        ("SERIAL5_PROTOCOL", -1, 2), ("SERIAL6_PROTOCOL", 2, 2),
+        ("SERIAL5_PROTOCOL", -1, 2), ("SERIAL5_BAUD", 57, 3),
+        ("SERIAL6_PROTOCOL", 2, 2),
         ("SERIAL6_BAUD", 460, 3), ("SERIAL7_PROTOCOL", 16, 2),
         ("SERIAL7_BAUD", 115, 3), ("SERIAL8_PROTOCOL", 2, 2),
         ("SERIAL8_BAUD", 921, 3),

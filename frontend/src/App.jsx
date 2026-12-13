@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import BottomNav from './components/layout/BottomNav'
 import LandingBanner from './components/layout/LandingBanner'
+import ParamsLine from './components/layout/ParamsLine'
 import Toasts from './components/layout/Toasts'
 import TopBar from './components/layout/TopBar'
 import { DroneProvider } from './context/DroneContext'
@@ -40,6 +41,7 @@ export default function App() {
   return (
     <DroneProvider>
       <div className={styles.app}>
+        <ParamsLine />
         <TopBar tab={tab} onTab={setTab} />
         <LandingBanner />
         <main className={styles.main}>

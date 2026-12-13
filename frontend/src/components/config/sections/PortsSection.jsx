@@ -1,28 +1,11 @@
-import Button from '../../common/Button'
 import Icon from '../../common/Icon'
 import Panel from '../../common/Panel'
 import ParamField, { ParamBits } from '../ParamField'
+import PortsVisual from '../ports/PortsVisual'
+import {
+  IS_MAV, baudOf, baudOptions, mavChannel, portsOf, protocolOf, protocolOptions,
+} from '../ports/devices'
 import styles from '../Config.module.css'
-
-// SERIALn_PROTOCOL. The firmware's own list is used when the descriptions
-// have been downloaded; these are the ones that come up on this aircraft.
-const PROTOCOLS = [
-  [-1, 'None'], [1, 'MAVLink1'], [2, 'MAVLink2'], [3, 'Frsky D'],
-  [4, 'Frsky SPort'], [5, 'GPS'], [7, 'Alexmos gimbal'], [8, 'Gimbal'],
-  [9, 'Rangefinder'], [10, 'FrSky SPort Passthrough'], [11, 'Lidar360'],
-  [13, 'Beacon'], [14, 'Volz servo'], [15, 'SBus servo'], [16, 'ESC telemetry'],
-  [17, 'Devo telemetry'], [18, 'OpticalFlow'], [19, 'RobotisServo'],
-  [20, 'NMEA output'], [21, 'WindVane'], [22, 'SLCAN'], [23, 'RCIN'],
-  [24, 'MegaSquirt EFI'], [25, 'LTM'], [26, 'RunCam'], [27, 'HottTelem'],
-  [28, 'Scripting'], [29, 'Crossfire VTX'], [30, 'Generator'],
-  [31, 'Winch'], [32, 'MSP'], [33, 'DJI FPV'], [34, 'AirSpeed'],
-  [35, 'ADSB'], [36, 'AHRS'], [37, 'SmartAudio'], [38, 'FETtecOneWire'],
-  [39, 'Torqeedo'], [40, 'AIS'], [41, 'CoDevESC'], [42, 'DisplayPort'],
-  [43, 'MAVLink High Latency'], [44, 'IRC Tramp'],
-].map(([v, l]) => ({ value: String(v), label: `${v}: ${l}` }))
-
-const BAUDS = [1, 2, 4, 9, 19, 38, 57, 111, 115, 230, 256, 460, 500, 921, 1500]
-  .map((v) => ({ value: String(v), label: `${v * 1000}`.replace('1000000', '1000000') }))
 
 // SERIALn_OPTIONS, which the firmware documents as a bitmask.
 const OPTION_BITS = {
@@ -39,31 +22,6 @@ const MAV_BITS = {
   4: 'Unicast',
 }
 
-/** The protocols that make a port a MAVLink channel. */
-export const IS_MAV = (p) => p === 1 || p === 2 || p === 43
-
-/**
- * Which MAVn_* parameter group belongs to SERIALn.
- *
- * ArduPilot hands out its MAVLink channels in serial-port order and the
- * count starts at SERIAL0 — the USB console, which is MAVLink by default and
- * is therefore nearly always MAV1. Leaving it out shifts every other port
- * down one, so a board with USB plus two telemetry links reports MAV1 and
- * MAV2 where the firmware means MAV2 and MAV3, and the options shown against
- * a port belong to a different port entirely.
- *
- * SERIAL0 is counted here whether or not it is drawn as a card, because what
- * matters is the firmware's numbering, not which ports are worth showing.
- */
-export function mavChannel (form, n) {
-  let k = 0
-  for (let p = 0; p <= n; p++) {
-    if (!form.has(`SERIAL${p}_PROTOCOL`)) continue
-    if (IS_MAV(form.value(`SERIAL${p}_PROTOCOL`, -1))) k++
-  }
-  return k || null
-}
-
 const atLeast = (version, major, minor) => {
   const m = /^(\d+)\.(\d+)/.exec(version || '')
   if (!m) return false
@@ -71,28 +29,48 @@ const atLeast = (version, major, minor) => {
   return a > major || (a === major && b >= minor)
 }
 
-export default function PortsSection({ form, telemetry }) {
+export default function PortsSection({ form, telemetry, notify }) {
   const fw = telemetry?.fc?.version
   const hasMavOptions = atLeast(fw, 4, 7) || form.has('MAV1_OPTIONS')
   // SERIAL0 is the USB console: counted for the MAVLink numbering, but not
-  // drawn, because there is nothing useful to change on it from here
-  const ports = [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => form.has(`SERIAL${n}_PROTOCOL`))
-  const usbIsMav = form.has('SERIAL0_PROTOCOL')
-    && IS_MAV(form.value('SERIAL0_PROTOCOL', -1))
+  // in this list, because there is nothing useful to change on it from here
+  const ports = portsOf(form)
+  const usbIsMav = form.has('SERIAL0_PROTOCOL') && IS_MAV(protocolOf(form, 0))
+
+  const toCard = (n) => {
+    const card = document.getElementById(`port-${n}`)
+    card?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    card?.querySelector('select')?.focus({ preventScroll: true })
+  }
 
   return (
     <>
-      <Panel title="Serial ports" icon="link"
+      {ports.length > 0 && (
+        <Panel title="What is connected" icon="link">
+          <p className={styles.sectionHint}>
+            Press a port on the flight controller to choose the device that is
+            plugged into it. Its protocol, baud rate and options are filled in
+            for you, and nothing is sent until you write the changes.
+          </p>
+          <PortsVisual form={form} telemetry={telemetry} notify={notify}
+            mavOptions={hasMavOptions} onByHand={toCard} />
+        </Panel>
+      )}
+
+      <Panel title="Every port by hand" icon="sliders"
         actions={<span className={`${styles.pname} mono`}>SERIALn_*</span>}>
         <p className={styles.sectionHint}>
-          What is wired to each UART. These take effect after a reboot — the
+          The same ports as plain settings. These take effect after a reboot — the
           flight controller sets the port up at startup.
           {hasMavOptions
             ? ' This firmware has MAVn_OPTIONS, so the MAVLink-specific settings live there rather than in the port options.'
             : ''}
           {usbIsMav
-            ? ' SERIAL0 is the USB console and is MAVLink, so it takes MAV1 — which is why the first port below is MAV2.'
+            ? ' SERIAL0 is the USB console and is MAVLink, so it takes MAV1 — which is why the first MAVLink port below is MAV2.'
             : ''}
+          {' '}Turning a port into or out of MAVLink here renumbers the ones
+          after it and leaves their MAVLink settings behind; the picture above
+          moves them along.
         </p>
         {!ports.length && (
           <p className={styles.note}><Icon name="warn" size={14} />
@@ -101,21 +79,20 @@ export default function PortsSection({ form, telemetry }) {
         )}
         <div className={styles.portGrid}>
           {ports.map((n) => {
-            const proto = form.value(`SERIAL${n}_PROTOCOL`, -1)
-            const isMav = IS_MAV(proto)
+            const isMav = IS_MAV(protocolOf(form, n))
             const mavIndex = isMav ? mavChannel(form, n) : null
             const mavName = mavIndex ? `MAV${mavIndex}_OPTIONS` : null
             return (
-              <div key={n} className={styles.port}>
+              <div key={n} id={`port-${n}`} className={styles.port}>
                 <div className={styles.portHead}>
                   <strong className="mono">SERIAL{n}</strong>
                   {isMav && <span className={styles.tagMav}>MAV{mavIndex}</span>}
                 </div>
                 <div className={styles.grid}>
                   <ParamField form={form} name={`SERIAL${n}_PROTOCOL`} label="Protocol"
-                    options={PROTOCOLS} />
+                    options={protocolOptions(protocolOf(form, n))} />
                   <ParamField form={form} name={`SERIAL${n}_BAUD`} label="Baud rate"
-                    options={BAUDS} />
+                    options={baudOptions(baudOf(form, n))} />
                 </div>
                 <div className={styles.portOpts}>
                   {form.has(`SERIAL${n}_OPTIONS`) && (
