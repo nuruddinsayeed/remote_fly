@@ -73,12 +73,13 @@
   --quad-prop-fill: rgba(205, 226, 244, 0.055);
   --quad-shade: rgba(0, 0, 0, 0.42);
 
-  /* Emergency land. Loud enough to find without looking, quiet enough to sit
-     in a top bar for an hour. */
-  --eland-from: #a62424;
-  --eland-to: #7d1717;
-  --eland-edge: #d35757;
-  --eland-ring: rgba(239, 68, 68, 0.1);
+  /* Emergency land, ready to press. It is on screen for the whole flight, so
+     it is a red outline and red words on a tint, not a red block: the eye
+     belongs on the video. It fills in under the pointer. */
+  --eland-bg: rgba(239, 68, 68, 0.1);
+  --eland-bg-hover: rgba(239, 68, 68, 0.26);
+  --eland-edge: rgba(239, 68, 68, 0.55);
+  --eland-text: #f7b4b4;
 
   /* The lift under a button: enough to read as a surface you can press, not
      enough to float. */
@@ -116,6 +117,11 @@
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
   --topbar-h: 66px;
   --bottombar-h: 0px;   /* set below for narrow screens; see BottomNav.module.css */
+  --zoom: 1;            /* set below for big monitors */
+  /* The height of the screen, for anything that fills it. Not 100dvh: zoom
+     multiplies that too, so on a big monitor it is taller than the screen
+     and the bottom of the panel (the newest log lines) falls off it. */
+  --screen-h: calc(100dvh / var(--zoom));
 }
 
 /* The bottom bar (narrow screens only) holds every view tab and LAND: one
@@ -187,10 +193,10 @@
   --quad-prop-fill: rgba(30, 60, 95, 0.05);
   --quad-shade: rgba(23, 44, 66, 0.16);
 
-  --eland-from: #c62828;
-  --eland-to: #9b1c1c;
-  --eland-edge: #e06060;
-  --eland-ring: rgba(198, 40, 40, 0.12);
+  --eland-bg: rgba(198, 40, 40, 0.07);
+  --eland-bg-hover: rgba(198, 40, 40, 0.18);
+  --eland-edge: rgba(198, 40, 40, 0.55);
+  --eland-text: #a32020;
 
   --btn-lift: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(26, 48, 73, 0.12);
   --bar-bg: rgba(248, 251, 254, 0.88);
@@ -229,8 +235,9 @@ body {
 /* A 27" screen at 100% puts this interface a long way away. zoom reflows --
    unlike a transform, which would only blur it -- so everything grows
    together and no layout has to be re-thought for the big monitor. */
-@media (min-width: 2200px) { :root { zoom: 1.12; } }
-@media (min-width: 3000px) { :root { zoom: 1.25; } }
+:root { zoom: var(--zoom); }
+@media (min-width: 2200px) { :root { --zoom: 1.12; } }
+@media (min-width: 3000px) { :root { --zoom: 1.25; } }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 

@@ -4,6 +4,34 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.0.1] - 2026-12-13
+
+Added
+
+- **Status** tab: a live 3D drone with a button to reset its front, the state
+  of every sensor, battery, radio link, GPS and the log on one screen.
+- Guided camera calibration in Setup → Drones: capture, fit, straightness
+  check, tilt, and the saved `camera_<drone>.json`.
+- A connect button in the top bar: the radio, or USB on the computer running
+  the browser (Chrome and Edge).
+
+Changed
+
+- Over USB the drone's attitude comes 50 times a second instead of 4, and the
+  3D drone follows it in about 60 ms instead of 500.
+- Flight gives more room to the log and a little less to the video; the log on
+  Mission no longer runs all the way down the screen.
+- Emergency Land is a red outline rather than a solid red block while armed.
+
+Fixed
+
+- The newest log lines fell off the bottom of the screen on monitors wider
+  than 2200 px.
+- Reconnecting over USB could leave telemetry waiting for up to 15 seconds.
+- Emergency Land was cut off at the bottom of phone screens, and windows
+  1001 to 1200 px wide had no view tabs.
+- The text on the ARMED button was unreadable in the light theme.
+
 ## [1.0.0] - 2026-12-08
 
 First tagged release.

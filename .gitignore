@@ -10,3 +10,4 @@ __pycache__/
 
 older_versions/
 drone_agent_spine_*/
+drone_agent_spine_*.tar.gz

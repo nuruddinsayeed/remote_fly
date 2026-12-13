@@ -59,7 +59,7 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
       type="button"
       onClick={press}
       disabled={disabled}
-      className={`${styles.btn} ${compact ? styles.compact : ''} ${nav ? styles.nav : ''} ${idle ? styles.off : ''} ${quiet ? styles.quiet : ''} ${state === 'failed' ? styles.failed : ''} ${landing ? styles.landing : ''} ${state === 'skipped' ? styles.skipped : ''}`}
+      className={`${styles.btn} ${compact ? styles.compact : ''} ${nav ? styles.nav : ''} ${idle ? styles.off : ''} ${quiet ? styles.quiet : ''} ${state === 'failed' ? styles.failed : ''} ${landing ? styles.landing : ''}`}
       aria-label={idle ? 'Emergency landing (disabled: the drone is disarmed on the ground)' : 'Emergency landing: sends LAND directly to the flight controller'}
       title={idle
         ? 'The drone is disarmed on the ground and no mission is running: nothing to land.'

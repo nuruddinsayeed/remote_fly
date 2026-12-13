@@ -79,7 +79,7 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | GET | `/api/camera/status` | The open camera, its size and frame rate |
 | GET | `/api/camera/stream.mjpg` · `/snapshot.jpg` | Live video |
 | GET/POST | `/api/voice/status` · `/api/voice/transcribe` | Speech to text |
-| WS | `/ws` | Live: telemetry (5 Hz), camera, mission, detections, log |
+| WS | `/ws` | Live: telemetry (5 Hz), `attitude` as it arrives (50 Hz over USB, 4 Hz over the radio), camera, mission, detections, log |
 
 ## Where to extend
 

@@ -32,16 +32,18 @@
 
 .disarmed:hover:not(:disabled) { border-color: var(--text-3); color: var(--text); }
 
-/* armed: green and alive, so it reads at a glance */
+/* armed: green and alive, so it reads at a glance. The fill is the same dark
+   green in both themes, so what sits on it is fixed too: the theme's own
+   --ok-text turns dark in daylight and would vanish here. */
 .armed {
-  border-color: var(--ok);
-  color: var(--ok-text);
+  border-color: #4ade80;
+  color: #a7f3d0;
   background: linear-gradient(180deg, #0f5a38, #0a3b25);
   box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.35), 0 0 16px rgba(74, 222, 128, 0.4);
   animation: glow 1.6s ease-in-out infinite;
 }
-.armed .icon { background: var(--ok); color: #04281a; }
-.armed small { color: var(--ok-text); }
+.armed .icon { background: #4ade80; color: #04281a; }
+.armed small { color: inherit; }
 
 .confirm { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
 .confirm .icon { background: var(--warn); color: var(--accent-ink); }

@@ -74,6 +74,12 @@ STREAMS = {ml.MAVLINK_MSG_ID_HEARTBEAT: 0, ml.MAVLINK_MSG_ID_ATTITUDE: 4,
            ml.MAVLINK_MSG_ID_SYS_STATUS: 1, ml.MAVLINK_MSG_ID_BATTERY_STATUS: 1,
            ml.MAVLINK_MSG_ID_GPS_RAW_INT: 1}
 
+# A wire is not narrow, so attitude comes fast enough over it for the Status
+# tab's drone to move with the real one: 50 messages of 40 bytes are 2 kB/s,
+# a sixth of even a 115200 baud UART and nothing to a USB port.
+WIRE_ATTITUDE_HZ = 50
+WIRE_FAST_BAUD = 115200         # below this a "wire" is usually a telemetry radio
+
 # ───────────── live inertial and magnetic readings
 #
 # ArduPilot carries the raw sensors in three messages, one per instance:
@@ -638,6 +644,7 @@ class MavlinkHub:
         # whatever we knew came from the other link, and none of it is true
         # of this one until it says so itself
         self.forget_drone()
+        self._last_stream_req = 0.0      # ask the new link for its streams at once
         BUS.logline("link", done)
         return {"ok": True, **new.describe()}
 
@@ -826,6 +833,8 @@ class MavlinkHub:
                                  "pitch_deg": math.degrees(m.pitch),
                                  "yaw_deg": math.degrees(m.yaw)}
                 T["heading_deg"] = math.degrees(m.yaw) % 360
+                # straight to the browser, not at the next telemetry tick
+                BUS.publish("attitude", T["attitude"])
             elif t == "GLOBAL_POSITION_INT":
                 self._seen["global"] = now
                 T["altitude"]["relative_m"] = m.relative_alt / 1000
@@ -853,6 +862,8 @@ class MavlinkHub:
                                 satellites=None if m.satellites_visible == 255 else m.satellites_visible,
                                 hdop=None if m.eph == 65535 else m.eph / 100)
             elif t == "RADIO_STATUS":
+                if T["link"]["rssi"] is None:
+                    self._last_stream_req = 0.0     # a radio after all: see _streams()
                 T["link"]["rssi"], T["link"]["remrssi"] = m.rssi, m.remrssi
             elif t == "COMMAND_ACK":
                 self._ack[m.command] = (m.result, now)
@@ -999,7 +1010,7 @@ class MavlinkHub:
                     and self._last_hb and now - self._last_stream_req > 15):
                 self._last_stream_req = now
                 sysid, comp = self._target
-                for mid, hz in STREAMS.items():
+                for mid, hz in self._streams().items():
                     if hz:
                         self._send(self._enc.command_long_encode(
                             sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
@@ -1007,6 +1018,19 @@ class MavlinkHub:
             self._ask_banner(now)
             self._check_quiet(now)
             time.sleep(1.0)
+
+    def _streams(self) -> Dict[int, float]:
+        """The rates to ask for on the link in use: STREAMS, with attitude
+        much faster over a wire. A radio plugged into USB looks like a wire
+        but is as narrow as any radio; it gives itself away by its baud rate
+        or by sending RADIO_STATUS, and keeps the slow rate."""
+        link = self._link
+        with self._lock:
+            radio = self._t["link"]["rssi"] is not None
+        if (link is None or link.kind not in ("serial", "browser") or radio
+                or link.baud < WIRE_FAST_BAUD):
+            return STREAMS
+        return {**STREAMS, ml.MAVLINK_MSG_ID_ATTITUDE: WIRE_ATTITUDE_HZ}
 
     def _check_quiet(self, now: float) -> None:
         """Work out why the flight controller is saying nothing.
@@ -1713,6 +1737,7 @@ class MavlinkHub:
                 T["link"].update(rssi=random.randint(160, 190), rx_packets_s=38.0)
                 self._sim_sensors(T)
                 self._sim_cal(T)
+                BUS.publish("attitude", T["attitude"])
             time.sleep(dt)
 
     # ───────────── the simulated board's sensors and calibrations

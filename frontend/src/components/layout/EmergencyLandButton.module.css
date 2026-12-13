@@ -6,20 +6,19 @@
   height: 46px;
   padding: 0 22px;
   border-radius: var(--r);
-  border: 2px solid var(--eland-edge);
-  background: linear-gradient(180deg, var(--eland-from), var(--eland-to));
-  color: #fff;
+  border: 1.5px solid var(--eland-edge);
+  background: var(--eland-bg);
+  color: var(--eland-text);
   font-weight: 800;
   font-size: 15px;
   letter-spacing: 0.08em;
   cursor: pointer;
-  box-shadow: 0 0 0 3px var(--eland-ring);
   white-space: nowrap;
-  transition: transform 0.05s, box-shadow 0.15s, filter 0.15s;
+  transition: transform 0.05s, background 0.15s, border-color 0.15s;
 }
-.btn:hover { filter: brightness(1.12); box-shadow: 0 0 0 5px var(--eland-ring); }
+.btn:hover { background: var(--eland-bg-hover); border-color: var(--danger); }
 .btn:active { transform: scale(0.98); }
-.btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.btn:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 
 .text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .text small { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; opacity: 0.85; }
@@ -30,37 +29,26 @@
   /* switched off, but still the emergency control: a wash of its own colour
      keeps it identifiable on a light background, where a plain panel tint
      disappears into the page */
-  background: var(--danger-soft);
-  border-color: rgba(239, 68, 68, 0.3);
+  background: var(--eland-bg);
+  border-color: rgba(239, 68, 68, 0.25);
   color: var(--text-3);
-  box-shadow: none;
-  filter: none;
   cursor: not-allowed;
 }
 .off:active { transform: none; }
 
 /* no link and nothing flying: the same calm look as .off, but still pressable */
 .quiet {
-  background: var(--danger-soft);
-  border-color: rgba(239, 68, 68, 0.3);
+  border-color: rgba(239, 68, 68, 0.25);
   color: var(--text-3);
-  box-shadow: none;
 }
-.quiet:hover {
-  border-color: rgba(239, 68, 68, 0.55);
-  color: var(--text-2);
-  box-shadow: none;
-  filter: none;
-}
-.nav.quiet { box-shadow: none; }
+.quiet:hover { color: var(--text-2); }
 
 .compact { height: 40px; padding: 0 14px; font-size: 13.5px; }
-.nav { height: 46px; padding: 0 10px; gap: 6px; font-size: 14px; letter-spacing: 0.1em; box-shadow: 0 0 0 2px var(--eland-ring); }
-.nav.off { box-shadow: none; }
+.nav { height: 46px; padding: 0 10px; gap: 6px; font-size: 14px; letter-spacing: 0.1em; }
 
 .landing { animation: blink 1s steps(2) infinite; }
-.failed { background: linear-gradient(180deg, #7f1d1d, #450a0a); border-color: var(--warn); color: var(--warn); }
-.skipped { background: linear-gradient(180deg, #7f1d1d, #5b1414); border-color: var(--danger-text); }
+/* the one state that has to shout: LAND was not confirmed, take the radio */
+.failed, .failed:hover { background: linear-gradient(180deg, #7f1d1d, #450a0a); border-color: #fbbf24; color: #fbbf24; }
 
 @keyframes blink { 50% { filter: brightness(1.35); } }
 

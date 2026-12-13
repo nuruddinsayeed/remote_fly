@@ -1,6 +1,6 @@
 /* Flight: mission | video + log | telemetry.
    The middle column stays in view at full height (sticky): the log keeps its
-   own scroll at the bottom and the video takes the space above it. */
+   own scroll in the lower half and the video takes the space above it. */
 .flight {
   display: grid;
   grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(280px, 340px);
@@ -15,13 +15,12 @@
 .colCenter {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - var(--gap) - 24px);
-  height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - var(--gap) - 24px);
+  height: calc(var(--screen-h) - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - var(--gap) - 24px);
   min-height: 520px;
 }
 .fpv { flex: 1 1 0; min-height: 240px; display: flex; }
 .fpv > * { flex: 1 1 auto; min-width: 0; }
-.log { flex: 0 0 clamp(220px, 36%, 460px); display: flex; min-height: 0; }
+.log { flex: 0 0 max(260px, 48%); display: flex; min-height: 0; }
 .log > section { flex: 1 1 auto; min-height: 0; }
 /* the in-page emergency button stays in view while the page scrolls; its
    column is stretched to the row so it can stick the whole way down */
@@ -31,7 +30,8 @@
 .colRight, .stretch { align-self: stretch; }
 .elandMid { display: none; }
 
-/* Mission: planner | progress + video | log */
+/* Mission: planner | progress + video | log. The log is long enough to read
+   back through, without running all the way down the screen. */
 .mission {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -42,7 +42,8 @@
 .mLog {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  --room: calc(var(--screen-h) - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  height: min(var(--room), max(460px, 0.78 * var(--room)), 900px);
 }
 .mLog > section { height: 100%; }
 
@@ -58,8 +59,7 @@
 .stSide {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
-  height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  height: calc(var(--screen-h) - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
   min-height: 560px;
 }
 .stLog { flex: 1 1 0; min-height: 220px; display: flex; }
@@ -112,8 +112,7 @@
 .pSide {
   position: sticky;
   top: calc(var(--topbar-h) + var(--banner-h, 0px) + var(--gap));
-  max-height: calc(100vh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
-  max-height: calc(100dvh - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
+  max-height: calc(var(--screen-h) - var(--topbar-h) - var(--banner-h, 0px) - var(--bottombar-h) - 2 * var(--gap));
   overflow: auto;
   padding-right: 2px;             /* room for the scrollbar, not the panels */
 }

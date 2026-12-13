@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { attitudeGap, liveAttitude } from '../../lib/liveAttitude'
 import { fromEuler, mul } from '../../lib/rotations'
 import { MODEL } from '../config/QuadPose'
 import q from '../config/QuadPose.module.css'
@@ -14,8 +15,10 @@ import s from './LiveQuad.module.css'
 // mirrors the picture swaps left and right while still looking like a drone,
 // so roll right has to be seen to drop the right-hand arms.
 //
-// Telemetry arrives five times a second over a narrow radio link; the
-// drawing eases toward each new attitude so it moves rather than jumps.
+// Each frame it goes for the newest attitude that has arrived, easing toward
+// it over about half the time between two of them: at USB's 50 a second that
+// is next to nothing and the picture keeps up with the hand holding the
+// drone; at the radio's 4 it moves rather than jumps.
 
 const D = Math.PI / 180
 const EL = 28 * D              // how far the viewer looks down on it
@@ -26,7 +29,8 @@ const W = 480
 const H = 320
 const SCALE = 142
 const CX = W / 2
-const TAU = 0.12               // seconds: how quickly it catches up with a new attitude
+const TAU = 0.12               // seconds: how slowly it may catch up with a new attitude
+const TAU_MIN = 0.01           // and how quickly: enough to take the edge off the jitter
 
 // Behind and above, looking forward and down. NED: x forward, y right, z down.
 const RIGHT = [0, 1, 0]
@@ -45,7 +49,8 @@ const path = (pts, close = true) =>
 
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180
 
-/** Eases each angle toward its target, the short way round. */
+/** Eases each angle toward its target, the short way round. The drone's own
+    angles come from the live stream while there is one. */
 function useEased (target) {
   const ref = useRef(target)
   ref.current = target
@@ -56,15 +61,18 @@ function useEased (target) {
     const tick = (now) => {
       const dt = Math.min(0.2, (now - last) / 1000)
       last = now
-      const a = 1 - Math.exp(-dt / TAU)
+      const slow = 1 - Math.exp(-dt / TAU)
+      const live = ref.current.real && liveAttitude()
+      const fast = live ? 1 - Math.exp(-dt / Math.min(TAU, Math.max(TAU_MIN, attitudeGap() / 2))) : slow
+      const { real, ...angles } = ref.current
+      const t = live ? { ...angles, roll: live.roll_deg, pitch: live.pitch_deg, yaw: live.yaw_deg } : angles
       setCur((c) => {
-        const t = ref.current
         let moved = false
         const n = {}
         for (const k of Object.keys(t)) {
           const d = k === 'pitch' ? t[k] - c[k] : wrap(t[k] - c[k])
           if (Math.abs(d) > 0.02) moved = true
-          n[k] = c[k] + d * a
+          n[k] = c[k] + d * (k === 'view' ? slow : fast)
         }
         return moved ? n : c
       })
@@ -131,6 +139,7 @@ function scene (roll, pitch, yaw, view) {
  */
 export default function LiveQuad ({ attitude, view = 0, armed = false, dim = false }) {
   const cur = useEased({
+    real: !!attitude,
     roll: attitude?.roll_deg ?? 0,
     pitch: attitude?.pitch_deg ?? 0,
     yaw: attitude?.yaw_deg ?? view,

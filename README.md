@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.0.0-2D89CC)
+![version](https://img.shields.io/badge/version-1.0.1-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 
 A web dashboard for flying and setting up an ArduPilot drone with the
@@ -8,15 +8,15 @@ A web dashboard for flying and setting up an ArduPilot drone with the
 spoken), a local LLM turns it into a plan, you review and approve it, and then
 watch the flight with live FPV video, telemetry and logs.
 
-![Mission running](docs/mission.png)
+![The Status tab: the drone's live attitude, sensors, battery, link and logs](docs/status.png)
 
 [![Watch the demo video](https://img.youtube.com/vi/ula6TBf8P14/hqdefault.jpg)](https://youtu.be/ula6TBf8P14)
 
 ▶️ *Click the thumbnail to watch the demo on YouTube.*
 
-| Plan review | Configure | Params | Light theme |
-|---|---|---|---|
-| ![](docs/plan-review.png) | ![](docs/configure.png) | ![](docs/params.png) | ![](docs/flight-light.png) |
+| Mission | Plan review | Configure | Params | Light theme |
+|---|---|---|---|---|
+| ![](docs/mission.png) | ![](docs/plan-review.png) | ![](docs/configure.png) | ![](docs/params.png) | ![](docs/flight-light.png) |
 
 ## What it's for
 

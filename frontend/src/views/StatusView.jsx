@@ -10,6 +10,7 @@ import LiveQuad from '../components/status/LiveQuad'
 import SensorGrid from '../components/status/SensorGrid'
 import VehicleInfo from '../components/status/VehicleInfo'
 import s from '../components/status/Status.module.css'
+import { liveAttitude, useLiveAttitude } from '../lib/liveAttitude'
 import styles from './Views.module.css'
 
 // The drone at a glance, before and during a flight: how it is sitting or
@@ -33,6 +34,24 @@ function useFront () {
   return [front, setFront]
 }
 
+// The numbers change at a pace that can be read, the dial at one that looks
+// like turning. Each re-renders by itself, not the panel around it.
+function Readout ({ fallback }) {
+  const a = useLiveAttitude(fallback, 10)
+  return (
+    <dl className={s.readout} aria-label="Attitude">
+      <dt>Heading</dt><dd className="mono">{hdg(a?.yaw_deg)}</dd>
+      <dt>Pitch</dt><dd className="mono">{deg(a?.pitch_deg)}</dd>
+      <dt>Roll</dt><dd className="mono">{deg(a?.roll_deg)}</dd>
+    </dl>
+  )
+}
+
+function Dial ({ fallback }) {
+  const a = useLiveAttitude(fallback, 30)
+  return <div className={s.dial}><Compass heading={a?.yaw_deg} size={92} live /></div>
+}
+
 function Attitude ({ t }) {
   const [front, setFront] = useFront()
   const a = t?.attitude
@@ -41,6 +60,7 @@ function Attitude ({ t }) {
   const age = t?.ages?.attitude
   const stale = has && age != null && age > 2
   const off = Math.round(((front % 360) + 360) % 360)
+  const attitude = has ? { ...a, yaw_deg: yaw } : null
 
   return (
     <Panel title="Attitude" icon="drone" className={s.attitude}
@@ -54,21 +74,17 @@ function Attitude ({ t }) {
             </button>
           )}
           <Button size="sm" variant="secondary" icon="refresh" disabled={yaw == null}
-            onClick={() => setFront(Math.round(yaw))}
+            onClick={() => setFront(Math.round(liveAttitude()?.yaw_deg ?? yaw))}
             title="Turn the view so the drone's nose points away from you. Only the picture changes.">
             Reset front
           </Button>
         </span>
       )}>
       <div className={s.stage}>
-        <LiveQuad attitude={has ? { ...a, yaw_deg: yaw } : null} view={front}
+        <LiveQuad attitude={attitude} view={front}
           armed={!!t?.armed} dim={!has || !t?.connected} />
-        <dl className={s.readout} aria-label="Attitude">
-          <dt>Heading</dt><dd className="mono">{hdg(yaw)}</dd>
-          <dt>Pitch</dt><dd className="mono">{deg(a?.pitch_deg)}</dd>
-          <dt>Roll</dt><dd className="mono">{deg(a?.roll_deg)}</dd>
-        </dl>
-        <div className={s.dial}><Compass heading={yaw} size={92} /></div>
+        <Readout fallback={attitude} />
+        <Dial fallback={attitude} />
         {t?.armed ? <span className={`${s.badge} ${s.badgeArmed}`}><Icon name="fan" size={13} /> Armed</span>
           : stale ? <span className={`${s.badge} ${s.badgeWarn}`}>{Math.round(age)} s old</span>
             : !has ? <span className={s.badge}>{t?.connected ? 'Waiting for attitude' : 'No drone'}</span> : null}

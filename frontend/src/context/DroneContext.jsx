@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { pushAttitude } from '../lib/liveAttitude'
 
-// One WebSocket carries everything live: telemetry (5 Hz), camera status,
-// mission state, detections and log lines. REST is used for actions.
+// One WebSocket carries everything live: telemetry (5 Hz), attitude as it
+// arrives (up to 50 Hz, kept out of React state: see lib/liveAttitude.js),
+// camera status, mission state, detections and log lines. REST is used for
+// actions.
 
 const DroneContext = createContext(null)
 const MAX_LOG = 500
@@ -55,6 +58,7 @@ export function DroneProvider({ children }) {
           case 'params': setParamRead(d); break
           case 'logs': setLogProgress(d); break
           case 'camcal': setCamcal(d); break
+          case 'attitude': pushAttitude(d); break
           case 'telemetry': setTelemetry(d); break
           case 'camera': setCamera(d); break
           case 'mission':
