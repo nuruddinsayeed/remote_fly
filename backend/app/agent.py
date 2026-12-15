@@ -4,6 +4,7 @@ here is exactly what run_mission.py would accept."""
 from __future__ import annotations
 
 import importlib
+import inspect
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -52,10 +53,21 @@ def load() -> Tuple[Optional[Any], Optional[Any], str]:
     return _loaded["planner"], _loaded["catalogue"], f"drone_agent {_loaded['version']} at {key}"
 
 
+def open_vocabulary(planner: Any) -> bool:
+    """drone_agent 0.42+: the planner takes what the camera always looks for
+    (always=) and lets a plan name any other object. Before, --classes was
+    the only thing a plan could look for."""
+    try:
+        return "always" in inspect.signature(planner.Planner).parameters
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def info() -> Dict[str, Any]:
     planner, _, msg = load()
     return {"found": planner is not None, "message": msg,
-            "dir": _loaded.get("dir"), "version": _loaded.get("version")}
+            "dir": _loaded.get("dir"), "version": _loaded.get("version"),
+            "open_vocabulary": planner is not None and open_vocabulary(planner)}
 
 
 # ───────────────────────── the stack's Python

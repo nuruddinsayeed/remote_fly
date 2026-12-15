@@ -51,7 +51,12 @@ DEFAULTS: Dict[str, Any] = {
         # device:    the dashboard releases the camera and the mission opens it
         "camera_source": "dashboard",
         "intrinsics": "camera_3inchDrone.json",
+        # what the camera always looks for (--classes). With drone_agent
+        # 0.42+ a plan may name any other object as well, and the detector
+        # is given these plus the plan's; only_classes keeps the plan to
+        # these (--only-classes, how --classes worked before 0.42).
         "classes": "person,chair",
+        "only_classes": False,
         "target_class": "person",
         "target_height": 1.73,
         "device": "",             # "" (CPU) | cuda | mps

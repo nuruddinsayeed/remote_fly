@@ -59,6 +59,7 @@ export default function PlanReview() {
         <div className={styles.facts}>
           {plan.est_duration_s != null && <span>≈ {Math.round(plan.est_duration_s)} s in the air</span>}
           {plan.targets?.length > 0 && <span>looks for: {plan.targets.join(', ')}</span>}
+          {plan.watches?.length > 0 && <span>also watches for: {plan.watches.join(', ')}</span>}
           {plan.note && <span className={styles.warnText}>{plan.note}</span>}
         </div>
         {(plan.warnings || []).map((w) => <p key={w} className={styles.warning}><Icon name="warn" size={14} /> {w}</p>)}

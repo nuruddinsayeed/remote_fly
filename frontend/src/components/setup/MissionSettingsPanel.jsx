@@ -49,6 +49,8 @@ export default function MissionSettingsPanel() {
   }
 
   const da = system?.drone_agent
+  const openVocab = !!da?.open_vocabulary            // drone_agent 0.42+
+  const anyObject = openVocab && !m.only_classes
   const sp = system?.stack_python
   const cur = settings.mission                     // live: changes with Setup > Drones
   const drone = (settings.drones || []).find((d) => d.id === cur.drone)
@@ -115,7 +117,20 @@ export default function MissionSettingsPanel() {
           <Select value={m.device} onChange={set('device')}
             options={[{ value: '', label: 'CPU (default)' }, { value: 'cuda', label: 'CUDA (NVIDIA)' }, { value: 'mps', label: 'MPS (Apple)' }]} />
         </Field>
-        <Field label="Classes (--classes)"><Input value={m.classes} onChange={set('classes')} spellCheck={false} /></Field>
+        <Field label="Always look for (--classes)"
+          hint={openVocab
+            ? 'Obstacles for move, and targets like anything else'
+            : `drone_agent ${da?.version || ''} plans only for these; from 0.42 a plan can name any object`}>
+          <Input value={m.classes} onChange={set('classes')} spellCheck={false} />
+        </Field>
+        <Field label="A plan may look for"
+          hint={anyObject ? 'These, and any object the instruction names'
+            : openVocab ? 'Nothing else (--only-classes, as before 0.42)'
+              : 'Nothing else: this drone_agent is older than 0.42'}>
+          <Select value={anyObject ? 'any' : 'only'} disabled={!openVocab}
+            onChange={(e) => setM((x) => ({ ...x, only_classes: e.target.value === 'only' }))}
+            options={[{ value: 'any', label: 'Any object' }, { value: 'only', label: 'Only the classes above' }]} />
+        </Field>
         <Field label="Target class (--target-class)"><Input value={m.target_class} onChange={set('target_class')} spellCheck={false} /></Field>
         <Field label="Target height (m)"><Input type="number" step="0.01" value={m.target_height ?? ''} onChange={set('target_height')} /></Field>
         <Field label="Extra run_mission arguments" wide><Input value={m.extra_args} onChange={set('extra_args')} placeholder="--forward-rf" spellCheck={false} /></Field>

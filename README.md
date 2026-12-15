@@ -98,6 +98,11 @@ needs Chrome or Edge, and the page must be on `https` or `localhost`.
    the views, the fit, the check and the `camera_<drone>.json` file are done
    for you. For the camera's tilt, face the drone at a wall, measure two
    heights and click where the wall meets the floor.
+   *Always look for* (`person,chair`) is what the camera looks for in every
+   mission: the obstacles a move checks for. With drone_agent 0.42 or later
+   an instruction can name any other object as well ("approach the
+   backpack"), unless *A plan may look for* is set to *Only the classes
+   above*, which is how planning worked before 0.42.
 2. **Flight.** Type or speak an instruction and press **Plan**.
 3. **Review.** Read the steps, then press **Approve & fly** (or **Reject**).
 4. **Watch.** Follow progress on **Mission**, and the drone itself on

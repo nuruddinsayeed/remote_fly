@@ -301,15 +301,30 @@ class Mission:
             args += ["--forward-rf"]
         if perc == "yoloe":
             args += ["--perception", "yoloe", "--camera", camera_arg or "0"]
-            for flag, key in (("--intrinsics", "intrinsics"), ("--classes", "classes"),
+            for flag, key in (("--intrinsics", "intrinsics"),
                               ("--target-class", "target_class"), ("--device", "device")):
                 if m.get(key):
                     args += [flag, str(m[key])]
+            args += self._class_args(plan, m)
             if m.get("target_height") and m.get("target_class"):
                 args += ["--target-height", str(m["target_height"])]
         if m.get("extra_args"):
             args += shlex.split(m["extra_args"])
         return args
+
+    @staticmethod
+    def _class_args(plan: Dict[str, Any], m: Dict[str, Any]) -> List[str]:
+        """--classes as the plan was made with, so the stack checks the plan
+        the operator approved against the same list. drone_agent 0.42+ logs
+        it with the plan: {"only": [...]} for a fixed list (--only-classes),
+        {"always": [...]} when the plan could name any object. Before 0.42
+        there is no such record, and --classes was always a fixed list."""
+        cam = plan.get("camera") or {}
+        if cam.get("only"):
+            return ["--classes", ",".join(cam["only"]), "--only-classes"]
+        if "always" in cam:
+            return ["--classes", ",".join(cam.get("always") or [])]
+        return ["--classes", str(m["classes"])] if m.get("classes") else []
 
     def _run_real(self, plan: Dict[str, Any]) -> None:
         s = SETTINGS.get()

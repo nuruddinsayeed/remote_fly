@@ -36,6 +36,22 @@ These start and stop their own backend and flight controller:
     python3 -I test_serial.py            # 32  the wire: switching to it, back,
                                          #     and a cable pulled mid-session
 
+## The planner and the camera's class list, with no model and no camera
+
+    python3 -I test_open_vocab.py ../drone_agent_spine_0.42.0 ../drone_agent_spine_0.41.5
+                                         # 21  plans for any object, and the
+                                         #     class list the detector is given
+                                         #     (14 without the older stack)
+
+Starts and stops its own backend (port 8021) and `fake_llm_any.py` (port
+11435), a model that plans for whatever the instruction names. It plans a
+backpack, a "human" (sent back, then a person) and, with *Only the classes
+above* or a stack older than 0.42 (the second argument, optional), sees the
+backpack refused. Each approved plan then goes through `mission_runner.py` and
+the stack's real `run_mission.py`, with `fake_ultralytics/` standing in for
+YOLOE: it records the class list the detector is given, and the camera fails
+to open, so nothing goes past the ground.
+
 ## Over a wire, with no cable
 
 `pty_pair.py` makes two pseudo-terminals and wires them together, which is as

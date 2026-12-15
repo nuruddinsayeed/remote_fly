@@ -117,7 +117,16 @@ def plan(instruction: str) -> Dict[str, Any]:
             json_mode=bool(llm_cfg.get("json_mode")),
             max_tokens=int(llm_cfg.get("max_tokens", 4096)),
             no_think=bool(llm_cfg.get("no_think")))
-        planner = planner_mod.Planner(llm, catalogue(), float(m["alt_max"]), _classes(m))
+        classes = _classes(m)
+        if agent.open_vocabulary(planner_mod) and not (m.get("only_classes") and classes):
+            # drone_agent 0.42+: the plan may name any object; Setup's classes
+            # are what the camera looks for anyway
+            planner = planner_mod.Planner(llm, catalogue(), float(m["alt_max"]),
+                                          always=classes or [])
+        else:
+            # a fixed list, and the plan may name nothing else (before 0.42,
+            # or Setup's "only these")
+            planner = planner_mod.Planner(llm, catalogue(), float(m["alt_max"]), classes)
         try:
             res = planner.plan(instruction).to_log()
         except planner_mod.LLMError as e:
@@ -129,11 +138,16 @@ def plan(instruction: str) -> Dict[str, Any]:
     pid = uuid.uuid4().hex[:12]
     targets = sorted({st["params"].get("target_class") for st in res.get("steps", [])
                       if st["params"].get("target_class")})
+    # what the camera looks for besides the plan's targets (drone_agent 0.42+
+    # logs it with the plan; before, the plan could look for nothing else)
+    cam = res.get("camera") or {}
+    watches = [c for c in (cam.get("always") or []) if c not in targets]
     warnings = []
     if targets and m.get("perception") == "none":
         warnings.append(f"The plan looks for {targets} but perception is off "
                         f"(Setup > Mission). The stack will refuse to fly it.")
-    res.update(id=pid, created=time.time(), targets=targets, warnings=warnings,
+    res.update(id=pid, created=time.time(), targets=targets, watches=watches,
+               warnings=warnings,
                flyable=bool(res.get("ok") and res.get("steps")),
                # the reply that passed the checks, replayed by the mission runner
                approved_reply=(res.get("raw") or [""])[-1])
