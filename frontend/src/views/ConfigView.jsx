@@ -21,6 +21,7 @@ import FailsafeSection from '../components/config/sections/FailsafeSection'
 import { MISSION_ACTIVE } from '../lib/status'
 import cfg from '../components/config/Config.module.css'
 import styles from './Views.module.css'
+import { tr } from '../i18n'
 
 // Roughly the order a drone is set up in: what it is, how it is wired, what
 // its sensors read, what flies it, then tuning and the things that catch a
@@ -59,7 +60,7 @@ export default function ConfigView() {
   const params = table?.params || []
 
   const load = useCallback(async () => {
-    try { setTable(await api.params()) } catch (e) { notify(`Parameters: ${e.message}`, 'error', 8000) }
+    try { setTable(await api.params()) } catch (e) { notify(tr('Parameters: {why}', { why: e.message }), 'error', 8000) }
   }, [notify])
   useEffect(() => { load() }, [load])
 
@@ -106,18 +107,18 @@ export default function ConfigView() {
       // enable-style writes change which parameters exist: say so, and the
       // banner above offers the re-read
       const grew = res.table?.changed
-        ? ` The flight controller now reports ${res.table.after} parameters, not ${res.table.before} — read the list again.`
+        ? tr(' The flight controller now reports {after} parameters, not {before} — read the list again.', { after: res.table.after, before: res.table.before })
         : ''
       if (!refused.length) {
-        notify(`${res.written} parameter${res.written === 1 ? '' : 's'} written and read back.`
-          + (reboot ? ` ${reboot} take effect after a reboot — use REBOOT in the top bar.` : '')
+        notify((res.written === 1 ? tr('1 parameter written and read back.') : tr('{n} parameters written and read back.', { n: res.written }))
+          + (reboot ? tr(' {n} take effect after a reboot — use REBOOT in the top bar.', { n: reboot }) : '')
           + grew, grew ? 'warn' : 'ok', grew || reboot ? 11000 : 8000)
       } else {
-        notify(`${res.written} of ${res.asked} written. ${refused.length} not written: ${refused.map((r) => `${r.name} — ${r.error}`).join('; ')}`, 'error', 16000)
+        notify(tr('{n} of {asked} written. {bad} not written: {list}', { n: res.written, asked: res.asked, bad: refused.length, list: refused.map((r) => `${r.name} — ${r.error}`).join('; ') }), 'error', 16000)
       }
       await load()
     } catch (e) {
-      notify(`Nothing was written: ${e.message}`, 'error', 12000)
+      notify(tr('Nothing was written: {why}', { why: e.message }), 'error', 12000)
     } finally {
       setWriting(false)
     }
@@ -139,13 +140,13 @@ export default function ConfigView() {
 
   return (
     <div className={styles.config}>
-      <nav className={cfg.sideNav} aria-label="Configure sections">
+      <nav className={cfg.sideNav} aria-label={tr('Configure sections')}>
         {SECTIONS.map((s) => (
           <button key={s.id} type="button"
             className={`${cfg.navItem} ${section === s.id ? cfg.navOn : ''}`}
             onClick={() => setSection(s.id)}>
             <Icon name={s.icon} size={17} />
-            <span>{s.label}</span>
+            <span>{tr(s.label)}</span>
           </button>
         ))}
         {showLand && <div className={cfg.navLand}><EmergencyLandButton /></div>}
@@ -153,18 +154,16 @@ export default function ConfigView() {
 
       <div className={styles.pCol}>
         {!params.length ? (
-          <Panel title="Configure flight controller" icon="setup">
+          <Panel title={tr('Configure flight controller')} icon="setup">
             <div className={cfg.empty}>
               <Icon name="sliders" size={28} />
               <p>
-                This tab configures the flight controller by changing its
-                parameters, so it needs the parameter table first. Reading it
-                takes a while over this radio.
+                {tr('This tab configures the flight controller by changing its parameters, so it needs the parameter table first. Reading it takes a while over this radio.')}
               </p>
               <Button variant="primary" icon="refresh" loading={reading}
                 onClick={async () => {
                   try { await api.readParams() } catch (e) { notify(e.message, 'error', 9000) }
-                }}>Read from the drone</Button>
+                }}>{tr('Read from the drone')}</Button>
             </div>
           </Panel>
         ) : (
@@ -173,9 +172,9 @@ export default function ConfigView() {
             {Object.keys(results).length > 0 && (
               <p className={cfg.resultLine}>
                 <Icon name="check" size={14} />
-                Last write: {Object.values(results).filter((r) => r.ok).length} written
+                {tr('Last write: {n} written', { n: Object.values(results).filter((r) => r.ok).length })}
                 {Object.values(results).some((r) => !r.ok)
-                  ? `, ${Object.values(results).filter((r) => !r.ok).length} refused` : ''}
+                  ? tr(', {n} refused', { n: Object.values(results).filter((r) => !r.ok).length }) : ''}
               </p>
             )}
             <Body form={form} telemetry={telemetry} notify={notify}

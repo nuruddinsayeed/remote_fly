@@ -3,6 +3,8 @@ import { api } from '../../api/client'
 import { useDrone } from '../../context/DroneContext'
 import Icon from '../common/Icon'
 import styles from './FpvFeed.module.css'
+import { tr } from '../../i18n'
+import { trb } from '../../i18n/backend'
 
 const fmt = (v, d = 1) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d))
 
@@ -13,7 +15,7 @@ function HeadingTape({ heading }) {
   for (let a = Math.floor((h - 60) / 10) * 10; a <= h + 60; a += 10) {
     const x = 50 + ((a - h) / 120) * 100
     const n = ((a % 360) + 360) % 360
-    const label = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] ?? (n % 30 === 0 ? String(n).padStart(3, '0') : null)
+    const label = { 0: 'N', 90: tr('E'), 180: 'S', 270: 'W' }[n] ?? (n % 30 === 0 ? String(n).padStart(3, '0') : null)
     ticks.push(
       <g key={a}>
         <line x1={x} x2={x} y1={label ? 0 : 1.6} y2={4} />
@@ -48,16 +50,16 @@ export default function FpvFeed({ tall = false }) {
     <div className={`${styles.wrap} ${tall ? styles.tall : ''}`}>
       <div className={styles.frame} style={{ aspectRatio: ratio, '--ratio': ratio }}>
         {open ? (
-          <img key={streamKey} className={styles.video} src={`${api.streamUrl}?k=${streamKey}`} alt="Live FPV video"
+          <img key={streamKey} className={styles.video} src={`${api.streamUrl}?k=${streamKey}`} alt={tr('Live FPV video')}
             onError={() => setTimeout(() => setStreamKey((k) => k + 1), 2000)} />
         ) : (
           <div className={styles.placeholder}>
             <Icon name="camera" size={40} strokeWidth={1.4} />
-            <strong>{camera?.released_for_mission ? 'Camera handed to the mission' : 'No video'}</strong>
+            <strong>{camera?.released_for_mission ? tr('Camera handed to the mission') : tr('No video')}</strong>
             <span>
               {camera?.released_for_mission
-                ? "The mission's detector has the capture device; the feed returns after landing."
-                : camera?.error || 'Pick the capture card in Setup > Camera.'}
+                ? tr("The mission's detector has the capture device; the feed returns after landing.")
+                : camera?.error || tr('Pick the capture card in Setup > Camera.')}
             </span>
           </div>
         )}
@@ -80,7 +82,7 @@ export default function FpvFeed({ tall = false }) {
         <div className={styles.hud}>
           <div className={styles.topRow}>
             <span className={`${styles.badge} ${open ? styles.live : ''}`}>
-              <i /> {open ? 'LIVE' : 'NO SIGNAL'}
+              <i /> {open ? tr('LIVE') : tr('NO SIGNAL')}
             </span>
             <HeadingTape heading={t?.heading_deg} />
             <span className={`${styles.badge} mono`}>{open ? `${w}×${h} · ${fmt(camera?.fps, 0)} fps` : '—'}</span>
@@ -104,9 +106,9 @@ export default function FpvFeed({ tall = false }) {
 
           <div className={styles.bottomRow}>
             <span className={`${styles.badge} ${t?.armed ? styles.armed : ''}`}>
-              {t?.armed ? 'ARMED' : 'DISARMED'} · {t?.mode || '—'}
+              {t?.armed ? tr('ARMED') : tr('DISARMED')} · {t?.mode || '—'}
             </span>
-            {active && <span className={`${styles.badge} ${styles.step}`}>{active.label}</span>}
+            {active && <span className={`${styles.badge} ${styles.step}`}>{trb(active.label)}</span>}
             <span className={`${styles.badge} mono`}>
               {fmt(t?.battery?.voltage, 2)} V · {t?.battery?.remaining_pct ?? '—'}%
             </span>

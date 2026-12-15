@@ -7,6 +7,7 @@ import {
 } from '../../lib/webSerial'
 import Icon from '../common/Icon'
 import styles from './ConnectButton.module.css'
+import { tr } from '../../i18n'
 
 const BAUDS = [57600, 115200, 230400, 460800, 921600]
 
@@ -41,7 +42,7 @@ export default function ConnectButton() {
   // a USB link that dropped by itself says why
   const lastErr = useRef(null)
   useEffect(() => {
-    if (ws.error && ws.error !== lastErr.current) notify(`${ws.error} Back on the radio.`, 'warn', 8000)
+    if (ws.error && ws.error !== lastErr.current) notify(`${ws.error} ${tr('Back on the radio.')}`, 'warn', 8000)
     lastErr.current = ws.error
   }, [ws.error, notify])
 
@@ -52,12 +53,12 @@ export default function ConnectButton() {
   const locked = armed || MISSION_ACTIVE.has(mission?.status)
   const usbWhy = webSerialUnavailable()
 
-  const [label, sub, tone] = sim ? ['SIMULATOR', 'no real link', 'idle']
-    : busy || ws.status === 'picking' || ws.status === 'opening' ? ['CONNECTING', 'please wait', 'busy']
-      : transport === null ? ['CONNECT', 'not connected', 'off']
-        : transport === 'udp' ? ['RADIO', connected ? 'connected' : 'waiting for drone', connected ? 'on' : 'wait']
-          : transport === 'browser' ? ['USB', connected ? 'this computer' : 'waiting for board', connected ? 'on' : 'wait']
-            : ['WIRE', connected ? 'backend port' : 'waiting for board', connected ? 'on' : 'wait']
+  const [label, sub, tone] = sim ? [tr('SIMULATOR'), tr('no real link'), 'idle']
+    : busy || ws.status === 'picking' || ws.status === 'opening' ? [tr('CONNECTING'), tr('please wait'), 'busy']
+      : transport === null ? [tr('CONNECT'), tr('not connected'), 'off']
+        : transport === 'udp' ? [tr('RADIO'), connected ? tr('connected') : tr('waiting for drone'), connected ? 'on' : 'wait']
+          : transport === 'browser' ? ['USB', connected ? tr('this computer') : tr('waiting for board'), connected ? 'on' : 'wait']
+            : [tr('WIRE'), connected ? tr('backend port') : tr('waiting for board'), connected ? 'on' : 'wait']
 
   const run = async (kind, fn) => {
     setBusy(kind); setError(null)
@@ -75,10 +76,10 @@ export default function ConnectButton() {
   const useUsb = () => run('usb', () => connectWebSerial(baud))
   const disconnect = () => run('off', () => api.linkDisconnect())
 
-  const where = transport === null ? 'Not connected. Nothing is listening for the drone.'
-    : transport === 'udp' ? `Radio: listening on ${t?.link?.listen || 'UDP'}${connected ? '' : ', nothing has arrived yet'}.`
-      : transport === 'browser' ? `USB cable on this computer (${t?.link?.device}).`
-        : `Wire on the backend's computer: ${t?.link?.device}.`
+  const where = transport === null ? tr('Not connected. Nothing is listening for the drone.')
+    : transport === 'udp' ? (connected ? tr('Radio: listening on {at}.', { at: t?.link?.listen || 'UDP' }) : tr('Radio: listening on {at}, nothing has arrived yet.', { at: t?.link?.listen || 'UDP' }))
+      : transport === 'browser' ? tr('USB cable on this computer ({device}).', { device: t?.link?.device })
+        : tr("Wire on the backend's computer: {device}.", { device: t?.link?.device })
 
   return (
     <div className={styles.wrap} ref={box}>
@@ -86,7 +87,7 @@ export default function ConnectButton() {
         className={`${styles.btn} ${styles[tone] || ''}`}
         onClick={() => { setError(null); setOpen((v) => !v) }}
         aria-haspopup="dialog" aria-expanded={open}
-        title={sim ? 'The backend is running the simulator.' : 'Choose how the dashboard reaches the drone'}>
+        title={sim ? tr('The backend is running the simulator.') : tr('Choose how the dashboard reaches the drone')}>
         <Icon name={transport === 'browser' || transport === 'serial' ? 'usb' : transport === 'udp' ? 'radio' : 'link'}
           size={16} strokeWidth={2.2} />
         <span className={styles.text}>
@@ -96,31 +97,31 @@ export default function ConnectButton() {
       </button>
 
       {open && (
-        <div className={styles.pop} role="dialog" aria-label="Connection">
+        <div className={styles.pop} role="dialog" aria-label={tr('Connection')}>
           <p className={styles.where}>
             <span className={`${styles.dot} ${connected ? styles.dotOn : ''}`} />{where}
           </p>
-          {locked && <p className={styles.note}>{armed ? 'The drone is armed. Disarm before changing the link.' : 'A mission is running. Stop it before changing the link.'}</p>}
+          {locked && <p className={styles.note}>{armed ? tr('The drone is armed. Disarm before changing the link.') : tr('A mission is running. Stop it before changing the link.')}</p>}
 
           <button type="button" className={styles.opt} onClick={useRadio}
             disabled={locked || !!busy || transport === 'udp'}>
             <Icon name="radio" size={18} />
-            <span><strong>Radio (UDP / Wi-Fi)</strong>
-              <small>{transport === 'udp' ? 'In use. ' : ''}The ELRS backpack link the backend listens on.</small></span>
+            <span><strong>{tr('Radio (UDP / Wi-Fi)')}</strong>
+              <small>{transport === 'udp' ? tr('In use. ') : ''}{tr('The ELRS backpack link the backend listens on.')}</small></span>
           </button>
 
           <div className={`${styles.opt} ${styles.usb} ${locked || busy || usbWhy ? styles.optOff : ''}`}>
             <Icon name="usb" size={18} />
-            <span><strong>USB cable on this computer</strong>
-              <small>{usbWhy || 'Your browser asks which port. Works even when the backend is remote.'}</small>
+            <span><strong>{tr('USB cable on this computer')}</strong>
+              <small>{usbWhy || tr('Your browser asks which port. Works even when the backend is remote.')}</small>
               {!usbWhy && (
                 <span className={styles.usbRow}>
                   <select value={baud} onChange={(e) => setBaud(Number(e.target.value))} disabled={locked || !!busy}
-                    aria-label="Baud rate" title="Only matters on a USB-to-serial adapter; the flight controller's own USB port ignores it.">
+                    aria-label={tr('Baud rate')} title={tr("Only matters on a USB-to-serial adapter; the flight controller's own USB port ignores it.")}>
                     {BAUDS.map((b) => <option key={b} value={b}>{b} baud</option>)}
                   </select>
                   <button type="button" className={styles.go} onClick={useUsb} disabled={locked || !!busy}>
-                    {busy === 'usb' ? 'Choose a port…' : transport === 'browser' ? 'Change port' : 'Choose port'}
+                    {busy === 'usb' ? tr('Choose a port…') : transport === 'browser' ? tr('Change port') : tr('Choose port')}
                   </button>
                 </span>
               )}
@@ -131,8 +132,8 @@ export default function ConnectButton() {
             <button type="button" className={`${styles.opt} ${styles.off}`} onClick={disconnect}
               disabled={locked || !!busy}>
               <Icon name="x" size={18} />
-              <span><strong>Disconnect</strong>
-                <small>Stop talking to the drone until you connect again.</small></span>
+              <span><strong>{tr('Disconnect')}</strong>
+                <small>{tr('Stop talking to the drone until you connect again.')}</small></span>
             </button>
           )}
 

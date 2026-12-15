@@ -10,6 +10,7 @@ import SavedLogs from '../components/logs/SavedLogs'
 import { MISSION_ACTIVE } from '../lib/status'
 import cfg from '../components/config/Config.module.css'
 import styles from './Views.module.css'
+import { tr } from '../i18n'
 
 // Vertical, like the Configure tab, because the horizontal row at the top is
 // already the main navigation and a second one under it reads as a mistake.
@@ -38,7 +39,7 @@ export default function LogsView() {
   const running = transfer?.status === 'running'
 
   const load = useCallback(async () => {
-    try { setState(await api.fcLogs()) } catch (e) { notify(`Logs: ${e.message}`, 'error', 8000) }
+    try { setState(await api.fcLogs()) } catch (e) { notify(tr('Logs: {why}', { why: e.message }), 'error', 8000) }
   }, [notify])
   useEffect(() => { load() }, [load])
 
@@ -64,27 +65,27 @@ export default function LogsView() {
   }
 
   const refresh = () => act('refresh', api.refreshFcLogs,
-    (r) => (r.count ? `${r.count} log${r.count === 1 ? '' : 's'} on the flight controller.`
-      : 'The flight controller listed no logs.'))
+    (r) => (r.count === 1 ? tr('1 log on the flight controller.') : r.count ? tr('{n} logs on the flight controller.', { n: r.count })
+      : tr('The flight controller listed no logs.')))
   const download = (id) => act(`dl${id}`, () => api.downloadFcLog(id))
   const cancel = () => act('cancel', api.cancelFcLog)
   const erase = async () => {
     setConfirmErase(false)
     await act('erase', api.eraseFcLogs,
-      (r) => `Erase sent. The flight controller now lists ${r.remaining} log(s).`)
+      (r) => tr('Erase sent. The flight controller now lists {n} log(s).', { n: r.remaining }))
   }
 
   const showLand = !!telemetry?.armed || missionActive
 
   return (
     <div className={page === 'fc' ? styles.logs : styles.config}>
-      <nav className={cfg.sideNav} aria-label="Log pages">
+      <nav className={cfg.sideNav} aria-label={tr('Log pages')}>
         {PAGES.map((p) => (
           <button key={p.id} type="button"
             className={`${cfg.navItem} ${page === p.id ? cfg.navOn : ''}`}
             onClick={() => setPage(p.id)}>
             <Icon name={p.icon} size={17} />
-            <span>{p.label}</span>
+            <span>{tr(p.label)}</span>
           </button>
         ))}
         {showLand && <div className={cfg.navLand}><EmergencyLandButton /></div>}

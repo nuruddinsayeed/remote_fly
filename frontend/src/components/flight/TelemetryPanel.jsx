@@ -3,6 +3,7 @@ import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import Compass from './Compass'
 import styles from './TelemetryPanel.module.css'
+import { tr } from '../../i18n'
 
 const fmt = (v, d = 1, unit = '') => (v == null || Number.isNaN(v) ? '—' : `${Number(v).toFixed(d)}${unit}`)
 
@@ -20,7 +21,7 @@ function Tile({ icon, label, value, unit, sub, tone, children }) {
 }
 
 // '· 14 s old' when a value stopped arriving (the stack mutes some streams in flight)
-const stale = (age) => (age != null && age > 3 ? ` · ${Math.round(age)} s old` : '')
+const stale = (age) => (age != null && age > 3 ? ` · ${tr('{s} s old', { s: Math.round(age) })}` : '')
 
 export default function TelemetryPanel({ compact = false }) {
   const { telemetry: t, wsUp } = useDrone()
@@ -34,36 +35,36 @@ export default function TelemetryPanel({ compact = false }) {
   const connTone = !wsUp || !t?.connected ? 'danger' : hb > 1.5 ? 'warn' : 'ok'
 
   return (
-    <Panel title="Telemetry" icon="flight" className={styles.panel}
-      actions={<span className={`${styles.src} mono`}>{t?.source === 'sim' ? 'SIMULATOR' : 'MAVLINK'}</span>}>
+    <Panel title={tr('Telemetry')} icon="flight" className={styles.panel}
+      actions={<span className={`${styles.src} mono`}>{t?.source === 'sim' ? tr('SIMULATOR') : 'MAVLINK'}</span>}>
       <div className={`${styles.grid} ${compact ? styles.compact : ''}`}>
-        <Tile icon="battery" label="Battery" value={fmt(b.voltage, 2)} unit="V" tone={battTone}
+        <Tile icon="battery" label={tr('Battery')} value={fmt(b.voltage, 2)} unit="V" tone={battTone}
           sub={`${pct ?? '—'}% · ${fmt(b.current, 1, ' A')}${stale(t?.ages?.battery)}`}>
           <div className={styles.bar}><span style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }} /></div>
         </Tile>
-        <Tile icon="altitude" label="Altitude" value={fmt(alt.rangefinder_m ?? alt.relative_m, 2)} unit="m"
-          sub={`${alt.source || '—'} · EKF ${fmt(alt.relative_m, 2, ' m')}${stale(t?.ages?.range)}`} />
-        <Tile icon="speed" label="Speed" value={fmt(t?.speed?.ground_mps, 2)} unit="m/s"
-          sub={`vertical ${fmt(t?.speed?.vertical_mps, 2, ' m/s')}`} />
-        <Tile icon="gps" label="GPS" value={gps.fix_label || '—'} tone={gps.fix_type >= 3 ? 'ok' : gps.fix_type != null ? 'warn' : null}
-          sub={`${gps.satellites ?? '—'} sats${gps.lat != null ? ` · ${gps.lat.toFixed(6)}, ${gps.lon.toFixed(6)}` : ''}${stale(t?.ages?.gps)}`} />
+        <Tile icon="altitude" label={tr('Altitude')} value={fmt(alt.rangefinder_m ?? alt.relative_m, 2)} unit="m"
+          sub={`${alt.source ? tr(alt.source) : '—'} · EKF ${fmt(alt.relative_m, 2, ' m')}${stale(t?.ages?.range)}`} />
+        <Tile icon="speed" label={tr('Speed')} value={fmt(t?.speed?.ground_mps, 2)} unit="m/s"
+          sub={tr('vertical {v}', { v: fmt(t?.speed?.vertical_mps, 2, ' m/s') })} />
+        <Tile icon="gps" label="GPS" value={gps.fix_label ? tr(gps.fix_label) : '—'} tone={gps.fix_type >= 3 ? 'ok' : gps.fix_type != null ? 'warn' : null}
+          sub={`${tr('{n} sats', { n: gps.satellites ?? '—' })}${gps.lat != null ? ` · ${gps.lat.toFixed(6)}, ${gps.lon.toFixed(6)}` : ''}${stale(t?.ages?.gps)}`} />
         <div className={`${styles.tile} ${styles.heading}`}>
-          <div className={styles.tileHead}><Icon name="heading" size={14} /> Heading</div>
+          <div className={styles.tileHead}><Icon name="heading" size={14} /> {tr('Heading')}</div>
           <Compass heading={t?.heading_deg} size={compact ? 104 : 124} />
           <div className={`${styles.headingValue} mono`}>
             {t?.heading_deg == null ? '---' : `${String(Math.round(t.heading_deg) % 360).padStart(3, '0')}°`}
           </div>
           <div className={styles.sub}>
-            roll {fmt(t?.attitude?.roll_deg, 1, '°')} · pitch {fmt(t?.attitude?.pitch_deg, 1, '°')}
+            {tr('roll')} {fmt(t?.attitude?.roll_deg, 1, '°')} · {tr('pitch')} {fmt(t?.attitude?.pitch_deg, 1, '°')}
           </div>
         </div>
-        <Tile icon="link" label="Connection" tone={connTone}
-          value={!wsUp ? 'OFFLINE' : t?.connected ? 'CONNECTED' : 'NO LINK'}
+        <Tile icon="link" label={tr('Connection')} tone={connTone}
+          value={!wsUp ? 'OFFLINE' : t?.connected ? tr('CONNECTED') : tr('NO LINK')}
           sub={[
-            !wsUp ? 'backend not reachable' : hb != null ? `heartbeat ${fmt(hb, 1, ' s')} ago` : 'no heartbeat yet',
+            !wsUp ? tr('backend not reachable') : hb != null ? tr('heartbeat {s} ago', { s: fmt(hb, 1, ' s') }) : tr('no heartbeat yet'),
             link.rx_packets_s ? `${link.rx_packets_s} pkt/s` : null,
             link.rssi != null ? `RSSI ${link.rssi}` : null,
-            link.mission_attached ? 'mission on link' : null,
+            link.mission_attached ? tr('mission on link') : null,
           ].filter(Boolean).join(' · ')} />
       </div>
       {t?.statustext?.length > 0 && (

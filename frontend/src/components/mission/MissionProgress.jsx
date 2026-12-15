@@ -3,7 +3,9 @@ import { useDrone } from '../../context/DroneContext'
 import Button from '../common/Button'
 import Icon from '../common/Icon'
 import Panel from '../common/Panel'
+import { trb } from '../../i18n/backend'
 import styles from './MissionProgress.module.css'
+import { tr } from '../../i18n'
 
 const STATUS = {
   idle: ['Idle', 'idle'], awaiting_approval: ['Awaiting approval', 'warn'], rejected: ['Rejected', 'idle'],
@@ -32,25 +34,25 @@ export default function MissionProgress() {
   const { mission, abort } = useDrone()
   const items = mission?.items || []
   const [label, tone] = STATUS[mission?.status] || STATUS.idle
-  const groups = [['ground', 'On the ground'], ['air', 'In the air']]
+  const groups = [['ground', tr('On the ground')], ['air', tr('In the air')]]
   const done = items.filter((i) => i.state === 'done').length
 
   return (
-    <Panel title="Mission" icon="mission"
-      actions={<span className={`${styles.status} ${styles[tone]}`}>{label}</span>}>
+    <Panel title={tr('Mission')} icon="mission"
+      actions={<span className={`${styles.status} ${styles[tone]}`}>{tr(label)}</span>}>
       {items.length === 0 ? (
         <div className={styles.empty}>
           <Icon name="mission" size={28} strokeWidth={1.4} />
-          <p>No mission yet.</p>
+          <p>{tr('No mission yet.')}</p>
         </div>
       ) : (
         <div className={styles.wrap}>
           <div className={styles.now}>
-            <span className={styles.nowLabel}>Now</span>
-            <strong>{mission.current_action}</strong>
+            <span className={styles.nowLabel}>{tr('Now')}</span>
+            <strong>{trb(mission.current_action)}</strong>
             <span className={styles.clock}><Elapsed start={mission.started} end={mission.ended} /></span>
           </div>
-          <div className={styles.progress} aria-label={`${done} of ${items.length} steps done`}>
+          <div className={styles.progress} aria-label={tr('{done} of {n} steps done', { done, n: items.length })}>
             <span style={{ width: `${(done / items.length) * 100}%` }} />
           </div>
           {groups.map(([g, title]) => (
@@ -60,7 +62,7 @@ export default function MissionProgress() {
                 {items.filter((i) => i.group === g).map((i) => (
                   <li key={i.id} className={styles[i.state]}>
                     <Check state={i.state} />
-                    <span>{i.label}</span>
+                    <span>{trb(i.label)}</span>
                   </li>
                 ))}
               </ul>
@@ -68,10 +70,10 @@ export default function MissionProgress() {
           ))}
           {RUNNING.includes(mission.status) && (
             <Button variant="secondary" icon="stop" onClick={abort} className={styles.stop}>
-              Stop mission (the stack lands)
+              {tr('Stop mission (the stack lands)')}
             </Button>
           )}
-          {mission.log_file && <p className={styles.file}>Flight log: <span className="mono">{mission.log_file.split('/').slice(-1)[0]}</span></p>}
+          {mission.log_file && <p className={styles.file}>{tr('Flight log:')} <span className="mono">{mission.log_file.split('/').slice(-1)[0]}</span></p>}
         </div>
       )}
     </Panel>

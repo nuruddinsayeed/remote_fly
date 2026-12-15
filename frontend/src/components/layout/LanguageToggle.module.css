@@ -1,0 +1,23 @@
+/* Only the flag: no frame, no background, so it reads as a flag and not as
+   another control competing with the arm switch beside it. */
+.btn {
+  display: grid; place-items: center;
+  width: 34px; height: 42px; flex: none;
+  padding: 0; border: 0; background: transparent;
+  cursor: pointer;
+}
+.flag {
+  display: block; width: 27px; height: 18px;
+  border-radius: 3px; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line-2);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.flag svg { display: block; width: 100%; height: 100%; }
+.btn:hover .flag { transform: scale(1.08); box-shadow: 0 0 0 1px var(--accent); }
+.btn:focus-visible { outline: none; }
+.btn:focus-visible .flag { box-shadow: 0 0 0 2px var(--accent); }
+.btn:active .flag { transform: scale(0.96); }
+@media (max-width: 430px) {
+  .btn { width: 28px; }
+  .flag { width: 24px; height: 16px; }
+}

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useDrone } from '../../context/DroneContext'
 import Icon from '../common/Icon'
 import styles from './LandingBanner.module.css'
+import { tr } from '../../i18n'
 
 const CONFIRM_MS = 4000
 
@@ -60,31 +61,31 @@ export default function LandingBanner() {
     timer.current = setTimeout(() => setConfirming(false), CONFIRM_MS)
   }
 
-  const holds = target === 'ALT_HOLD' ? 'holds altitude' : 'holds position and altitude'
+  const holds = target === 'ALT_HOLD' ? tr('holds altitude') : tr('holds position and altitude')
   return (
     <div ref={ref} className={`${styles.banner} ${armed ? styles.air : styles.ground}`} role="alert">
       <span className={styles.icon}><Icon name={armed ? 'land' : 'warn'} size={20} strokeWidth={2.2} /></span>
       <div className={styles.text}>
-        <strong className={styles.title}>{armed ? 'Emergency landing' : 'On the ground, still in LAND'}</strong>
+        <strong className={styles.title}>{armed ? tr('Emergency landing') : tr('On the ground, still in LAND')}</strong>
         <span className={styles.detail}>
           {armed
             ? (confirming
-              ? `${target} ${holds} and takes the radio sticks. Centre the throttle stick, then confirm.`
-              : 'The drone is descending in LAND. The mission is stopped.')
-            : 'The drone is disarmed. LAND blocks arming: switch the mode back here or with the radio’s mode switch.'}
+              ? tr('{target} {holds} and takes the radio sticks. Centre the throttle stick, then confirm.', { target, holds })
+              : tr('The drone is descending in LAND. The mission is stopped.'))
+            : tr('The drone is disarmed. LAND blocks arming: switch the mode back here or with the radio’s mode switch.')}
         </span>
       </div>
       <div className={styles.actions}>
         <button type="button" className={`${styles.cancel} ${confirming ? styles.confirming : ''}`}
           onClick={click} disabled={busy}
-          title={armed ? `Switches the flight controller from LAND to ${target}; ALT_HOLD if ${target} is refused` : `Switches the flight controller from LAND to ${target}`}>
-          {busy ? 'Switching…'
-            : armed ? (confirming ? `Confirm: switch to ${target}` : 'Cancel landing')
-              : `Switch to ${target}`}
+          title={armed ? tr('Switches the flight controller from LAND to {target}; ALT_HOLD if {target} is refused', { target }) : tr('Switches the flight controller from LAND to {target}', { target })}>
+          {busy ? tr('Switching…')
+            : armed ? (confirming ? tr('Confirm: switch to {target}', { target }) : tr('Cancel landing'))
+              : tr('Switch to {target}', { target })}
         </button>
         {!armed && (
           <button type="button" className={styles.hide} onClick={() => setHidden(e.since)}
-            aria-label="Hide this message" title="Hide (the flight controller stays in LAND)">
+            aria-label={tr('Hide this message')} title={tr('Hide (the flight controller stays in LAND)')}>
             <Icon name="x" size={16} />
           </button>
         )}

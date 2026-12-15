@@ -3,6 +3,7 @@ import { useDrone } from '../../context/DroneContext'
 import { MISSION_ACTIVE } from '../../lib/status'
 import Icon from '../common/Icon'
 import styles from './ArmButton.module.css'
+import { tr } from '../../i18n'
 
 const CONFIRM_MS = 4000
 
@@ -38,18 +39,18 @@ export default function ArmButton() {
     setBusy(false)
   }
 
-  const label = !known ? 'NO LINK'
-    : busy ? (armed ? 'DISARMING…' : 'ARMING…')
-      : confirm ? (armed ? 'CONFIRM DISARM' : 'CONFIRM ARM')
-        : armed ? 'ARMED' : 'DISARMED'
-  const sub = !known ? 'state unknown'
-    : locked ? 'mission in control'
-      : confirm ? 'click again to send' : armed ? 'click to disarm' : 'click to arm'
+  const label = !known ? tr('NO LINK')
+    : busy ? (armed ? tr('DISARMING…') : tr('ARMING…'))
+      : confirm ? (armed ? tr('CONFIRM DISARM') : tr('CONFIRM ARM'))
+        : armed ? tr('ARMED') : tr('DISARMED')
+  const sub = !known ? tr('state unknown')
+    : locked ? tr('mission in control')
+      : confirm ? tr('click again to send') : armed ? tr('click to disarm') : tr('click to arm')
   const tone = !known ? styles.unknown : confirm ? styles.confirm : armed ? styles.armed : styles.disarmed
-  const title = !known ? 'No fresh heartbeat from the flight controller'
-    : locked ? 'A mission is running: the stack arms and disarms. Use Stop or Emergency Land.'
-      : armed ? 'Armed. Click, then click again within 4 s, to disarm (refused by the FC while flying).'
-        : 'Disarmed. Click, then click again within 4 s, to arm. Keep clear of the props.'
+  const title = !known ? tr('No fresh heartbeat from the flight controller')
+    : locked ? tr('A mission is running: the stack arms and disarms. Use Stop or Emergency Land.')
+      : armed ? tr('Armed. Click, then click again within 4 s, to disarm (refused by the FC while flying).')
+        : tr('Disarmed. Click, then click again within 4 s, to arm. Keep clear of the props.')
 
   return (
     <button type="button" onClick={click} disabled={!known || locked || busy}

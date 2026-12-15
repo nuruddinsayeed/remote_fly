@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDrone } from '../../context/DroneContext'
 import styles from './ParamsLine.module.css'
+import { tr } from '../../i18n'
 
 // The line along the top of the window while parameters are being read. Over
 // the radio that takes minutes, and it carries on while you are on another
@@ -32,7 +33,7 @@ export default function ParamsLine () {
   return (
     // keyed by the read, so a second one starts from the left rather than
     // running backwards from where the first one ended
-    <div key={paramRead?.started || 0} role="progressbar" aria-label="Reading parameters"
+    <div key={paramRead?.started || 0} role="progressbar" aria-label={tr('Reading parameters')}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={waiting ? undefined : Math.round(pct)}
       className={`${styles.line} ${reading ? '' : styles.leaving}`}>
       {waiting ? <span className={styles.search} />

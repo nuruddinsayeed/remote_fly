@@ -4,6 +4,7 @@ import { fromEuler, mul } from '../../lib/rotations'
 import { MODEL } from '../config/QuadPose'
 import q from '../config/QuadPose.module.css'
 import s from './LiveQuad.module.css'
+import { tr } from '../../i18n'
 
 // The drone as the flight controller says it is right now: the same model
 // the accelerometer calibration draws, turned by the reported roll, pitch and
@@ -150,8 +151,8 @@ export default function LiveQuad ({ attitude, view = 0, armed = false, dim = fal
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={`${s.svg} ${dim ? s.dim : ''}`} role="img"
       aria-label={attitude
-        ? `Drone attitude: roll ${attitude.roll_deg?.toFixed(0)}°, pitch ${attitude.pitch_deg?.toFixed(0)}°, heading ${Math.round(((attitude.yaw_deg % 360) + 360) % 360)}°`
-        : 'No attitude from the drone yet'}>
+        ? tr('Drone attitude: roll {r}°, pitch {p}°, heading {h}°', { r: attitude.roll_deg?.toFixed(0), p: attitude.pitch_deg?.toFixed(0), h: Math.round(((attitude.yaw_deg % 360) + 360) % 360) })
+        : tr('No attitude from the drone yet')}>
       <path className={s.floor} d={FLOOR.disc} />
       {FLOOR.rings.map((d, i) => <path key={i} className={s.ring} d={d} />)}
       {sc.spokes.map((x) => <path key={x.h} className={x.h % 90 ? s.spoke : s.spokeMain} d={x.d} />)}

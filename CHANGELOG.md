@@ -4,6 +4,29 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.1.0] - 2026-12-15
+
+Added
+
+- Missions can look for any object with drone_agent 0.42 or later: an
+  instruction may name a backpack, a drone or anything else, not only the
+  classes in Setup. Older stacks plan from the fixed list as before.
+- Setup → Mission: *A plan may look for* chooses between any object and only
+  the classes above (how planning worked before 0.42).
+- **Mission with camera** on the Flight tab: ready-made missions that find a
+  person, a drone, a chair, a backpack, a bottle or a laptop and land 1.5 m
+  away. No LLM is needed; the stack checks each plan and it waits for your
+  approval like any other.
+
+Changed
+
+- Setup's *Classes* field is now *Always look for*: what the camera looks for
+  in every mission, besides whatever the plan names. An approved plan is
+  flown with the class list it was planned with.
+- The Flight tab is quieter: the Mission planner and Quick missions lost
+  their explanations (the buttons' tooltips keep them), and the review header
+  of a ready-made plan just says "no LLM".
+
 ## [1.0.2] - 2026-12-13
 
 Added

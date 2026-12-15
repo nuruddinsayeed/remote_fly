@@ -11,6 +11,7 @@ import StaleBanner from '../components/params/StaleBanner'
 import { badEdits, fmtValue, stagedChanges } from '../components/params/paramlib'
 import { MISSION_ACTIVE } from '../lib/status'
 import styles from './Views.module.css'
+import { tr } from '../i18n'
 
 const CHANGED = '\u0000changed'
 
@@ -39,7 +40,7 @@ export default function ParamsView() {
   const params = table?.params || []
 
   const load = useCallback(async () => {
-    try { setTable(await api.params()) } catch (e) { notify(`Parameters: ${e.message}`, 'error', 8000) }
+    try { setTable(await api.params()) } catch (e) { notify(tr('Parameters: {why}', { why: e.message }), 'error', 8000) }
   }, [notify])
   useEffect(() => { load() }, [load])
 
@@ -149,19 +150,19 @@ export default function ParamsView() {
       // writing an enable-style parameter changes which parameters exist; the
       // backend checks the count and the banner offers the re-read
       const grew = res.table?.changed
-        ? ` The flight controller now reports ${res.table.after} parameters, not ${res.table.before} — read the list again.`
+        ? tr(' The flight controller now reports {after} parameters, not {before} — read the list again.', { after: res.table.after, before: res.table.before })
         : ''
       if (!refused.length) {
         const reboot = (res.results || []).filter((r) => r.reboot).length
-        notify(`${res.written} parameter${res.written === 1 ? '' : 's'} written and read back from the flight controller.`
-          + (reboot ? ` ${reboot} of them take effect after a reboot — use REBOOT in the top bar.` : '')
+        notify((res.written === 1 ? tr('1 parameter written and read back from the flight controller.') : tr('{n} parameters written and read back from the flight controller.', { n: res.written }))
+          + (reboot ? tr(' {n} of them take effect after a reboot — use REBOOT in the top bar.', { n: reboot }) : '')
           + grew, grew ? 'warn' : 'ok', grew || reboot ? 11000 : 7000)
       } else {
-        notify(`${res.written} of ${res.asked} written. ${refused.length} not written; each row says why.`, 'error', 14000)
+        notify(tr('{n} of {asked} written. {bad} not written; each row says why.', { n: res.written, asked: res.asked, bad: refused.length }), 'error', 14000)
       }
       await load()
     } catch (e) {
-      notify(`Nothing was written: ${e.message}`, 'error', 12000)
+      notify(tr('Nothing was written: {why}', { why: e.message }), 'error', 12000)
     } finally {
       setWriting(false)
     }

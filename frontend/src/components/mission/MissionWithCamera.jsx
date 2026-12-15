@@ -5,7 +5,9 @@ import { MISSION_ACTIVE } from '../../lib/status'
 import Button from '../common/Button'
 import { Select } from '../common/Field'
 import Panel from '../common/Panel'
+import { trb } from '../../i18n/backend'
 import styles from './QuickMissions.module.css'
+import { tr } from '../../i18n'
 
 // Fixed missions that use the camera. Plan shows the plan for review, as for
 // a typed instruction; nothing flies until it is approved.
@@ -22,21 +24,21 @@ export default function MissionWithCamera() {
   }, [reload])
 
   const q = list.find((x) => x.id === sel)
-  const why = !q ? '' : !q.available ? q.reason
-    : MISSION_ACTIVE.has(mission?.status) ? 'a mission is running' : ''
+  const why = !q ? '' : !q.available ? trb(q.reason)
+    : MISSION_ACTIVE.has(mission?.status) ? tr('a mission is running') : ''
   const go = async () => {
     try { await plan(q.label, q.id) } catch { /* the toast says why */ }
   }
 
   return (
-    <Panel title="Mission with camera" icon="camera">
+    <Panel title={tr('Mission with camera')} icon="camera">
       <div className={styles.row}>
-        <Select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Mission with camera"
-          options={[{ value: '', label: 'Choose a mission…' },
-            ...list.map((x) => ({ value: x.id, label: x.available ? x.label : `${x.label} (not available)` }))]} />
+        <Select value={sel} onChange={(e) => setSel(e.target.value)} aria-label={tr('Mission with camera')}
+          options={[{ value: '', label: tr('Choose a mission…') },
+            ...list.map((x) => ({ value: x.id, label: x.available ? trb(x.label) : tr('{label} (not available)', { label: trb(x.label) }) }))]} />
         <Button variant="primary" icon="send" onClick={go} disabled={!q || !!why || !!planning}
           loading={!!planning && planning.instruction === q?.label}
-          title={!q ? 'Choose a mission first' : why || 'Show the plan for approval'}>Plan</Button>
+          title={!q ? tr('Choose a mission first') : why || tr('Show the plan for approval')}>{tr('Plan|verb')}</Button>
       </div>
     </Panel>
   )

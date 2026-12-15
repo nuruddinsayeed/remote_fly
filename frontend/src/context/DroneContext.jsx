@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { pushAttitude } from '../lib/liveAttitude'
+import { tr } from '../i18n'
+import { trb } from '../i18n/backend'
 
 // One WebSocket carries everything live: telemetry (5 Hz), attitude as it
 // arrives (up to 50 Hz, kept out of React state: see lib/liveAttitude.js),
@@ -89,7 +91,7 @@ export function DroneProvider({ children }) {
   const saveSettings = useCallback(async (patch, quiet = false) => {
     const s = await api.saveSettings(patch)
     setSettings(s)
-    if (!quiet) notify('Settings saved', 'ok', 2500)
+    if (!quiet) notify(tr('Settings saved'), 'ok', 2500)
     refreshSystem()
     return s
   }, [notify, refreshSystem])
@@ -102,7 +104,7 @@ export function DroneProvider({ children }) {
       setMission(m)
       return m
     } catch (e) {
-      notify(`Planning failed: ${e.message}`, 'error', 8000)
+      notify(tr('Planning failed: {why}', { why: e.message }), 'error', 8000)
       throw e
     } finally {
       setPlanning(null)
@@ -121,19 +123,19 @@ export function DroneProvider({ children }) {
     }
   }, [notify])
 
-  const approve = useCallback((id) => act(() => api.approve(id), 'Plan approved: mission starting'), [act])
-  const reject = useCallback((id) => act(() => api.reject(id), 'Plan rejected'), [act])
-  const abort = useCallback(() => act(() => api.abort(), 'Stop sent: the stack is landing'), [act])
+  const approve = useCallback((id) => act(() => api.approve(id), tr('Plan approved: mission starting')), [act])
+  const reject = useCallback((id) => act(() => api.reject(id), tr('Plan rejected')), [act])
+  const abort = useCallback(() => act(() => api.abort(), tr('Stop sent: the stack is landing')), [act])
 
   const emergencyLand = useCallback(async () => {
     try {
       const r = await api.emergencyLand()
-      if (r.skipped) notify('Nothing sent: the drone is disarmed on the ground and no mission is running.', 'info', 6000)
-      else if (r.confirmed) notify(`EMERGENCY LAND: flight controller in ${r.mode}`, 'warn', 8000)
-      else notify(`LAND sent but not confirmed: ${r.error || 'take over with the radio'}`, 'error', 12000)
+      if (r.skipped) notify(tr('Nothing sent: the drone is disarmed on the ground and no mission is running.'), 'info', 6000)
+      else if (r.confirmed) notify(tr('EMERGENCY LAND: flight controller in {mode}', { mode: r.mode }), 'warn', 8000)
+      else notify(tr('LAND sent but not confirmed: {why}', { why: r.error || tr('take over with the radio') }), 'error', 12000)
       return r
     } catch (e) {
-      notify(`EMERGENCY LAND FAILED: ${e.message}`, 'error', 15000)
+      notify(tr('EMERGENCY LAND FAILED: {why}', { why: e.message }), 'error', 15000)
       throw e
     }
   }, [notify])
@@ -141,7 +143,7 @@ export function DroneProvider({ children }) {
   const armDrone = useCallback(async () => {
     try {
       const r = await api.arm()
-      notify(r.switched ? `Armed (mode ${r.switched}). Keep clear of the props.` : 'Armed. Keep clear of the props.', 'warn', 6000)
+      notify(r.switched ? tr('Armed (mode {mode}). Keep clear of the props.', { mode: r.switched }) : tr('Armed. Keep clear of the props.'), 'warn', 6000)
       return r
     } catch (e) {
       notify(e.message, 'error', 10000)
@@ -152,7 +154,7 @@ export function DroneProvider({ children }) {
   const disarmDrone = useCallback(async () => {
     try {
       const r = await api.disarm()
-      notify('Disarmed', 'ok', 3000)
+      notify(tr('Disarmed'), 'ok', 3000)
       return r
     } catch (e) {
       notify(e.message, 'error', 10000)
@@ -163,10 +165,10 @@ export function DroneProvider({ children }) {
   const runQuick = useCallback(async (id, label) => {
     try {
       const r = await api.runQuick(id)
-      notify(`Quick mission started: ${label}`, 'ok', 3500)
+      notify(tr('Quick mission started: {label}', { label: trb(label) }), 'ok', 3500)
       return r
     } catch (e) {
-      notify(`Not started: ${e.message}`, 'error', 9000)
+      notify(tr('Not started: {why}', { why: trb(e.message) }), 'error', 9000)
       throw e
     }
   }, [notify])
@@ -176,14 +178,14 @@ export function DroneProvider({ children }) {
       const r = await api.cancelLanding()
       if (r.confirmed) {
         notify(r.armed
-          ? `Landing cancelled: flight controller in ${r.mode}. Fly it with the radio; the mission stays stopped.`
-          : `Flight controller back in ${r.mode}: it can be armed again.`, r.armed ? 'warn' : 'ok', 9000)
+          ? tr('Landing cancelled: flight controller in {mode}. Fly it with the radio; the mission stays stopped.', { mode: r.mode })
+          : tr('Flight controller back in {mode}: it can be armed again.', { mode: r.mode }), r.armed ? 'warn' : 'ok', 9000)
       } else {
-        notify(`Still in LAND: ${r.error || 'mode change not confirmed'}. Use the radio's mode switch.`, 'error', 12000)
+        notify(tr("Still in LAND: {why}. Use the radio's mode switch.", { why: r.error || tr('mode change not confirmed') }), 'error', 12000)
       }
       return r
     } catch (e) {
-      notify(`Cancel failed: ${e.message}`, 'error', 12000)
+      notify(tr('Cancel failed: {why}', { why: e.message }), 'error', 12000)
       throw e
     }
   }, [notify])

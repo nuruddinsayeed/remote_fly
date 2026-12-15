@@ -3,6 +3,7 @@ import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import StatusPill from '../common/StatusPill'
 import styles from './Params.module.css'
+import { tr } from '../../i18n'
 
 // What the aircraft is, whether its table has been read, and whether a write
 // would be accepted. The read is the slow part -- the whole table comes down
@@ -62,7 +63,7 @@ export default function ParamsStatus({ progress, writable, count, telemetry, mis
           between flights.
         </p>
       ) : !writable?.ok && count > 0 && !reading ? (
-        <p className={styles.note}><Icon name="warn" size={14} /> {writable?.why}</p>
+        <p className={styles.note}><Icon name="warn" size={14} /> {tr(writable?.why)}</p>
       ) : null}
     </Panel>
   )

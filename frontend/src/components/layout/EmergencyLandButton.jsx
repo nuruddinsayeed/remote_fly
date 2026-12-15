@@ -3,6 +3,7 @@ import { useDrone } from '../../context/DroneContext'
 import { noLinkIdle, onGroundIdle } from '../../lib/status'
 import Icon from '../common/Icon'
 import styles from './EmergencyLandButton.module.css'
+import { tr } from '../../i18n'
 
 // One press sends LAND straight to the flight controller (POST
 // /api/emergency/land). It never goes through the LLM or the planner, and it
@@ -39,19 +40,19 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
   // the label follows the telemetry, so a cancelled landing reads normal again
   const mode = telemetry?.mode
   useEffect(() => {
-    if (state === 'sent' && mode === 'LAND') { clearTimeout(timer.current); setState('idle') }
+    if (state === 'sent' && mode === tr('LAND')) { clearTimeout(timer.current); setState('idle') }
   }, [state, mode])
 
   // LANDING only while the drone is armed: a disarmed FC left in LAND is on
   // the ground, and the banner under the top bar offers to switch it back.
-  const landing = !!telemetry?.armed && mode === 'LAND'
-  const label = state === 'sending' ? 'SENDING LAND…'
-    : state === 'failed' ? 'NOT CONFIRMED: USE RADIO'
-      : state === 'skipped' ? 'ON THE GROUND'
-        : landing ? 'LANDING'
-          : state === 'sent' ? 'LAND SENT'
-            : 'EMERGENCY LAND'
-  const short = state === 'sending' ? '…' : state === 'failed' ? 'RADIO!' : landing ? 'LANDING' : 'LAND'
+  const landing = !!telemetry?.armed && mode === tr('LAND')
+  const label = state === 'sending' ? tr('SENDING LAND…')
+    : state === 'failed' ? tr('NOT CONFIRMED: USE RADIO')
+      : state === 'skipped' ? tr('ON THE GROUND')
+        : landing ? tr('LANDING')
+          : state === 'sent' ? tr('LAND SENT')
+            : tr('EMERGENCY LAND')
+  const short = state === 'sending' ? '…' : state === 'failed' ? tr('RADIO!') : landing ? tr('LANDING') : tr('LAND')
   const disabled = idle || state === 'sending'
 
   return (
@@ -60,16 +61,16 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
       onClick={press}
       disabled={disabled}
       className={`${styles.btn} ${compact ? styles.compact : ''} ${nav ? styles.nav : ''} ${idle ? styles.off : ''} ${quiet ? styles.quiet : ''} ${state === 'failed' ? styles.failed : ''} ${landing ? styles.landing : ''}`}
-      aria-label={idle ? 'Emergency landing (disabled: the drone is disarmed on the ground)' : 'Emergency landing: sends LAND directly to the flight controller'}
+      aria-label={idle ? tr('Emergency landing (disabled: the drone is disarmed on the ground)') : tr('Emergency landing: sends LAND directly to the flight controller')}
       title={idle
-        ? 'The drone is disarmed on the ground and no mission is running: nothing to land.'
-        : 'Sends LAND directly to the flight controller. No LLM involved.'}
+        ? tr('The drone is disarmed on the ground and no mission is running: nothing to land.')
+        : tr('Sends LAND directly to the flight controller. No LLM involved.')}
     >
       <Icon name="land" size={nav ? 18 : compact ? 18 : 22} strokeWidth={2.4} />
       <span className={styles.text}>
         <span>{nav ? short : label}</span>
-        {!nav && !compact && idle && <small>drone disarmed: nothing to land</small>}
-        {!nav && !compact && quiet && <small>no link to the drone</small>}
+        {!nav && !compact && idle && <small>{tr('drone disarmed: nothing to land')}</small>}
+        {!nav && !compact && quiet && <small>{tr('no link to the drone')}</small>}
       </span>
     </button>
   )

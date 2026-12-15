@@ -4,6 +4,7 @@ import { useDrone } from '../../context/DroneContext'
 import { MISSION_ACTIVE } from '../../lib/status'
 import Icon from '../common/Icon'
 import styles from './RebootButton.module.css'
+import { tr } from '../../i18n'
 
 const CONFIRM_MS = 4000
 const BACK_BY_S = 30        // how long to wait for the board before giving up
@@ -41,13 +42,13 @@ export default function RebootButton() {
     if (phase !== 'waiting') return undefined
     if (connected && Date.now() - since.current > 2500) {
       setPhase(null)
-      notify('The flight controller is back up. Read the parameters again.', 'ok', 9000)
+      notify(tr('The flight controller is back up. Read the parameters again.'), 'ok', 9000)
       return undefined
     }
     const id = setTimeout(() => {
       if (Date.now() - since.current > BACK_BY_S * 1000) {
         setPhase(null)
-        notify(`No heartbeat ${BACK_BY_S} s after the reboot. Check power and the radio.`,
+        notify(tr('No heartbeat {s} s after the reboot. Check power and the radio.', { s: BACK_BY_S }),
           'error', 12000)
       }
     }, 1000)
@@ -68,7 +69,7 @@ export default function RebootButton() {
       await api.reboot()
       since.current = Date.now()
       setPhase('waiting')
-      notify('Rebooting. The link drops for a few seconds.', 'warn', 7000)
+      notify(tr('Rebooting. The link drops for a few seconds.'), 'warn', 7000)
     } catch (e) {
       setPhase(null)
       notify(e.message, 'error', 10000)
@@ -76,15 +77,15 @@ export default function RebootButton() {
   }
 
   const disabled = armed || locked || !!phase
-  const label = phase === 'waiting' ? 'REBOOTING' : confirm ? 'CONFIRM' : 'REBOOT'
-  const sub = armed ? 'disarm first'
-    : locked ? 'mission running'
-      : phase === 'waiting' ? 'waiting for the board'
-        : confirm ? 'click again' : 'flight controller'
-  const title = armed ? 'Armed. Disarm before rebooting the flight controller.'
-    : locked ? 'A mission is running. Stop it first.'
-      : 'Restart the flight controller, so parameters marked REBOOT take effect. '
-        + 'Click, then click again within 4 s.'
+  const label = phase === 'waiting' ? tr('REBOOTING') : confirm ? tr('CONFIRM') : tr('REBOOT')
+  const sub = armed ? tr('disarm first')
+    : locked ? tr('mission running')
+      : phase === 'waiting' ? tr('waiting for the board')
+        : confirm ? tr('click again') : tr('flight controller')
+  const title = armed ? tr('Armed. Disarm before rebooting the flight controller.')
+    : locked ? tr('A mission is running. Stop it first.')
+      : tr('Restart the flight controller, so parameters marked REBOOT take effect. ')
+        + tr('Click, then click again within 4 s.')
 
   return (
     <button type="button" onClick={click} disabled={disabled} title={title}

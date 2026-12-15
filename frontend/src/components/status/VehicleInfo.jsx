@@ -1,13 +1,14 @@
 import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import s from './Status.module.css'
+import { tr } from '../../i18n'
 
 // What the drone reports about itself, grouped the way you check it before a
 // flight: power, the radio link, position, and the board.
 
 const fmt = (v, d = 1, unit = '') => (v == null || Number.isNaN(v) ? '—' : `${Number(v).toFixed(d)}${unit}`)
 // "· 14 s old" once a value stops arriving (a mission mutes some messages)
-const old = (age) => (age != null && age > 3 ? `${Math.round(age)} s old` : null)
+const old = (age) => (age != null && age > 3 ? tr('{s} s old', { s: Math.round(age) }) : null)
 
 function Group ({ icon, title, tone, aside, top, children }) {
   return (
@@ -36,10 +37,10 @@ export default function VehicleInfo ({ t, wsUp }) {
   const rssiPct = link.rssi != null ? Math.round((link.rssi / 255) * 100) : null
 
   return (
-    <Panel title="Vehicle" icon="drone" className={s.info}
-      actions={<span className={`${s.src} mono`}>{t?.source === 'sim' ? 'SIMULATOR' : 'MAVLINK'}</span>}>
+    <Panel title={tr('Vehicle')} icon="drone" className={s.info}
+      actions={<span className={`${s.src} mono`}>{t?.source === 'sim' ? tr('SIMULATOR') : 'MAVLINK'}</span>}>
       <div className={s.groups}>
-        <Group icon="battery" title="Battery" tone={battTone} aside={old(t?.ages?.battery)} top={(
+        <Group icon="battery" title={tr('Battery')} tone={battTone} aside={old(t?.ages?.battery)} top={(
           <>
             <div className={s.big}>
               <span className="mono">{fmt(b.voltage, 2)}</span><small>V</small>
@@ -48,37 +49,37 @@ export default function VehicleInfo ({ t, wsUp }) {
             <div className={s.bar}><span style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }} /></div>
           </>
         )}>
-          <Row k="Current" v={fmt(b.current, 1, ' A')} />
+          <Row k={tr('Current')} v={fmt(b.current, 1, ' A')} />
         </Group>
 
-        <Group icon="link" title="Radio link" tone={linkTone}>
+        <Group icon="link" title={tr('Radio link')} tone={linkTone}>
           <Row k="RSSI" v={rssiPct == null ? '—' : <>{rssiPct}%<small className={s.raw}> {link.rssi}/255</small></>} />
-          {link.remrssi != null && <Row k="Remote RSSI" v={`${Math.round((link.remrssi / 255) * 100)}%`} />}
-          {t?.rc?.rssi != null && <Row k="Receiver RSSI" v={`${t.rc.rssi}%`} />}
-          <Row k="Packets" v={`${fmt(link.rx_packets_s, 1)}/s`} />
-          <Row k="Heartbeat" v={!wsUp ? 'backend off' : hb != null ? `${fmt(hb, 1)} s ago` : t?.connected ? 'live' : 'none yet'} />
-          <Row k="Via" v={link.transport === 'serial' ? `wire ${link.device || ''}` : link.drone_addr || link.transport || '—'} />
+          {link.remrssi != null && <Row k={tr('Remote RSSI')} v={`${Math.round((link.remrssi / 255) * 100)}%`} />}
+          {t?.rc?.rssi != null && <Row k={tr('Receiver RSSI')} v={`${t.rc.rssi}%`} />}
+          <Row k={tr('Packets')} v={`${fmt(link.rx_packets_s, 1)}/s`} />
+          <Row k={tr('Heartbeat')} v={!wsUp ? tr('backend off') : hb != null ? tr('{s} s ago', { s: fmt(hb, 1) }) : t?.connected ? tr('live') : tr('none yet')} />
+          <Row k={tr('Via')} v={link.transport === 'serial' ? tr('wire {device}', { device: link.device || '' }) : link.drone_addr || link.transport || '—'} />
         </Group>
 
         <Group icon="gps" title="GPS" tone={gps.fix_type >= 3 ? 'ok' : gps.fix_type != null ? 'warn' : null} aside={old(t?.ages?.gps)}>
-          <Row k="Fix" v={gps.fix_label || '—'} mono={false} />
-          <Row k="Satellites" v={gps.satellites ?? '—'} />
+          <Row k={tr('Fix')} v={gps.fix_label ? tr(gps.fix_label) : '—'} mono={false} />
+          <Row k={tr('Satellites')} v={gps.satellites ?? '—'} />
           <Row k="HDOP" v={fmt(gps.hdop, 2)} />
-          <Row k="Position" v={gps.lat != null ? `${gps.lat.toFixed(6)}, ${gps.lon.toFixed(6)}` : '—'} />
+          <Row k={tr('Position')} v={gps.lat != null ? `${gps.lat.toFixed(6)}, ${gps.lon.toFixed(6)}` : '—'} />
         </Group>
 
-        <Group icon="altitude" title="Flight">
-          <Row k="Height" v={`${fmt(alt.rangefinder_m ?? alt.relative_m, 2, ' m')}`} />
-          <Row k="EKF altitude" v={fmt(alt.relative_m, 2, ' m')} />
-          <Row k="Ground speed" v={fmt(t?.speed?.ground_mps, 2, ' m/s')} />
-          <Row k="Climb" v={fmt(t?.speed?.vertical_mps, 2, ' m/s')} />
+        <Group icon="altitude" title={tr('Flight')}>
+          <Row k={tr('Height')} v={`${fmt(alt.rangefinder_m ?? alt.relative_m, 2, ' m')}`} />
+          <Row k={tr('EKF altitude')} v={fmt(alt.relative_m, 2, ' m')} />
+          <Row k={tr('Ground speed')} v={fmt(t?.speed?.ground_mps, 2, ' m/s')} />
+          <Row k={tr('Climb')} v={fmt(t?.speed?.vertical_mps, 2, ' m/s')} />
         </Group>
 
-        <Group icon="wrench" title="Flight controller" tone={t?.armed ? 'armed' : null}>
-          <Row k="Board" v={fc.board || '—'} />
-          <Row k="Firmware" v={fc.version ? `${fc.vehicle || 'ArduPilot'} ${fc.version}` : '—'} mono={false} />
-          <Row k="Mode" v={t?.mode || '—'} />
-          <Row k="State" v={t?.connected ? (t.armed ? 'ARMED' : 'disarmed') : '—'} mono={false} />
+        <Group icon="wrench" title={tr('Flight controller')} tone={t?.armed ? 'armed' : null}>
+          <Row k={tr('Board')} v={fc.board || '—'} />
+          <Row k={tr('Firmware')} v={fc.version ? `${fc.vehicle || 'ArduPilot'} ${fc.version}` : '—'} mono={false} />
+          <Row k={tr('Mode')} v={t?.mode || '—'} />
+          <Row k={tr('State')} v={t?.connected ? (t.armed ? tr('ARMED') : tr('disarmed')) : '—'} mono={false} />
         </Group>
       </div>
     </Panel>

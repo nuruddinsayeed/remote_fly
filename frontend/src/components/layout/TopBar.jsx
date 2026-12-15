@@ -4,14 +4,17 @@ import StatusPill from '../common/StatusPill'
 import ArmButton from './ArmButton'
 import ConnectButton from './ConnectButton'
 import RebootButton from './RebootButton'
+import LanguageToggle from './LanguageToggle'
 import ThemeToggle from './ThemeToggle'
+import { missionWord } from '../../i18n/backend'
 import styles from './TopBar.module.css'
+import { tr } from '../../i18n'
 
 export const TABS = [
   { id: 'flight', label: 'Flight', icon: 'flight' },
   { id: 'status', label: 'Status', icon: 'drone' },
   { id: 'mission', label: 'Mission', icon: 'mission' },
-  { id: 'config', label: 'Configure', icon: 'wrench', full: 'Configure Flight Controller' },
+  { id: 'config', label: 'Configure', short: 'Configure|short', icon: 'wrench', full: 'Configure Flight Controller' },
   { id: 'params', label: 'Params', icon: 'sliders' },
   { id: 'logs', label: 'Logs', icon: 'log' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
@@ -19,7 +22,7 @@ export const TABS = [
 
 export default function TopBar({ tab, onTab }) {
   const { wsUp, telemetry: t, system, mission } = useDrone()
-  const link = !wsUp ? ['danger', 'BACKEND OFF'] : t?.connected ? ['ok', t.source === 'sim' ? 'SIM' : 'UP'] : ['danger', 'NO LINK']
+  const link = !wsUp ? ['danger', tr('BACKEND OFF')] : t?.connected ? ['ok', t.source === 'sim' ? 'SIM' : tr('UP')] : ['danger', tr('NO LINK')]
   const ms = mission?.status
   const missionTone = { running: 'accent', landing: 'accent', starting: 'accent', awaiting_approval: 'warn',
     emergency: 'danger', failed: 'danger', complete: 'ok' }[ms] || 'idle'
@@ -34,11 +37,11 @@ export default function TopBar({ tab, onTab }) {
         </div>
       </div>
 
-      <nav className={styles.tabs} aria-label="Views">
+      <nav className={styles.tabs} aria-label={tr('Views')}>
         {TABS.map((x) => (
           <button key={x.id} type="button" className={`${styles.tab} ${tab === x.id ? styles.active : ''}`}
             onClick={() => onTab(x.id)} aria-current={tab === x.id ? 'page' : undefined}>
-            {x.label}
+            {tr(x.label)}
           </button>
         ))}
       </nav>
@@ -55,11 +58,11 @@ export default function TopBar({ tab, onTab }) {
             </span>
           )}
         </span>
-        <StatusPill tone={link[0]} label="Link" value={link[1]} pulse={link[0] === 'danger'} />
-        <StatusPill tone={t?.armed ? 'accent' : 'idle'} label="Mode" value={t?.mode || '—'} />
-        <StatusPill tone={missionTone} label="Mission" value={(ms || 'idle').replace('_', ' ').toUpperCase()}
+        <StatusPill tone={link[0]} label={tr('Link')} value={link[1]} pulse={link[0] === 'danger'} />
+        <StatusPill tone={t?.armed ? 'accent' : 'idle'} label={tr('Mode')} value={t?.mode || '—'} />
+        <StatusPill tone={missionTone} label={tr('Mission')} value={missionWord(ms).toUpperCase()}
           pulse={ms === 'running'} />
-        {system?.sim && <StatusPill tone="warn" label="Simulator" />}
+        {system?.sim && <StatusPill tone="warn" label={tr('Simulator')} />}
       </div>
 
       {/* the emergency button is in each view (and in the bottom bar on narrow screens) */}
@@ -68,6 +71,7 @@ export default function TopBar({ tab, onTab }) {
         <ConnectButton />
         <RebootButton />
         <ArmButton />
+        <LanguageToggle />
       </div>
     </header>
   )

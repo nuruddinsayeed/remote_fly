@@ -72,21 +72,47 @@
    markup even when it is empty. */
 /* six tabs now, so the status row gives way sooner */
 /* The bar sheds its least load-bearing pill first and the live state last.
+   Moved up about 50px again for the language flag at the right-hand end.
    The thresholds moved up a step when the type grew and the theme toggle
    arrived: between them they ask for about 140px more than before, and a bar
    that clips "MODE STABILIZE" to "MOD" is worse than one that drops a pill
    the operator can still read on the Flight view. */
-@media (max-width: 1900px) {
+@media (max-width: 2050px) {
   .status > :nth-child(4) { display: none; }      /* mission */
 }
-@media (max-width: 1700px) {
-  .status > :nth-child(3) { display: none; }      /* mode */
-}
-@media (max-width: 1450px) {
+@media (max-width: 1910px) {
   .fc { display: none; }                          /* board and firmware */
 }
-@media (max-width: 1300px) {
+@media (max-width: 1670px) {
+  .status > :nth-child(3) { display: none; }      /* mode */
+}
+@media (max-width: 1500px) {
+  .brandText span { display: none; }              /* "Mission Control" */
+}
+@media (max-width: 1400px) {
   .tab { padding: 0 10px; }          /* the last stretch before the tabs leave */
+}
+@media (max-width: 1380px) {
+  .brandText { display: none; }      /* the logo alone (its tooltip names the app) */
+}
+/* German tab names are longer (Konfigurieren, Parameter): each step comes
+   sooner, and the tabs pack tighter */
+@media (max-width: 2090px) {
+  :global(html[lang="de"]) .status > :nth-child(4) { display: none; }
+}
+@media (max-width: 1950px) {
+  :global(html[lang="de"]) .fc { display: none; }
+}
+@media (max-width: 1710px) {
+  :global(html[lang="de"]) .status > :nth-child(3) { display: none; }
+}
+@media (max-width: 1540px) {
+  :global(html[lang="de"]) .brandText span { display: none; }
+  :global(html[lang="de"]) .tab { padding: 0 10px; }
+}
+@media (max-width: 1420px) {
+  :global(html[lang="de"]) .brandText { display: none; }
+  :global(html[lang="de"]) .tab { padding: 0 8px; }
 }
 @media (max-width: 1200px) {
   .tabs { display: none; }           /* the bottom bar takes over: tabs + LAND */
@@ -98,4 +124,12 @@
   .status > :not(:nth-child(2)) { display: none; }   /* the link, and no more */
   .brandText span { display: none; }
   .bar { gap: 10px; padding: 0 12px; }
+}
+@media (max-width: 430px) {
+  .arm { gap: 5px; }                 /* phones: the flag needs the room */
+  .status > :nth-child(2) > :nth-child(2) { display: none; }   /* the dot and SIM / UP, without "Link" */
+}
+@media (max-width: 380px) {
+  .bar { gap: 6px; padding: 0 8px; }
+  .arm { gap: 3px; }
 }

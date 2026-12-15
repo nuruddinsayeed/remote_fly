@@ -1,4 +1,5 @@
 import styles from './Compass.module.css'
+import { tr } from '../../i18n'
 
 // Heading dial: the card turns, the lubber line stays at the top.
 // live: the heading comes fast enough to need no easing of its own.
@@ -10,10 +11,10 @@ export default function Compass({ heading, size = 132, live = false }) {
     marks.push(<line key={a} x1="50" y1={major ? 6 : 8} x2="50" y2="12" transform={`rotate(${a} 50 50)`}
       className={major ? styles.major : styles.minor} />)
   }
-  const cardinals = [['N', 0], ['E', 90], ['S', 180], ['W', 270]]
+  const cardinals = [['N', 0], [tr('E'), 90], ['S', 180], ['W', 270]]
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" className={styles.dial} role="img"
-      aria-label={`Heading ${heading == null ? 'unknown' : Math.round(h)} degrees`}>
+      aria-label={tr('Heading {deg} degrees', { deg: heading == null ? tr('unknown') : Math.round(h) })}>
       <circle cx="50" cy="50" r="46" className={styles.ring} />
       <g transform={`rotate(${-h} 50 50)`} className={live ? undefined : styles.card}>
         {marks}

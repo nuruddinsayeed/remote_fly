@@ -12,6 +12,7 @@ import MissionView from './views/MissionView'
 import ParamsView from './views/ParamsView'
 import SetupView from './views/SetupView'
 import StatusView from './views/StatusView'
+import { useLang } from './i18n'
 import styles from './App.module.css'
 
 const VIEWS = {
@@ -37,6 +38,8 @@ function useHashTab() {
 
 export default function App() {
   const [tab, setTab] = useHashTab()
+  // a new language re-renders the whole tree (tr() is read while rendering)
+  useLang()
   const View = VIEWS[tab]
   return (
     <DroneProvider>

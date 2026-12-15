@@ -12,6 +12,7 @@ import VehicleInfo from '../components/status/VehicleInfo'
 import s from '../components/status/Status.module.css'
 import { liveAttitude, useLiveAttitude } from '../lib/liveAttitude'
 import styles from './Views.module.css'
+import { tr } from '../i18n'
 
 // The drone at a glance, before and during a flight: how it is sitting or
 // flying right now, what its sensors report, power, link and position, and
@@ -39,10 +40,10 @@ function useFront () {
 function Readout ({ fallback }) {
   const a = useLiveAttitude(fallback, 10)
   return (
-    <dl className={s.readout} aria-label="Attitude">
-      <dt>Heading</dt><dd className="mono">{hdg(a?.yaw_deg)}</dd>
-      <dt>Pitch</dt><dd className="mono">{deg(a?.pitch_deg)}</dd>
-      <dt>Roll</dt><dd className="mono">{deg(a?.roll_deg)}</dd>
+    <dl className={s.readout} aria-label={tr('Attitude')}>
+      <dt>{tr('Heading')}</dt><dd className="mono">{hdg(a?.yaw_deg)}</dd>
+      <dt>{tr('Pitch')}</dt><dd className="mono">{deg(a?.pitch_deg)}</dd>
+      <dt>{tr('Roll')}</dt><dd className="mono">{deg(a?.roll_deg)}</dd>
     </dl>
   )
 }
@@ -63,20 +64,20 @@ function Attitude ({ t }) {
   const attitude = has ? { ...a, yaw_deg: yaw } : null
 
   return (
-    <Panel title="Attitude" icon="drone" className={s.attitude}
+    <Panel title={tr('Attitude')} icon="drone" className={s.attitude}
       actions={(
         <span className={s.front}>
-          <span className={s.offset}>front {off}°</span>
+          <span className={s.offset}>{tr('front {deg}°', { deg: off })}</span>
           {off !== 0 && (
             <button type="button" className={s.iconBtn} onClick={() => setFront(0)}
-              title="Back to north away from you" aria-label="Back to north away from you">
+              title={tr('Back to north away from you')} aria-label={tr('Back to north away from you')}>
               <Icon name="undo" size={14} />
             </button>
           )}
           <Button size="sm" variant="secondary" icon="refresh" disabled={yaw == null}
             onClick={() => setFront(Math.round(liveAttitude()?.yaw_deg ?? yaw))}
-            title="Turn the view so the drone's nose points away from you. Only the picture changes.">
-            Reset front
+            title={tr("Turn the view so the drone's nose points away from you. Only the picture changes.")}>
+            {tr('Reset front')}
           </Button>
         </span>
       )}>
@@ -85,9 +86,9 @@ function Attitude ({ t }) {
           armed={!!t?.armed} dim={!has || !t?.connected} />
         <Readout fallback={attitude} />
         <Dial fallback={attitude} />
-        {t?.armed ? <span className={`${s.badge} ${s.badgeArmed}`}><Icon name="fan" size={13} /> Armed</span>
-          : stale ? <span className={`${s.badge} ${s.badgeWarn}`}>{Math.round(age)} s old</span>
-            : !has ? <span className={s.badge}>{t?.connected ? 'Waiting for attitude' : 'No drone'}</span> : null}
+        {t?.armed ? <span className={`${s.badge} ${s.badgeArmed}`}><Icon name="fan" size={13} /> {tr('Armed')}</span>
+          : stale ? <span className={`${s.badge} ${s.badgeWarn}`}>{tr('{s} s old', { s: Math.round(age) })}</span>
+            : !has ? <span className={s.badge}>{t?.connected ? tr('Waiting for attitude') : tr('No drone')}</span> : null}
       </div>
     </Panel>
   )

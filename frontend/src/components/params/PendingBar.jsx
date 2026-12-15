@@ -2,6 +2,7 @@ import Button from '../common/Button'
 import Icon from '../common/Icon'
 import styles from './Params.module.css'
 import { fmtValue } from './paramlib'
+import { tr } from '../../i18n'
 
 // Nothing reaches the flight controller from one click. The first opens the
 // list of what would change; the second writes it. That is the same shape as
@@ -58,7 +59,7 @@ export default function PendingBar({ changes, bad, writable, writing, confirm, o
               </span>
             </>
           )}
-          {blocked && !bad && <span className={styles.bad}> · {writable?.why}</span>}
+          {blocked && !bad && <span className={styles.bad}> · {tr(writable?.why)}</span>}
         </div>
 
         <div className={styles.pendingBtns}>
