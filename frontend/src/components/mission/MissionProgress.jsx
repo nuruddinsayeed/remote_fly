@@ -41,7 +41,7 @@ export default function MissionProgress() {
       {items.length === 0 ? (
         <div className={styles.empty}>
           <Icon name="mission" size={28} strokeWidth={1.4} />
-          <p>No mission yet. Describe a task in the planner; the checklist appears once a plan exists.</p>
+          <p>No mission yet.</p>
         </div>
       ) : (
         <div className={styles.wrap}>

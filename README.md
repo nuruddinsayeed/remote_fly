@@ -24,6 +24,8 @@ watch the flight with live FPV video, telemetry and logs.
   them"* → plan → approve → fly. Nothing flies until you approve the plan.
 - **Quick missions.** Arm check, hover, hover and turn, with no LLM or camera
   needed.
+- **Missions with camera.** Find a person, a drone, a chair and more, and land
+  1.5 m away. Ready-made plans, no LLM; you approve them like any plan.
 - **The drone at a glance.** A live 3D view of how the drone is sitting or
   flying, which of its sensors are fitted and healthy, battery, radio link,
   GPS and the log, on one screen.

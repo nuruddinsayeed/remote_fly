@@ -117,24 +117,62 @@ def plan(instruction: str) -> Dict[str, Any]:
             json_mode=bool(llm_cfg.get("json_mode")),
             max_tokens=int(llm_cfg.get("max_tokens", 4096)),
             no_think=bool(llm_cfg.get("no_think")))
-        classes = _classes(m)
-        if agent.open_vocabulary(planner_mod) and not (m.get("only_classes") and classes):
-            # drone_agent 0.42+: the plan may name any object; Setup's classes
-            # are what the camera looks for anyway
-            planner = planner_mod.Planner(llm, catalogue(), float(m["alt_max"]),
-                                          always=classes or [])
-        else:
-            # a fixed list, and the plan may name nothing else (before 0.42,
-            # or Setup's "only these")
-            planner = planner_mod.Planner(llm, catalogue(), float(m["alt_max"]), classes)
         try:
-            res = planner.plan(instruction).to_log()
+            res = _planner(planner_mod, catalogue, llm, m).plan(instruction).to_log()
         except planner_mod.LLMError as e:
             if SIM:
                 res = _sim_plan(instruction)
                 res["note"] = f"LLM unreachable ({e}); simulator plan shown"
             else:
                 raise RuntimeError(str(e))
+    return _keep(res, m)
+
+
+def _planner(planner_mod: Any, catalogue: Any, llm: Any, m: Dict[str, Any]) -> Any:
+    classes = _classes(m)
+    if agent.open_vocabulary(planner_mod) and not (m.get("only_classes") and classes):
+        # drone_agent 0.42+: the plan may name any object; Setup's classes
+        # are what the camera looks for anyway
+        return planner_mod.Planner(llm, catalogue(), float(m["alt_max"]),
+                                   always=classes or [])
+    # a fixed list, and the plan may name nothing else (before 0.42,
+    # or Setup's "only these")
+    return planner_mod.Planner(llm, catalogue(), float(m["alt_max"]), classes)
+
+
+class _FixedReply:
+    """Stands in for the model with a reply written in advance, so the
+    stack's planner checks it exactly as it checks a model's."""
+
+    def __init__(self, reply: str, label: str) -> None:
+        self.reply, self.model = reply, label
+        self.max_tokens, self.last_finish, self.last_usage = None, "stop", {}
+
+    def chat(self, messages: List[Dict[str, str]]) -> str:
+        return self.reply
+
+
+def plan_fixed(instruction: str, understood: str, steps: List[Dict[str, Any]],
+               label: str) -> Dict[str, Any]:
+    """A plan written in advance (camera missions), checked by the stack's
+    planner like a model's reply and then waiting for approval like one."""
+    m = SETTINGS.get()["mission"]
+    reply = json.dumps({"understood": understood, "steps": steps, "cannot_do": ""})
+    planner_mod, catalogue, msg = agent.load()
+    if planner_mod is None:
+        if not SIM:
+            raise RuntimeError(msg)
+        res = {"instruction": instruction, "ok": True, "steps": steps,
+               "understood": understood, "cannot_do": "", "errors": [],
+               "latency_s": 0.0, "est_duration_s": 45.0}
+    else:
+        res = _planner(planner_mod, catalogue, _FixedReply(reply, label), m).plan(instruction).to_log()
+    # a failed check would be repaired with the same reply: one try is the truth
+    res.update(attempts=1, raw=[reply], model=label, llm_label=label)
+    return _keep(res, m)
+
+
+def _keep(res: Dict[str, Any], m: Dict[str, Any]) -> Dict[str, Any]:
     pid = uuid.uuid4().hex[:12]
     targets = sorted({st["params"].get("target_class") for st in res.get("steps", [])
                       if st["params"].get("target_class")})

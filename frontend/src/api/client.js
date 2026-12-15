@@ -78,6 +78,10 @@ export const api = {
   quickMissions: () => request('GET', '/api/quick'),
   runQuick: (id) => request('POST', `/api/quick/${encodeURIComponent(id)}`),
 
+  // camera missions: fixed plans that wait for approval like any plan
+  cameraMissions: () => request('GET', '/api/camera-missions'),
+  planCameraMission: (id) => request('POST', `/api/camera-missions/${encodeURIComponent(id)}`),
+
   // flight-controller parameters (Params). Reading and writing both wait for
   // the aircraft to be idle: the backend refuses them during a mission.
   params: () => request('GET', '/api/params'),

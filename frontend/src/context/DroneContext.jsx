@@ -94,10 +94,11 @@ export function DroneProvider({ children }) {
     return s
   }, [notify, refreshSystem])
 
-  const plan = useCallback(async (instruction) => {
+  // cameraMission: the id of a fixed camera mission, planned without a model
+  const plan = useCallback(async (instruction, cameraMission) => {
     setPlanning({ instruction, started: Date.now() / 1000 })
     try {
-      const m = await api.plan(instruction)
+      const m = cameraMission ? await api.planCameraMission(cameraMission) : await api.plan(instruction)
       setMission(m)
       return m
     } catch (e) {

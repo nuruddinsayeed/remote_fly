@@ -48,6 +48,8 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | GET | `/api/camcal/view/{i}.jpg` · `/api/camcal/board.pdf?paper=&cols=&rows=&square_mm=` | A captured view · the printable board |
 | GET | `/api/quick` | Quick missions and whether each is available |
 | POST | `/api/quick/{id}` | Start one (409 with the reason if it cannot) |
+| GET | `/api/camera-missions` | Missions with camera (find an object, land 1.5 m away) and whether each is available |
+| POST | `/api/camera-missions/{id}` | Plan one without a model: the stack's planner checks it and it waits for approval like any plan (409 with the reason if it cannot) |
 | GET | `/api/telemetry` | Latest telemetry. `sensors` is what SYS_STATUS says of each sensor and subsystem (`present`, `enabled`, `healthy`; `null` until the first one); `ages` is how many seconds old each part is (`ages.sys` for `sensors`) |
 | GET | `/api/link` | How the drone is reached now, the backend's serial ports, and the baud list |
 | POST | `/api/link/serial` | Use a wire: `device` plus optional `baud` (default 921600). 404 if the path is not there, 502 with the reason if it will not open |
@@ -98,6 +100,7 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 | Flight-controller log list, download with gap-filling, erase | `app/logs.py` |
 | Drone profiles and calibration files | `app/drones.py` |
 | Quick missions | `app/quick.py` |
+| Missions with camera | `app/camera_missions.py`, `llm.plan_fixed` |
 | Mission execution and progress | `app/mission.py`, `mission_runner.py` |
 | Speech to text | `app/voice.py` |
 | Settings and `DRONE_SIM` | `app/settings.py` |

@@ -47,7 +47,7 @@ export default function MissionPlanner({ compact = false }) {
             className={styles.input}
             rows={compact ? 3 : 4}
             value={text}
-            placeholder="Tell the drone what to do, in plain English…"
+            placeholder="What should the drone do?"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e) }}
             disabled={busy}
@@ -62,34 +62,35 @@ export default function MissionPlanner({ compact = false }) {
             className={`${styles.mic} ${voice.recording ? styles.rec : ''}`}
             onClick={voice.recording ? voice.stop : voice.start}
             disabled={!voice.available || voice.busy || busy}
-            title={voice.available ? `Speak the instruction (${voice.engine})` : 'No speech recognition available'}
+            title={!voice.available ? 'No speech recognition available'
+              : voice.engine === 'browser'
+                ? 'Speak the instruction (browser speech: audio may go to an online service; Whisper on the backend keeps it local, Setup › Voice)'
+                : `Speak the instruction (${voice.engine})`}
             aria-pressed={voice.recording}
           >
             {voice.busy ? <span className={styles.spin} /> : <Icon name={voice.recording ? 'stop' : 'mic'} size={18} />}
           </button>
-          <span className={styles.voiceNote}>
-            {voice.recording ? 'Listening… press again to stop'
-              : voice.busy ? 'Transcribing…'
-                : voice.engine ? `Voice: ${voice.engine}` : 'Voice unavailable'}
-          </span>
+          {(voice.recording || voice.busy) && (
+            <span className={styles.voiceNote}>{voice.recording ? 'Listening…' : 'Transcribing…'}</span>
+          )}
           <Button type="submit" variant="primary" icon="send" loading={!!planning}
-            disabled={!text.trim() || busy} className={styles.go}>
+            disabled={!text.trim() || busy} className={styles.go}
+            title="Show the plan for approval (Ctrl+Enter)">
             {planning ? `Planning ${elapsed.toFixed(1)} s` : 'Plan'}
           </Button>
         </div>
         {voice.error && <p className={styles.error}>{voice.error}</p>}
-        {voice.engine === 'browser' && (
-          <p className={styles.hint}>Browser speech recognition may send audio to an online service. For a fully local setup, add Whisper on the backend (Setup › Voice).</p>
-        )}
 
         {!compact && (
-          <div className={styles.examples}>
-            {EXAMPLES.map((ex) => (
-              <button key={ex} type="button" className={styles.chip} onClick={() => setText(ex)} disabled={busy}>{ex}</button>
-            ))}
-          </div>
+          <>
+            <div className={styles.examples}>
+              {EXAMPLES.map((ex) => (
+                <button key={ex} type="button" className={styles.chip} onClick={() => setText(ex)} disabled={busy}>{ex}</button>
+              ))}
+            </div>
+            <p className={styles.hint}>Nothing flies until you approve the plan. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> plans.</p>
+          </>
         )}
-        <p className={styles.hint}>The plan is only shown here. Nothing flies until you approve it. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> plans.</p>
       </form>
     </Panel>
   )

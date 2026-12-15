@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, camcal, cameras, drones, llm, quick, voice
+from . import agent, camcal, camera_missions, cameras, drones, llm, quick, voice
 from .bus import BUS
 from .camcal import CAMCAL
 from .cameras import CAMERA
@@ -304,6 +304,33 @@ async def run_quick(qid: str) -> Dict[str, Any]:
         raise HTTPException(404, "no such quick mission")
     except RuntimeError as e:
         raise HTTPException(409, str(e))
+
+
+# ───────────────────────── camera missions (fixed plans, approved like any plan)
+@app.get("/api/camera-missions")
+async def camera_mission_list() -> Dict[str, Any]:
+    return {"missions": camera_missions.catalogue(SETTINGS.get()["mission"])}
+
+
+@app.post("/api/camera-missions/{mid}")
+async def plan_camera_mission(mid: str) -> Dict[str, Any]:
+    if mid not in camera_missions.TARGETS:
+        raise HTTPException(404, "no such camera mission")
+    if MISSION.state["status"] in ("starting", "running", "landing", "aborting"):
+        raise HTTPException(409, "a mission is running")
+    why = camera_missions.unavailable(mid, SETTINGS.get()["mission"])
+    q = camera_missions.mission(mid)
+    if why:
+        raise HTTPException(409, f"{q['label']}: {why}")
+    BUS.logline("operator", f"camera mission: {q['label']}")
+    try:
+        res = await asyncio.to_thread(llm.plan_fixed, q["instruction"], q["understood"],
+                                      q["steps"], camera_missions.LLM_LABEL)
+    except RuntimeError as e:
+        BUS.logline("planner", str(e), "error")
+        raise HTTPException(502, str(e))
+    MISSION.present(res)
+    return MISSION.snapshot()
 
 
 @app.post("/api/emergency/cancel")

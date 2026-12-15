@@ -26,7 +26,8 @@ export default function PlanReview() {
 
   return (
     <Panel title={waiting ? 'Review the plan' : 'Plan'} icon="mission" tone={waiting ? 'accent' : undefined}
-      actions={<span className={`${styles.meta} mono`}>{plan.model} · {Number(plan.latency_s || 0).toFixed(1)} s · {plan.attempts} try</span>}>
+      actions={<span className={`${styles.meta} mono`}>{plan.llm_label ? 'no LLM'
+        : `${plan.model} · ${Number(plan.latency_s || 0).toFixed(1)} s · ${plan.attempts} try`}</span>}>
       <div className={styles.wrap}>
         <blockquote className={styles.instruction}>“{plan.instruction}”</blockquote>
         {plan.understood && <p className={styles.understood}><Icon name="brain" size={14} /> {plan.understood}</p>}

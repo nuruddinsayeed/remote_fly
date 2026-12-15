@@ -4,13 +4,13 @@ import { useDrone } from '../../context/DroneContext'
 import { MISSION_ACTIVE } from '../../lib/status'
 import Button from '../common/Button'
 import { Select } from '../common/Field'
-import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import styles from './QuickMissions.module.css'
 
 // Fixed missions to test the drone without the LLM or the camera: pick one,
-// read its steps, press Execute. The flying ones run through run_mission.py
-// with the stack's own checks; the arm check is run by the dashboard.
+// press Execute (the button's tooltip says what it does, or why not now).
+// The flying ones run through run_mission.py with the stack's own checks;
+// the arm check is run by the dashboard.
 export default function QuickMissions() {
   const { telemetry: t, mission, settings, runQuick } = useDrone()
   const [list, setList] = useState([])
@@ -42,17 +42,8 @@ export default function QuickMissions() {
           options={[{ value: '', label: 'Choose a mission…' },
             ...list.map((x) => ({ value: x.id, label: x.available ? x.label : `${x.label} (not available)` }))]} />
         <Button variant="primary" icon="play" onClick={run} disabled={!q || !!why || busy} loading={busy}
-          title={!q ? 'Choose a mission first' : why || `Run: ${q.label}`}>Execute</Button>
+          title={!q ? 'Choose a mission first' : why ? `Not now: ${why}` : `${q.summary} No LLM, no camera.`}>Execute</Button>
       </div>
-      {q ? (
-        <div className={styles.detail}>
-          <p className={styles.summary}>{q.summary}</p>
-          <ol className={styles.steps}>{q.outline.map((s, i) => <li key={i}>{s}</li>)}</ol>
-          {why && <p className={styles.why}><Icon name="warn" size={13} /> Not now: {why}</p>}
-        </div>
-      ) : (
-        <p className={styles.hint}>No LLM and no camera. Emergency Land and the radio work as always.</p>
-      )}
     </Panel>
   )
 }

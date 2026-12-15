@@ -5,6 +5,7 @@ import EmergencyLandButton from '../components/layout/EmergencyLandButton'
 import MissionLog from '../components/mission/MissionLog'
 import MissionPlanner from '../components/mission/MissionPlanner'
 import MissionProgress from '../components/mission/MissionProgress'
+import MissionWithCamera from '../components/mission/MissionWithCamera'
 import PlanReview from '../components/mission/PlanReview'
 import QuickMissions from '../components/mission/QuickMissions'
 import styles from './Views.module.css'
@@ -22,6 +23,7 @@ export default function FlightView() {
       <div className={styles.colLeft}>
         {reviewing ? <PlanReview /> : <MissionPlanner compact />}
         <QuickMissions />
+        <MissionWithCamera />
         <MissionProgress />
       </div>
       <div className={styles.colCenter}>
