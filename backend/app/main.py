@@ -26,7 +26,7 @@ from .camcal import CAMCAL
 from .cameras import CAMERA
 from .mavlink_link import HUB, BrowserLink, serial_ports
 from .mission import MISSION
-from .settings import SETTINGS, SIM
+from .settings import SETTINGS, SIM, check_approach
 from .version import VERSION
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -98,6 +98,11 @@ async def _reopen_if_resized(before: Any) -> None:
 @app.put("/api/settings")
 async def put_settings(patch: Dict[str, Any]) -> Dict[str, Any]:
     before = cameras.requested_size()
+    if isinstance(patch.get("mission"), dict):
+        try:
+            patch["mission"].update(check_approach(patch["mission"]))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
     SETTINGS.update(patch)
     await _reopen_if_resized(before)
     return SETTINGS.public()

@@ -21,13 +21,13 @@ Interactive API docs are at <http://localhost:8000/docs> while it runs.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/system` | Dashboard version, backend OS, simulator flag, drone_agent found (and `open_vocabulary`: whether it lets a plan name any object, 0.42+), voice engine |
+| GET | `/api/system` | Dashboard version, backend OS, simulator flag, drone_agent found (and `open_vocabulary`: whether it lets a plan name any object, 0.42+; `approach_steps`: whether it takes the approach step settings, 0.43+), voice engine |
 | GET | `/api/stack/check?refresh=` | Can the stack's Python import what `run_mission.py` needs? |
-| GET/PUT | `/api/settings` | Settings (saved to `backend/settings.json`; the API key is never sent back) |
+| GET/PUT | `/api/settings` | Settings (saved to `backend/settings.json`; the API key is never sent back). 400 for an approach step setting that `run_mission.py` would refuse |
 | POST | `/api/llm/test` | `GET {url}/models` and a one-word chat |
 | POST | `/api/plan` | Instruction → checked plan, waiting for approval. `targets` is what it looks for; `camera` is the class list it was planned with (`{"always": [...]}` or `{"only": [...]}`, drone_agent 0.42+), and the mission is flown with that list; `watches` is what the camera looks for besides the targets |
 | POST | `/api/mission/approve` · `/reject` · `/abort` | Operator decisions |
-| GET | `/api/mission` | Mission state and checklist |
+| GET | `/api/mission` | Mission state and checklist. With drone_agent 0.43+ an approach in the checklist also has `stops`, the steps stopped in flight (`why`, and once it has ended `kind` and the rest of the stack's record), and `approach`, the step settings it flew with |
 | GET | `/api/logs?n=` | The most recent lines of the live log panel (default 300) |
 | POST | `/api/emergency/land` | LAND straight to the flight controller (`skipped` when disarmed with no mission) |
 | POST | `/api/emergency/cancel` | Leave LAND after an emergency landing (409 if the FC is not in LAND) |

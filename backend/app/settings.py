@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Optional
 
 SETTINGS_FILE = Path(os.environ.get(
     "DASHBOARD_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
@@ -60,6 +61,13 @@ DEFAULTS: Dict[str, Any] = {
         "target_class": "person",
         "target_height": 1.73,
         "device": "",             # "" (CPU) | cuda | mps
+        # how the approach steps (drone_agent 0.43+: --approach-step,
+        # --approach-max-steps, --approach-max-travel). None = not set: the
+        # stack's own default, 0.4 m / 12 / 3.0 m. 0 steps or 0 m of travel
+        # = no limit (the geofence still applies).
+        "approach_step_m": None,
+        "approach_max_steps": None,
+        "approach_max_travel_m": None,
         "extra_args": "",
     },
     # one entry per aircraft; Setup > Drones adds, edits and deletes them
@@ -91,6 +99,38 @@ DEFAULTS: Dict[str, Any] = {
 }
 
 SECRET_KEYS = {("llm", "api_key")}
+
+
+def _number(v: Any) -> Optional[float]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return None
+    return v
+
+
+def check_approach(mission: Dict[str, Any]) -> Dict[str, Any]:
+    """The approach step settings in `mission`, checked; only the ones that
+    are there. Empty becomes None. Raises ValueError for a value that
+    run_mission.py would refuse: it exits before anything starts, with
+    nothing the mission panel could show."""
+    out: Dict[str, Any] = {}
+    for key, ok, msg in (
+            ("approach_step_m", lambda n: 0.2 <= n <= 3.0,
+             "the longest approach step must be between 0.2 and 3.0 m"),
+            ("approach_max_steps", lambda n: n >= 0 and n == int(n),
+             "the most approach steps must be a whole number, 0 (no limit) or more"),
+            ("approach_max_travel_m", lambda n: n >= 0,
+             "the most approach travel must be 0 (no limit) or more metres")):
+        if key not in mission:
+            continue
+        v = mission[key]
+        if v is None or v == "":
+            out[key] = None
+            continue
+        n = _number(v)
+        if n is None or not ok(n):
+            raise ValueError(f"{msg} (got {v})")
+        out[key] = int(n) if key == "approach_max_steps" else n
+    return out
 
 
 def _merge(base: Dict[str, Any], over: Dict[str, Any]) -> Dict[str, Any]:

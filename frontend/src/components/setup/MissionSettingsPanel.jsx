@@ -4,6 +4,7 @@ import { useDrone } from '../../context/DroneContext'
 import Button from '../common/Button'
 import { Field, FormGrid, Input, Select, Toggle } from '../common/Field'
 import Icon from '../common/Icon'
+import InfoTip from '../common/InfoTip'
 import Panel from '../common/Panel'
 import styles from './Setup.module.css'
 
@@ -11,9 +12,28 @@ import styles from './Setup.module.css'
 const DRONE_KEYS = ['drone', 'airframe', 'intrinsics', 'alt_max', 'forward_rf']
 const MODULES = ['numpy', 'pymavlink', 'cv2', 'torch', 'ultralytics']
 
+// How the approach steps (drone_agent 0.43+). Empty = the stack's default.
+// The same limits as run_mission.py, which exits before anything starts on a
+// value outside them; the backend checks them too (settings.check_approach).
+const APPROACH = {
+  approach_step_m: [(n) => n >= 0.2 && n <= 3, '0.2 to 3.0 m, or empty for the default'],
+  approach_max_steps: [(n) => Number.isInteger(n) && n >= 0, 'A whole number, 0 or more, or empty for the default'],
+  approach_max_travel_m: [(n) => n >= 0, '0 or more, or empty for the default'],
+}
+// null: not set. NaN: not a number. "1,5" is 1.5
+const num = (v) => {
+  const s = String(v ?? '').trim().replace(',', '.')
+  return s === '' ? null : Number(s)
+}
+const approachError = (key, v) => {
+  const n = num(v)
+  const [ok, message] = APPROACH[key]
+  return n === null || (Number.isFinite(n) && ok(n)) ? null : message
+}
+
 // The run_mission.py arguments the dashboard uses when a plan is approved.
 export default function MissionSettingsPanel() {
-  const { settings, saveSettings, system } = useDrone()
+  const { settings, saveSettings, system, notify } = useDrone()
   const [m, setM] = useState(null)
   const [link, setLink] = useState(null)
   const [prm, setPrm] = useState(null)
@@ -30,13 +50,23 @@ export default function MissionSettingsPanel() {
 
   const set = (k) => (e) => setM((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
   const setL = (k) => (e) => setLink((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
-  const save = () => {
+  const approachKeys = Object.keys(APPROACH)
+  const save = async () => {
+    if (approachKeys.some((k) => approachError(k, m[k]))) {
+      notify('Not saved: check the approach step fields', 'error', 6000)
+      return
+    }
     const mission = Object.fromEntries(Object.entries(m).filter(([k]) => !DRONE_KEYS.includes(k)))
-    return saveSettings({
-      mission: { ...mission, target_height: m.target_height === '' ? null : Number(m.target_height) },
-      link: { ...link, mission_port: Number(link.mission_port) },
-      params: { ...prm },
-    })
+    try {
+      await saveSettings({
+        mission: {
+          ...mission, target_height: m.target_height === '' ? null : Number(m.target_height),
+          ...Object.fromEntries(approachKeys.map((k) => [k, num(m[k])])),
+        },
+        link: { ...link, mission_port: Number(link.mission_port) },
+        params: { ...prm },
+      })
+    } catch (e) { notify(`Not saved: ${e.message}`, 'error', 8000) }
   }
   const runCheck = async () => {
     setChecking(true)
@@ -133,6 +163,33 @@ export default function MissionSettingsPanel() {
         </Field>
         <Field label="Target class (--target-class)"><Input value={m.target_class} onChange={set('target_class')} spellCheck={false} /></Field>
         <Field label="Target height (m)"><Input type="number" step="0.01" value={m.target_height ?? ''} onChange={set('target_height')} /></Field>
+        <div className={styles.group}>
+          <div className={styles.groupTitle}>
+            <strong>Approach steps</strong>
+            <InfoTip label="Approach steps">
+              The drone flies to a target in steps and stops after each one to measure how far it still is. A bigger
+              step is not faster, it only stops less often. A step that is about to end too close is stopped in
+              flight. A step size or a number of steps in the instruction wins over these. Empty: drone_agent's own
+              values, shown in grey.
+            </InfoTip>
+            {da?.found && !da.approach_steps && (
+              <span className={styles.groupNote}><Icon name="warn" size={13} /> Needs drone_agent 0.43 or later; {da.version} flies with its own values</span>
+            )}
+          </div>
+          <FormGrid>
+            <Field label="Longest step (m)" error={approachError('approach_step_m', m.approach_step_m)}
+              hint="Bigger is not faster: it stops to measure less often">
+              <Input inputMode="decimal" value={m.approach_step_m ?? ''} onChange={set('approach_step_m')} placeholder="0.4" spellCheck={false} />
+            </Field>
+            <Field label="Most steps" error={approachError('approach_max_steps', m.approach_max_steps)} hint="0 = no limit">
+              <Input inputMode="numeric" value={m.approach_max_steps ?? ''} onChange={set('approach_max_steps')} placeholder="12" spellCheck={false} />
+            </Field>
+            <Field label="Most travel, all steps (m)" error={approachError('approach_max_travel_m', m.approach_max_travel_m)}
+              hint="0 = no limit, the geofence still applies">
+              <Input inputMode="decimal" value={m.approach_max_travel_m ?? ''} onChange={set('approach_max_travel_m')} placeholder="3.0" spellCheck={false} />
+            </Field>
+          </FormGrid>
+        </div>
         <Field label="Extra run_mission arguments" wide><Input value={m.extra_args} onChange={set('extra_args')} placeholder="--forward-rf" spellCheck={false} /></Field>
         <Field label="Parameter descriptions" wide
           info="Params shows every parameter the flight controller reports. Point this at the apm.pdef.xml that came with the firmware and each one gets the firmware's own description, unit, range and options; left empty, the built-in descriptions cover the parameters this aircraft is tuned on. Nothing is downloaded."

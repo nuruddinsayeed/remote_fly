@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -33,6 +34,16 @@ TERMINAL = {"complete", "failed", "aborted", "rejected", "emergency"}
 ACTIVE = {"starting", "running", "landing", "aborting"}
 
 
+def _step_limits(step_m: Any, max_steps: Any) -> List[str]:
+    out = []
+    if step_m is not None:
+        out.append(f"steps up to {step_m:g} m")
+    if max_steps is not None:
+        out.append(f"at most {max_steps} step{'' if max_steps == 1 else 's'}"
+                   if max_steps else "no step limit")
+    return out
+
+
 def describe(step: Dict[str, Any]) -> str:
     p, s = step.get("params", {}), step.get("skill")
     if s == "rotate_search":
@@ -42,7 +53,11 @@ def describe(step: Dict[str, Any]) -> str:
     if s == "face_target":
         return f"Face the {p.get('target_class', 'target')}"
     if s == "approach":
-        return f"Approach the {p.get('target_class', 'target')} to {p.get('standoff_m', '?'):g} m"
+        text = f"Approach the {p.get('target_class', 'target')}"
+        if p.get("standoff_m") is not None:      # optional in the schema
+            text += f" to {p['standoff_m']:g} m"
+        # drone_agent 0.43+, when the instruction named them
+        return ", ".join([text] + _step_limits(p.get("step_m"), p.get("max_steps")))
     if s == "hover":
         return f"Hover {p.get('duration_s', p.get('duration', '?'))} s"
     if s == "climb_to":
@@ -308,8 +323,27 @@ class Mission:
             args += self._class_args(plan, m)
             if m.get("target_height") and m.get("target_class"):
                 args += ["--target-height", str(m["target_height"])]
+        if not q:                       # a quick mission never approaches
+            args += self._approach_args(m)
+        # last: argparse keeps the last value, so these win over the above
         if m.get("extra_args"):
             args += shlex.split(m["extra_args"])
+        return args
+
+    @staticmethod
+    def _approach_args(m: Dict[str, Any]) -> List[str]:
+        """The approach step settings that are set in Setup. 0 is a value
+        (no limit), None is not set."""
+        args: List[str] = []
+        for flag, key in (("--approach-step", "approach_step_m"),
+                          ("--approach-max-steps", "approach_max_steps"),
+                          ("--approach-max-travel", "approach_max_travel_m")):
+            if m.get(key) is not None:
+                args += [flag, str(m[key])]
+        if args and not agent.approach_steps(agent.load()[1]):
+            BUS.logline("mission", "approach step settings need drone_agent 0.43+; "
+                        "flying with its defaults", "warn")
+            return []
         return args
 
     @staticmethod
@@ -364,10 +398,11 @@ class Mission:
         fd, plan_file = tempfile.mkstemp(prefix="approved_plan_", suffix=".json")
         with os.fdopen(fd, "w") as f:
             json.dump(plan, f)
+        args = self._args(plan, camera_arg, perc)
         cmd = [py, "-u", str(RUNNER), "--agent-dir", str(d),
                "--plan-file", plan_file] + (["--frame-url", frame_url] if frame_url else []) \
-            + ["--"] + self._args(plan, camera_arg, perc)
-        BUS.logline("mission", "starting: run_mission.py " + " ".join(shlex.quote(c) for c in self._args(plan, camera_arg, perc)))
+            + ["--"] + args
+        BUS.logline("mission", "starting: run_mission.py " + " ".join(shlex.quote(c) for c in args))
         HUB.attach_mission(s["link"]["mission_port"])
         try:
             self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -427,6 +462,11 @@ class Mission:
         steps = plan.get("steps", [])
         next_step = 0
         last_det = 0.0
+        # the plan's approaches in order, and the one being flown: each
+        # writes one skill "start" record
+        approaches = [i for i, st in enumerate(steps) if st.get("skill") == "approach"]
+        flown = -1
+        last_reason = ""
         with open(path) as f:
             while not stop.is_set():
                 line = f.readline()
@@ -466,6 +506,10 @@ class Mission:
                     if next_step < len(steps) and sk == steps[next_step]["skill"]:
                         self._set(f"step{next_step}", "active", describe(steps[next_step]))
                         next_step += 1
+                    reason = (r.get("setpoint_requested") or {}).get("reason") or ""
+                    if sk == "approach" and reason != last_reason and 0 <= flown < len(approaches):
+                        self._approach_reason(approaches[flown], steps, reason)
+                    last_reason = reason
                     now = time.monotonic()
                     if now - last_det > 0.2:
                         last_det = now
@@ -475,12 +519,66 @@ class Mission:
                         BUS.publish("detections", {"objects": dets, "skill": sk,
                                                    "status": r.get("skill_status"),
                                                    "alt_m": r.get("alt_m"), "mode": r.get("mode")})
+                elif typ == "skill" and r.get("skill") == "approach":
+                    if r.get("phase") == "start":
+                        flown += 1
+                    elif r.get("phase") == "result" and 0 <= flown < len(approaches):
+                        self._approach_result(approaches[flown], r)
                 elif typ == "summary":
                     with self._lock:
                         self.state["outcome"] = r.get("outcome")
                     BUS.logline("mission", f"summary: outcome {r.get('outcome')}, "
                                 f"{r.get('elapsed_s')} s")
                     self.publish()
+
+    # ───────────── the approach's steps (drone_agent 0.43+)
+    def _approach_reason(self, i: int, steps: List[Dict[str, Any]], reason: str) -> None:
+        """The reason of the approach's request has changed. Two stops in a
+        row can read the same ("no range to the person for 1.6 s"), with
+        "measuring the range" in between, so every change to a stop counts."""
+        stop = "stopped mid-step:"
+        if reason.startswith(stop):
+            BUS.logline("mission", reason, "warn")
+            with self._lock:
+                for it in self.state["items"]:
+                    if it["id"] == f"step{i}":    # the kind comes with the result
+                        it.setdefault("stops", []).append({"why": reason[len(stop):].strip()})
+                if self.state["status"] == "running":
+                    self.state["current_action"] = reason[0].upper() + reason[1:]
+            self.publish()
+        elif not reason.startswith("measuring"):
+            # it measured again and carries on
+            with self._lock:
+                again = (self.state["status"] == "running"
+                         and self.state["current_action"].startswith("Stopped mid-step:"))
+                if again:
+                    self.state["current_action"] = describe(steps[i])
+            if again:
+                self.publish()
+
+    def _approach_result(self, i: int, r: Dict[str, Any]) -> None:
+        """Keep what the approach flew with, and its stops, on its step."""
+        mt, dt = r.get("metrics") or {}, r.get("detail") or {}
+        if "step_max_m" not in mt:                # older than 0.43, or it never started
+            return
+        stops = mt.get("stopped_mid_step") or dt.get("stopped_mid_step") or []
+        used = {k: mt.get(k) for k in ("step_max_m", "max_steps", "max_travel_m", "live_stop")}
+        with self._lock:
+            for it in self.state["items"]:
+                if it["id"] == f"step{i}":
+                    it["approach"], it["stops"] = used, stops
+        said = _step_limits(used["step_max_m"], used["max_steps"])
+        if used["max_travel_m"] is not None:
+            said.append(f"at most {used['max_travel_m']:g} m in all" if used["max_travel_m"]
+                        else "no travel limit but the geofence")
+        if used["live_stop"] is False:
+            said.append("not watched in flight")
+        kinds = Counter(s.get("kind") or "other" for s in stops)
+        n = len(stops)
+        BUS.logline("mission", "approach flown with " + ", ".join(said) + "; "
+                    + (f"stopped mid-step {n} time{'' if n == 1 else 's'}: "
+                       + ", ".join(f"{c} {k}" for k, c in kinds.items()) if n else "no stop mid-step"))
+        self.publish()
 
     def _finish(self, status: str, action: str) -> None:
         with self._lock:

@@ -30,6 +30,37 @@ function Check({ state }) {
   return <span className={`${styles.mark} ${state === 'active' ? styles.active : ''}`} />
 }
 
+// why drone_agent 0.43+ stopped an approach step in flight
+const STOP_KIND = { range: 'Too close', cone: 'Off the nose', turn: 'Off course', blind: 'No range' }
+
+// Under an approach: the step settings it flew with, and each step that was
+// stopped in flight. The settings and the kinds come when it has ended.
+function ApproachNotes({ used, stops }) {
+  if (!used && !stops?.length) return null
+  const { step_max_m: step, max_steps: n, max_travel_m: travel, live_stop: watched } = used || {}
+  const flown = [
+    step != null && tr('steps up to {m} m', { m: step }),
+    n != null && (n === 0 ? tr('no step limit') : n === 1 ? tr('at most 1 step') : tr('at most {n} steps', { n })),
+    travel != null && (travel === 0 ? tr('no travel limit but the geofence') : tr('at most {m} m in all', { m: travel })),
+    watched === false && tr('not watched in flight'),
+  ].filter(Boolean)
+  return (
+    <>
+      {flown.length > 0 && <small className={styles.used}>{tr('Flown with:')} {flown.join(' · ')}</small>}
+      {stops?.length > 0 && (
+        <ul className={styles.stops} aria-label={tr('Steps stopped in flight')}>
+          {stops.map((s, k) => (
+            <li key={k}>
+              <Icon name="warn" size={13} />
+              <span><b>{tr(STOP_KIND[s.kind] || 'Stopped mid-step')}</b>{s.step ? ` (${tr('step {n}', { n: s.step })})` : ''}: {trb(s.why)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
 export default function MissionProgress() {
   const { mission, abort } = useDrone()
   const items = mission?.items || []
@@ -49,7 +80,7 @@ export default function MissionProgress() {
         <div className={styles.wrap}>
           <div className={styles.now}>
             <span className={styles.nowLabel}>{tr('Now')}</span>
-            <strong>{trb(mission.current_action)}</strong>
+            <strong title={trb(mission.current_action)}>{trb(mission.current_action)}</strong>
             <span className={styles.clock}><Elapsed start={mission.started} end={mission.ended} /></span>
           </div>
           <div className={styles.progress} aria-label={tr('{done} of {n} steps done', { done, n: items.length })}>
@@ -62,7 +93,10 @@ export default function MissionProgress() {
                 {items.filter((i) => i.group === g).map((i) => (
                   <li key={i.id} className={styles[i.state]}>
                     <Check state={i.state} />
-                    <span>{trb(i.label)}</span>
+                    <div className={styles.item}>
+                      <span>{trb(i.label)}</span>
+                      <ApproachNotes used={i.approach} stops={i.stops} />
+                    </div>
                   </li>
                 ))}
               </ul>

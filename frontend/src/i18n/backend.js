@@ -22,12 +22,14 @@ const ART = {
   einDat: { f: 'einer', m: 'einem', n: 'einem' },   // nach einer Person
   einAcc: { f: 'eine', m: 'einen', n: 'ein' },      // eine Person finden
   derAcc: { f: 'die', m: 'den', n: 'das' },         // an die Person
+  derDat: { f: 'der', m: 'dem', n: 'dem' },         // an der Person vorbei
 }
 // "einer Person", or the camera's own word in quotes for anything else
 const obj = (name, art) => {
   const o = OBJECTS[(name || '').trim().toLowerCase()]
   return o ? `${ART[art][o[1]]} ${o[0]}` : `„${name}“`
 }
+const objDat = (name) => obj(name, 'derDat')
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** An object the camera looks for, by its German name where known. */
@@ -49,7 +51,19 @@ const PATTERNS = [
   [/^Turn ([\d.]+)° on the spot$/, (m) => `Auf der Stelle ${m[1]}° drehen`],
   [/^Search ([\d.]+)° for an? (.+)$/, (m) => `${m[1]}° nach ${obj(m[2], 'einDat')} suchen`],
   [/^Face the (.+)$/, (m) => `Nase auf ${obj(m[1], 'derAcc')} richten`],
-  [/^Approach the (.+) to ([\d.?]+) m$/, (m) => `Bis ${m[2]} m an ${obj(m[1], 'derAcc')} heranfliegen`],
+  // drone_agent 0.43+ may add how it steps, when the instruction said so
+  [/^Approach the (.+?)(?: to ([\d.]+) m)?(, steps up to [\d.]+ m)?(, at most \d+ steps?|, no step limit)?$/,
+    (m) => `${m[2] ? `Bis ${m[2]} m an` : 'An'} ${obj(m[1], 'derAcc')} heranfliegen`
+      + (m[3] || '').replace('steps up to', 'Schritte bis')
+      + (m[4] || '').replace(/at most (\d+) steps/, 'höchstens $1 Schritte').replace('at most 1 step', 'höchstens 1 Schritt')
+        .replace('no step limit', 'Schrittzahl unbegrenzt')],
+  // why a step was stopped in flight (the stack's own words)
+  [/^Stopped mid-step: (.+)$/, (m) => `Im Schritt angehalten: ${trb(m[1])}`],
+  [/^the (.+) measures ([\d.]+) m with ([\d.]+) m of the step left: it would end about ([\d.]+) m away, nearer than ([\d.]+) m$/,
+    (m) => `${objName(m[1])} in ${m[2]} m, noch ${m[3]} m Schritt übrig: er würde etwa ${m[4]} m davor enden, näher als ${m[5]} m`],
+  [/^the (.+) is (\d+) deg off the nose$/, (m) => `${objName(m[1])} ${m[2]}° neben der Nase`],
+  [/^the line being flown is (\d+) deg off the (.+)$/, (m) => `die Flugbahn zeigt ${m[1]}° an ${objDat(m[2])} vorbei`],
+  [/^no range to the (.+) for ([\d.]+) s$/, (m) => `seit ${m[2]} s keine Entfernung zu ${objDat(m[1])}`],
   [/^Hover ([\d.?]+) s$/, (m) => `${m[1]} s schweben`],
   [/^Climb to ([\d.?]+) m$/, (m) => `Auf ${m[1]} m steigen`],
   [/^Move (.+)$/, (m) => `Bewegen ${m[1]}`],

@@ -52,6 +52,18 @@ the stack's real `run_mission.py`, with `fake_ultralytics/` standing in for
 YOLOE: it records the class list the detector is given, and the camera fails
 to open, so nothing goes past the ground.
 
+    python3 -I test_approach_steps.py ../drone_agent_spine_0.43.0 ../drone_agent_spine_0.42.0
+                                         # 50  the approach's step settings, and
+                                         #     steps stopped in flight
+                                         #     (45 without the older stack)
+
+Runs the backend's own modules in its own process, with its own settings file
+and no server: what Setup accepts, the `run_mission.py` flags that come of it
+(none for a stack older than 0.43, which would refuse them), the labels of an
+approach, and what the mission panel and the log make of a few made-up flight
+log lines. The flags go through the real `run_mission.py` of each stack in the
+same way as above.
+
 ## Over a wire, with no cable
 
 `pty_pair.py` makes two pseudo-terminals and wires them together, which is as

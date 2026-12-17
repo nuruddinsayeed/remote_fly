@@ -63,11 +63,22 @@ def open_vocabulary(planner: Any) -> bool:
         return False
 
 
+def approach_steps(catalogue: Any) -> bool:
+    """drone_agent 0.43+: the operator chooses the size and number of the
+    approach's steps. An older run_mission.py does not know the flags and
+    exits ("unrecognized arguments")."""
+    try:
+        return "step_m" in catalogue()["approach"]["schema"]["properties"]
+    except Exception:  # no such skill, another shape, nothing loaded
+        return False
+
+
 def info() -> Dict[str, Any]:
-    planner, _, msg = load()
+    planner, catalogue, msg = load()
     return {"found": planner is not None, "message": msg,
             "dir": _loaded.get("dir"), "version": _loaded.get("version"),
-            "open_vocabulary": planner is not None and open_vocabulary(planner)}
+            "open_vocabulary": planner is not None and open_vocabulary(planner),
+            "approach_steps": approach_steps(catalogue)}
 
 
 # ───────────────────────── the stack's Python

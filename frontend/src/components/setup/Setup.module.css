@@ -77,6 +77,12 @@
 .droneLine strong { color: var(--accent); }
 .droneLine code { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
 
+/* fields that belong together, inside a form grid */
+.group { grid-column: 1 / -1; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r); }
+.groupTitle { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
+.groupNote { display: inline-flex; align-items: center; gap: 6px; color: var(--warn); font-size: 13px; }
+.groupNote svg { flex: none; }
+
 .pyRow { display: flex; align-items: center; gap: 10px; }
 .pyRow > input { flex: 1; }
 .checkList { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }

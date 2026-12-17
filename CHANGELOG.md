@@ -4,6 +4,26 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.2.0] - 2026-12-17
+
+Added
+
+- Setup → Mission: **Approach steps** sets the longest step, the most steps
+  and the most travel of an approach (drone_agent 0.43 or later). Empty
+  fields keep the stack's own values. An older stack flies with its own, and
+  the mission log says so.
+- An instruction can name a step size or a number of steps ("approach the
+  person in 1.5 m steps"). The review and the mission show them in words.
+- Mission: the steps an approach was stopped in, and why, are listed under
+  it, with the step settings it flew with. Each stop is also a warning in the
+  log.
+
+Fixed
+
+- A plan whose approach does not say how close to come could not be shown.
+- A long step name pushed the battery off the camera picture.
+- The *Now* line cut off long messages after one line; it has two.
+
 ## [1.1.0] - 2026-12-15
 
 Added

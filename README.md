@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.1.0-2D89CC)
+![version](https://img.shields.io/badge/version-1.2.0-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 
 A web dashboard for flying and setting up an ArduPilot drone with the
@@ -105,10 +105,16 @@ needs Chrome or Edge, and the page must be on `https` or `localhost`.
    an instruction can name any other object as well ("approach the
    backpack"), unless *A plan may look for* is set to *Only the classes
    above*, which is how planning worked before 0.42.
+   *Approach steps* (drone_agent 0.43 or later) is how the drone closes in on
+   a target: the longest step, the most steps and the most travel. A bigger
+   step is not faster, it stops to measure less often. Empty fields use the
+   stack's own values, and an instruction can name its own ("approach the
+   person in 1.5 m steps").
 2. **Flight.** Type or speak an instruction and press **Plan**.
 3. **Review.** Read the steps, then press **Approve & fly** (or **Reject**).
 4. **Watch.** Follow progress on **Mission**, and the drone itself on
-   **Status**. Use **Stop mission** to land through the stack, or
+   **Status**. An approach step that the stack stopped in flight, because it
+   would have ended too close for example, is listed with its reason. Use **Stop mission** to land through the stack, or
    **Emergency Land** to command LAND directly.
 5. **Configure / Params / Logs.** Use these on the ground to set up and tune
    the aircraft. Writes are refused while armed.

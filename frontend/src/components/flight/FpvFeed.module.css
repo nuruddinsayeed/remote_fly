@@ -60,6 +60,7 @@
 }
 .topRow { top: 10px; }
 .bottomRow { bottom: 10px; }
+.bottomRow > * { flex: none; }
 
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
@@ -72,6 +73,8 @@
 .live i { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: rec 1.2s steps(2) infinite; }
 .armed { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.5); }
 .step { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.5); }
+/* the step's label can be long: it gives way, not the battery beside it */
+.bottomRow > .step { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @keyframes rec { 50% { opacity: 0.2; } }
 
 .tape { flex: 1; max-width: 46%; height: 2.4em; overflow: visible; }

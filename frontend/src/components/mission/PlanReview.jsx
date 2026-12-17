@@ -5,16 +5,25 @@ import Panel from '../common/Panel'
 import { objName, trb } from '../../i18n/backend'
 import styles from './PlanReview.module.css'
 import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
 
 const SKILL_ICON = { rotate_search: 'refresh', face_target: 'heading', approach: 'plane',
   hover: 'stop', climb_to: 'altitude', move: 'flight', measure_range: 'speed' }
+
+// parameters that read better as words than as key=value
+const PARAM_TEXT = {
+  step_m: (v) => trx('steps up to <b>{m} m</b>', { m: v }),
+  max_steps: (v) => (v === 0 ? trx('steps: <b>no limit</b>')
+    : v === 1 ? trx('at most <b>1 step</b>') : trx('at most <b>{n} steps</b>', { n: v })),
+}
 
 function Params({ params }) {
   const entries = Object.entries(params || {})
   if (!entries.length) return null
   return (
     <div className={styles.params}>
-      {entries.map(([k, v]) => <span key={k} className="mono">{k}=<b>{String(v)}</b></span>)}
+      {entries.map(([k, v]) => (PARAM_TEXT[k] ? <span key={k}>{PARAM_TEXT[k](v)}</span>
+        : <span key={k} className="mono">{k}=<b>{String(v)}</b></span>))}
     </div>
   )
 }
