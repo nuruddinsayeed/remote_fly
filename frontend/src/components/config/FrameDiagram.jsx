@@ -1,5 +1,6 @@
 import { layoutFor, withRings } from './frames'
 import styles from './Config.module.css'
+import { tr } from '../../i18n'
 
 // The frame, drawn from ArduPilot's own motor table: each motor at its real
 // angle from the nose, numbered as the firmware numbers it, with an arrow
@@ -17,7 +18,7 @@ export default function FrameDiagram({
 }) {
   const motors = withRings(layoutFor(frameClass, frameType))
   if (!motors) {
-    return <div className={styles.noFrame} style={{ width: size, height: size }}>no layout</div>
+    return <div className={styles.noFrame} style={{ width: size, height: size }}>{tr('no layout')}</div>
   }
   const c = size / 2
   const rings = Math.max(...motors.map((m) => m.ring)) + 1
@@ -36,7 +37,7 @@ export default function FrameDiagram({
   return (
     <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}
       className={styles.frameSvg} role="img"
-      aria-label={`frame class ${frameClass} type ${frameType}`}>
+      aria-label={tr('frame class {frameClass} type {frameType}', { frameClass, frameType })}>
       <defs>
         <marker id={`ah${size}`} markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">
           <path d="M0,0 L4,2 L0,4 z" fill="currentColor" />
@@ -78,7 +79,7 @@ export default function FrameDiagram({
             role={onPick ? 'button' : undefined}
             tabIndex={onPick ? 0 : undefined}
             onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(m.m) } } : undefined}
-            aria-label={onPick ? `motor ${m.m}` : undefined}>
+            aria-label={onPick ? tr('motor {m}', { m: m.m }) : undefined}>
             <circle cx={x} cy={y} r={rotor} className={styles.rotor} />
             {m.dir !== 'NONE' && (
               <path d={`M${p0[0]} ${p0[1]} A ${r} ${r} 0 1 ${sweep} ${p1[0]} ${p1[1]}`}
@@ -89,7 +90,7 @@ export default function FrameDiagram({
             {labels && rings === 1 && (
               <text x={x} y={y + rotor * 2.3} className={styles.mdir}
                 style={{ fontSize: rotor * 0.72 }}>
-                {m.dir === 'NONE' ? '' : (cw ? 'CW' : 'CCW')}
+                {m.dir === 'NONE' ? '' : (cw ? tr('CW') : tr('CCW'))}
               </text>
             )}
           </g>

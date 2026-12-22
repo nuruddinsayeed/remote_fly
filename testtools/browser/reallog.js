@@ -14,6 +14,7 @@ const ok = (c, what, d = '') => {
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1900, height: 1250 }, deviceScaleFactor: 2 })
+  await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   const errs = []
   page.on('pageerror', (e) => errs.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })

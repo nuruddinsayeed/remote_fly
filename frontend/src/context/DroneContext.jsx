@@ -132,7 +132,7 @@ export function DroneProvider({ children }) {
       const r = await api.emergencyLand()
       if (r.skipped) notify(tr('Nothing sent: the drone is disarmed on the ground and no mission is running.'), 'info', 6000)
       else if (r.confirmed) notify(tr('EMERGENCY LAND: flight controller in {mode}', { mode: r.mode }), 'warn', 8000)
-      else notify(tr('LAND sent but not confirmed: {why}', { why: r.error || tr('take over with the radio') }), 'error', 12000)
+      else notify(tr('LAND sent but not confirmed: {why}', { why: trb(r.error) || tr('take over with the radio') }), 'error', 12000)
       return r
     } catch (e) {
       notify(tr('EMERGENCY LAND FAILED: {why}', { why: e.message }), 'error', 15000)
@@ -181,7 +181,7 @@ export function DroneProvider({ children }) {
           ? tr('Landing cancelled: flight controller in {mode}. Fly it with the radio; the mission stays stopped.', { mode: r.mode })
           : tr('Flight controller back in {mode}: it can be armed again.', { mode: r.mode }), r.armed ? 'warn' : 'ok', 9000)
       } else {
-        notify(tr("Still in LAND: {why}. Use the radio's mode switch.", { why: r.error || tr('mode change not confirmed') }), 'error', 12000)
+        notify(tr("Still in LAND: {why}. Use the radio's mode switch.", { why: trb(r.error) || tr('mode change not confirmed') }), 'error', 12000)
       }
       return r
     } catch (e) {

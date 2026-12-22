@@ -13,6 +13,7 @@ import ImuSpectrum from './ImuSpectrum'
 import FilterConfig from './FilterConfig'
 import Spectrogram from './Spectrogram'
 import styles from './Filter.module.css'
+import { tr } from '../../i18n'
 
 const SIZES = [256, 512, 1024, 2048, 4096]
 
@@ -54,10 +55,10 @@ export default function FilterReview () {
     worker.current = w
     w.onmessage = (ev) => {
       const m = ev.data
-      if (m.type === 'progress') setBusy({ pct: Math.round(m.pct * 100), what: 'Reading the log' })
+      if (m.type === 'progress') setBusy({ pct: Math.round(m.pct * 100), what: tr('Reading the log') })
       else if (m.type === 'loaded') onLoaded(m)
       else if (m.type === 'spectra') { setSpectra(m); setBusy(null) }
-      else if (m.type === 'error') { setErr(m.error); setBusy(null) }
+      else if (m.type === 'error') { setErr(tr(m.error)); setBusy(null) }
     }
     return () => w.terminate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,9 +67,7 @@ export default function FilterReview () {
   const onLoaded = (m) => {
     setBusy(null)
     if (!m.gyros.length) {
-      setErr('This log has no batch IMU data in it. Set INS_LOG_BAT_MASK and '
-        + 'INS_LOG_BAT_OPT, then fly again — without them the log has no raw '
-        + 'gyro samples to transform.')
+      setErr(tr('This log has no batch IMU data in it. Set INS_LOG_BAT_MASK and INS_LOG_BAT_OPT, then fly again — without them the log has no raw gyro samples to transform.'))
       setLog(null)
       return
     }
@@ -100,7 +99,7 @@ export default function FilterReview () {
     setSpectra(null)
     setLog(null)
     setErr(null)
-    setBusy({ pct: 0, what: 'Reading the log' })
+    setBusy({ pct: 0, what: tr('Reading the log') })
     worker.current.postMessage({ cmd: 'load', buffer: buf }, [buf])
   }, [])
 
@@ -109,7 +108,7 @@ export default function FilterReview () {
     try {
       loadBuffer(await f.arrayBuffer(), f.name, f.size)
     } catch (e) {
-      setErr(`Could not read ${f.name}: ${e.message}`)
+      setErr(tr('Could not read {name}: {message}', { name: f.name, message: e.message }))
     }
   }
 
@@ -120,14 +119,14 @@ export default function FilterReview () {
 
   const openSaved = async (name) => {
     try {
-      setBusy({ pct: 0, what: 'Fetching the log' })
+      setBusy({ pct: 0, what: tr('Fetching the log') })
       const r = await fetch(api.savedLogUrl(name))
       if (!r.ok) throw new Error(`${r.status}`)
       const buf = await r.arrayBuffer()
       loadBuffer(buf, name, buf.byteLength)
     } catch (e) {
       setBusy(null)
-      setErr(`Could not fetch ${name}: ${e.message}`)
+      setErr(tr('Could not fetch {name}: {message}', { name, message: e.message }))
     }
   }
 
@@ -166,7 +165,7 @@ export default function FilterReview () {
   // ── ask for the spectra whenever the window, gyro or FFT size changes
   useEffect(() => {
     if (!log || !settled) return
-    setBusy({ pct: null, what: 'Transforming' })
+    setBusy({ pct: null, what: tr('Transforming') })
     worker.current.postMessage({ cmd: 'spectra', gyro, size, from: settled[0], to: settled[1] })
   }, [log, gyro, size, settled])
 
@@ -217,57 +216,48 @@ export default function FilterReview () {
 
   const recalc = () => {
     setApplied(cfg)
-    notify('Graphs recalculated for the new filter settings.', 'ok', 4000)
+    notify(tr('Graphs recalculated for the new filter settings.'), 'ok', 4000)
   }
 
   const g = log?.gyros?.find((x) => x.index === gyro)
 
   return (
     <>
-      <Panel title="Filter review" icon="sliders"
+      <Panel title={tr('Filter review')} icon="sliders"
         actions={file
           ? <Button size="sm" variant="ghost" icon="x"
               onClick={() => { setLog(null); setFile(null); setSpectra(null); setErr(null) }}>
-              Close
+              {tr('Close')}
             </Button>
           : null}>
         <p className={styles.hint}>
-          Work out the notch filters on the ground. A log holds the gyro as the
-          sensor saw it; this applies ArduPilot's own filter arithmetic to
-          those samples, so you can change a setting and see what it would have
-          done on that flight — then write the result to the aircraft. Nothing
-          is uploaded: the log is read here, in this browser.
+          {tr("Work out the notch filters on the ground. A log holds the gyro as the sensor saw it; this applies ArduPilot's own filter arithmetic to those samples, so you can change a setting and see what it would have done on that flight — then write the result to the aircraft. Nothing is uploaded: the log is read here, in this browser.")}
         </p>
         <p className={styles.credit}>
           <Icon name="external" size={13} />
           <span>
-            Inspired by ArduPilot's own{' '}
-            <a href="https://firmware.ardupilot.org/Tools/WebTools/FilterReview/"
-              target="_blank" rel="noreferrer">Filter Review</a> tool. The
-            filter model here is built from the firmware's algorithms
-            (<code className="mono">NotchFilter</code>,{' '}
-            <code className="mono">HarmonicNotchFilter</code>), so the numbers
-            should agree with it.
+            {tr("Inspired by ArduPilot's own")}{' '}<a href="https://firmware.ardupilot.org/Tools/WebTools/FilterReview/"
+              target="_blank" rel="noreferrer">Filter Review</a>{tr(" tool. The filter model here is built from the firmware's algorithms (")}<code className="mono">NotchFilter</code>,{' '}
+            <code className="mono">HarmonicNotchFilter</code>{tr('), so the numbers should agree with it.')}
           </span>
         </p>
 
         <div ref={drop} className={styles.drop}>
           <Icon name="upload" size={26} />
           <div>
-            <strong>Drop a .bin log here</strong>
-            <p>or choose one — logs are on the SD card, or pull one over the
-              radio on the Flight controller logs page.</p>
+            <strong>{tr('Drop a .bin log here')}</strong>
+            <p>{tr('or choose one — logs are on the SD card, or pull one over the radio on the Flight controller logs page.')}</p>
           </div>
           <label className={styles.pick}>
             <input type="file" accept=".bin,.BIN" hidden
               onChange={(e) => openFile(e.target.files?.[0])} />
-            <span className={styles.pickBtn}><Icon name="upload" size={15} /> Choose a file</span>
+            <span className={styles.pickBtn}><Icon name="upload" size={15} />{' '}{tr('Choose a file')}</span>
           </label>
         </div>
 
         {!!saved?.length && !log && (
           <div className={styles.savedRow}>
-            <span className={styles.muted}>Already downloaded:</span>
+            <span className={styles.muted}>{tr('Already downloaded:')}</span>
             {saved.slice(0, 6).map((s) => (
               <button key={s.name} type="button" className={styles.savedBtn}
                 onClick={() => openSaved(s.name)}>
@@ -293,39 +283,38 @@ export default function FilterReview () {
           <div className={styles.summary}>
             <span><strong className="mono">{file?.name}</strong></span>
             <span>{(file?.size / 1e6).toFixed(1)} MB</span>
-            <span>{log.batches} sample sets</span>
-            <span>{log.gyros.length} gyro{log.gyros.length === 1 ? '' : 's'}
-              {log.imus?.length ? ` of ${log.imus.length} IMUs` : ''}</span>
+            <span>{tr('{batches} sample sets', { batches: log.batches })}</span>
+            <span>{tr('{length} {length#gyro/gyros}{v2}', { length: log.gyros.length, v2: log.imus?.length ? tr(' of {length} IMUs', { length: log.imus.length }) : '' })}</span>
             {log.mode && (
               <span className={g?.post ? styles.okTag : styles.warnTag}>
-                {log.mode.kind === 'both' ? 'pre- and post-filter logged'
-                  : log.mode.kind === 'post' ? 'post-filter only'
-                    : 'pre-filter only'}
+                {log.mode.kind === 'both' ? tr('pre- and post-filter logged')
+                  : log.mode.kind === 'post' ? tr('post-filter only')
+                    : tr('pre-filter only')}
               </span>
             )}
             {g?.rate ? <span className="mono">{g.rate.toFixed(0)} Hz</span> : null}
             {log.info.skipped > 0 && (
               <span className={styles.warnTag}>
-                {log.info.skipped} bytes unreadable — the card was pulled mid-write
+                {tr('{skipped} bytes unreadable — the card was pulled mid-write', { skipped: log.info.skipped })}
               </span>
             )}
             <span className={styles.spacer} />
             <label className={styles.inline}>
-              <span>Gyro</span>
+              <span>{tr('Gyro')}</span>
               <Select value={String(gyro)} onChange={(e) => setGyro(Number(e.target.value))}
                 options={log.gyros.map((x) => ({
                   value: String(x.index),
-                  label: `${x.index + 1}${x.post ? '' : ''}${x.post === 0 ? ' (pre only)' : ''}`,
+                  label: `${x.index + 1}${x.post ? '' : ''}${x.post === 0 ? tr(' (pre only)') : ''}`,
                 }))} />
             </label>
             <label className={styles.inline}>
-              <span>Window</span>
+              <span>{tr('Window')}</span>
               <Select value={String(size)} onChange={(e) => setSize(Number(e.target.value))}
                 options={SIZES.map((s) => ({ value: String(s), label: String(s) }))} />
             </label>
             {spectra?.resolution ? (
               <span className={styles.muted}>
-                {spectra.resolution.toFixed(2)} Hz per bin
+                {tr('{v} Hz per bin', { v: spectra.resolution.toFixed(2) })}
               </span>
             ) : null}
           </div>

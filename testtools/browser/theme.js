@@ -23,6 +23,7 @@ const lum = (css) => {
 ;(async () => {
   const br = await chromium.launch()
   const page = await br.newPage({ viewport: { width: 1680, height: 1000 } })
+  await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   const errs = []
   page.on('pageerror', (e) => errs.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })

@@ -13,6 +13,7 @@ const ok = (cond, what, detail = '') => {
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1680, height: 1050 }, deviceScaleFactor: 2 })
+  await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   const errors = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -209,6 +210,7 @@ const ok = (cond, what, detail = '') => {
   // narrow screen
   await page.goto(`${B}/#params`, { waitUntil: 'networkidle' })
   const phone = await browser.newPage({ viewport: { width: 414, height: 900 }, deviceScaleFactor: 2 })
+  await phone.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   await phone.goto(`${B}/#params`, { waitUntil: 'networkidle' })
   await phone.waitForTimeout(1200)
   await phone.locator('[class*="search"] input').fill('ATC_RAT_PIT_P')

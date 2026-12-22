@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Icon from '../common/Icon'
 import { applyTheme, currentTheme, nextTheme } from '../../lib/theme'
 import styles from './ThemeToggle.module.css'
+import { tr } from '../../i18n'
 
 /**
  * Dark or daylight.
@@ -23,8 +24,8 @@ export default function ThemeToggle () {
   return (
     <button type="button" className={styles.btn}
       onClick={() => setTheme(applyTheme(other))}
-      title={`Switch to ${other} theme`}
-      aria-label={`Switch to ${other} theme`}>
+      title={tr('Switch to {other} theme', { other: tr(other) })}
+      aria-label={tr('Switch to {other} theme', { other: tr(other) })}>
       <Icon name={theme === 'light' ? 'moon' : 'sun'} size={17} />
     </button>
   )

@@ -1,6 +1,8 @@
 // Reading and checking a parameter value in the browser, with the same
 // arithmetic the backend uses: a number shown here and a number written to
 // the flight controller must agree about what "unchanged" means.
+import { tr } from '../../i18n'
+import { trValue } from '../../i18n/params'
 
 export const INT_TYPES = new Set([1, 2, 3, 4, 5, 6, 7, 8])
 
@@ -30,14 +32,14 @@ export function parseEdit(text, p) {
   const t = String(text ?? '').trim()
   if (t === '' || t === '-' || t === '.' || t === '-.' || t === '+') return { empty: true }
   const v = Number(t)
-  if (!Number.isFinite(v)) return { error: 'not a number' }
-  if (isInt(p) && !Number.isInteger(v)) return { error: `${p.type_name || 'this parameter'} takes whole numbers` }
+  if (!Number.isFinite(v)) return { error: tr('not a number') }
+  if (isInt(p) && !Number.isInteger(v)) return { error: tr('{v} takes whole numbers', { v: p.type_name || tr('this parameter') }) }
   const r = p.range
   const out = { value: v, changed: !sameValue(p.value, v, p.type) }
   if (r && r.length === 2 && (v < r[0] || v > r[1])) {
     // the firmware's own documented range. It is advice, not a limit: the
     // flight controller enforces its own and says so when it clamps.
-    out.warn = `outside the documented ${fmtValue(r[0])} to ${fmtValue(r[1])}`
+    out.warn = tr('outside the documented {v} to {v2}', { v: fmtValue(r[0]), v2: fmtValue(r[1]) })
   }
   return out
 }
@@ -71,11 +73,11 @@ export function badEdits(params, edits) {
 // opening a row can never silently change what is on the aircraft.
 export function optionsFor(p, text) {
   if (!p.values) return null
-  const entries = Object.entries(p.values).map(([k, label]) => ({ value: String(Number(k)), label: `${fmtValue(Number(k), p.type)} — ${label}` }))
+  const entries = Object.entries(p.values).map(([k, label]) => ({ value: String(Number(k)), label: `${fmtValue(Number(k), p.type)} — ${trValue(p.name, label)}` }))
   for (const v of [p.value, Number(text)]) {
     if (v == null || Number.isNaN(v)) continue
     if (!entries.some((o) => sameValue(Number(o.value), v, p.type))) {
-      entries.push({ value: String(v), label: `${fmtValue(v, p.type)} — not in the list` })
+      entries.push({ value: String(v), label: tr('{v} — not in the list', { v: fmtValue(v, p.type) }) })
     }
   }
   return entries.sort((a, b) => Number(a.value) - Number(b.value))

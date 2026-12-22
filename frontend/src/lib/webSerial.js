@@ -9,6 +9,8 @@
 //
 // Module-level on purpose: the link must outlive whichever component started
 // it, and there is only ever one.
+import { tr } from '../i18n'
+import { trb } from '../i18n/backend'
 
 let state = { status: 'idle', label: null, error: null }   // idle | picking | opening | connected
 const listeners = new Set()
@@ -32,10 +34,10 @@ export function subscribeWebSerial(fn) {
 /** Why Web Serial cannot be used here, or null if it can. */
 export function webSerialUnavailable() {
   if (typeof navigator === 'undefined' || !('serial' in navigator)) {
-    return 'This browser cannot open USB ports. Use Chrome or Edge on a computer.'
+    return tr('This browser cannot open USB ports. Use Chrome or Edge on a computer.')
   }
   if (!window.isSecureContext) {
-    return 'USB needs a secure page: open the dashboard over https, or on localhost.'
+    return tr('USB needs a secure page: open the dashboard over https, or on localhost.')
   }
   return null
 }
@@ -74,7 +76,7 @@ export async function connectWebSerial(baud = 115200) {
     picked = await navigator.serial.requestPort()
   } catch (e) {
     set({ status: 'idle' })
-    if (e?.name === 'NotFoundError') throw new Error('No port was chosen.')
+    if (e?.name === 'NotFoundError') throw new Error(tr('No port was chosen.'))
     throw e
   }
 
@@ -83,7 +85,7 @@ export async function connectWebSerial(baud = 115200) {
     await picked.open({ baudRate: Number(baud), bufferSize: 65536 })
   } catch (e) {
     set({ status: 'idle' })
-    throw new Error(`Could not open the port: ${e.message}. Is another program (QGroundControl, Mission Planner) using it?`)
+    throw new Error(tr('Could not open the port: {message}. Is another program (QGroundControl, Mission Planner) using it?', { message: e.message }))
   }
   port = picked
   const label = labelFor(picked)
@@ -98,10 +100,10 @@ export async function connectWebSerial(baud = 115200) {
   await new Promise((resolve, reject) => {
     let settled = false
     const done = (fn, v) => { if (!settled) { settled = true; clearTimeout(t); fn(v) } }
-    const t = setTimeout(() => done(reject, new Error('The backend did not answer.')), 8000)
+    const t = setTimeout(() => done(reject, new Error(tr('The backend did not answer.'))), 8000)
     sock.onmessage = (ev) => { if (typeof ev.data === 'string') done(resolve) }
-    sock.onerror = () => done(reject, new Error('Could not reach the backend.'))
-    sock.onclose = (ev) => done(reject, new Error(ev.reason || 'The backend refused the wire.'))
+    sock.onerror = () => done(reject, new Error(tr('Could not reach the backend.')))
+    sock.onclose = (ev) => done(reject, new Error(trb(ev.reason) || tr('The backend refused the wire.')))
   }).catch(async (e) => { await teardown(); throw e })
 
   writer = picked.writable.getWriter()
@@ -126,7 +128,7 @@ export async function connectWebSerial(baud = 115200) {
     } catch {
       /* unplugged: fall through */
     }
-    if (ws === sock) teardown('The USB cable was unplugged.')
+    if (ws === sock) teardown(tr('The USB cable was unplugged.'))
   })()
 }
 

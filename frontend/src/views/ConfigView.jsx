@@ -22,6 +22,7 @@ import { MISSION_ACTIVE } from '../lib/status'
 import cfg from '../components/config/Config.module.css'
 import styles from './Views.module.css'
 import { tr } from '../i18n'
+import { trb } from '../i18n/backend'
 
 // Roughly the order a drone is set up in: what it is, how it is wired, what
 // its sensors read, what flies it, then tuning and the things that catch a
@@ -114,7 +115,7 @@ export default function ConfigView() {
           + (reboot ? tr(' {n} take effect after a reboot — use REBOOT in the top bar.', { n: reboot }) : '')
           + grew, grew ? 'warn' : 'ok', grew || reboot ? 11000 : 8000)
       } else {
-        notify(tr('{n} of {asked} written. {bad} not written: {list}', { n: res.written, asked: res.asked, bad: refused.length, list: refused.map((r) => `${r.name} — ${r.error}`).join('; ') }), 'error', 16000)
+        notify(tr('{n} of {asked} written. {bad} not written: {list}', { n: res.written, asked: res.asked, bad: refused.length, list: refused.map((r) => `${r.name} — ${trb(r.error)}`).join('; ') }), 'error', 16000)
       }
       await load()
     } catch (e) {

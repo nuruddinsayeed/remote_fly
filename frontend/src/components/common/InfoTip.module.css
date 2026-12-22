@@ -12,7 +12,7 @@
 .pop {
   position: absolute;
   top: calc(100% + 8px);
-  left: -12px;
+  left: calc(-12px + var(--shift, 0px));
   z-index: 40;
   width: min(340px, 80vw);
   padding: 11px 13px;
@@ -31,7 +31,7 @@
 }
 .pop::before {
   content: "";
-  position: absolute; top: -6px; left: 17px;
+  position: absolute; top: -6px; left: calc(17px - var(--shift, 0px));
   width: 10px; height: 10px; transform: rotate(45deg);
   background: var(--panel-3);
   border-left: 1px solid var(--line-2); border-top: 1px solid var(--line-2);

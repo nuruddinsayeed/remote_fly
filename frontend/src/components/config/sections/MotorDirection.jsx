@@ -6,6 +6,8 @@ import FrameDiagram from '../FrameDiagram'
 import ParamField, { ParamBits } from '../ParamField'
 import { MAX_OUTPUTS } from '../motors'
 import styles from '../Config.module.css'
+import { tr } from '../../../i18n'
+import { trx } from '../../../i18n/rich'
 
 // MOT_PWM_TYPE values that are DShot. ArduPilot applies the reversal with
 //   hal.rcout->set_reversed_mask(channel_reversed_mask & digital_mask)
@@ -13,8 +15,8 @@ import styles from '../Config.module.css'
 // masked away and setting it does nothing at all.
 const DSHOT = { 4: 'DShot150', 5: 'DShot300', 6: 'DShot600', 7: 'DShot1200' }
 
-const CH_BITS = Object.fromEntries(
-  Array.from({ length: MAX_OUTPUTS }, (_, i) => [i, `Channel ${i + 1}`]))
+const chBits = () => Object.fromEntries(
+  Array.from({ length: MAX_OUTPUTS }, (_, i) => [i, tr('Channel {v}', { v: i + 1 })]))
 
 /**
  * Motor direction.
@@ -57,22 +59,15 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
 
   return (
     <>
-      <Panel title="Motor direction" icon="refresh"
+      <Panel title={tr('Motor direction')} icon="refresh"
         actions={hasMask ? <span className={`${styles.pname} mono`}>{form.resolve(mask)}</span> : null}>
         <p className={styles.sectionHint}>
-          A motor turning the wrong way is the other classic reason an aircraft
-          flips on takeoff. ArduPilot can reverse one without touching the
-          wiring: it sends the reverse command to the ESC over DShot at
-          startup. Tick the motors that spin the wrong way, write the change,
-          then <strong>reboot the flight controller</strong> — the command only
-          goes out at boot, so nothing changes until it does.
+          {trx('A motor turning the wrong way is the other classic reason an aircraft flips on takeoff. ArduPilot can reverse one without touching the wiring: it sends the reverse command to the ESC over DShot at startup. Tick the motors that spin the wrong way, write the change, then <b>reboot the flight controller</b> — the command only goes out at boot, so nothing changes until it does.')}
         </p>
 
         {!hasMask && (
           <p className={styles.note}><Icon name="warn" size={14} />
-            <span className="mono">SERVO_BLH_RVMASK</span> is not in the
-            parameter table, so this firmware has no DShot ESC support built
-            in. Use ESC passthrough below and set the direction in the ESC.
+            {trx('<mono>SERVO_BLH_RVMASK</mono> is not in the parameter table, so this firmware has no DShot ESC support built in. Use ESC passthrough below and set the direction in the ESC.')}
           </p>
         )}
 
@@ -80,11 +75,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
           <p className={styles.quietWarn}>
             <Icon name="warn" size={14} />
             <span>
-              <span className="mono">MOT_PWM_TYPE</span> is {pwm}, which is not
-              DShot. ArduPilot masks the reversal down to the digital outputs,
-              so ticking a motor here would have no effect. Either set the ESC
-              protocol to DShot600 on the ESC protocol panel above, or use ESC
-              passthrough below.
+              {trx('<mono>MOT_PWM_TYPE</mono> is {pwm}, which is not DShot. ArduPilot masks the reversal down to the digital outputs, so ticking a motor here would have no effect. Either set the ESC protocol to DShot600 on the ESC protocol panel above, or use ESC passthrough below.', { pwm })}
             </span>
           </p>
         )}
@@ -96,12 +87,12 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                 variant={guided ? 'primary' : 'secondary'}
                 disabled={!rows.length}
                 onClick={() => setGuided(!guided)}>
-                {guided ? 'Done' : 'Guided reverse'}
+                {guided ? tr('Done') : tr('Guided reverse')}
               </Button>
               <span className={styles.muted}>
                 {guided
-                  ? 'Click a motor on the diagram to flip it. The arrow shows which way it will turn.'
-                  : 'Or pick the motors off the frame diagram instead of the table.'}
+                  ? tr('Click a motor on the diagram to flip it. The arrow shows which way it will turn.')
+                  : tr('Or pick the motors off the frame diagram instead of the table.')}
               </span>
             </div>
 
@@ -111,10 +102,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                   reversed={revSet} onPick={flip} spinning={spinning} />
                 <div className={styles.guidedSide}>
                   <p className={styles.sectionHint}>
-                    Spin a motor, watch which way the bell turns, and click it
-                    here if it is wrong. The arrows redraw as you go, so the
-                    diagram always shows what the aircraft will actually do
-                    once this is written and the board has restarted.
+                    {tr('Spin a motor, watch which way the bell turns, and click it here if it is wrong. The arrows redraw as you go, so the diagram always shows what the aircraft will actually do once this is written and the board has restarted.')}
                   </p>
                   <ul className={styles.guidedList}>
                     {rows.map((m) => (
@@ -124,15 +112,15 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                           <span className={styles.dirMotor}>Motor {m.m}</span>
                           <span className="mono">
                             {m.dir === 'NONE' ? '—'
-                              : isRev(m.m) ? (m.dir === 'CW' ? 'CCW' : 'CW') : m.dir}
+                              : isRev(m.m) ? (m.dir === 'CW' ? tr('CCW') : tr('CW')) : m.dir}
                           </span>
-                          {isRev(m.m) && <span className={styles.revTag}>reversed</span>}
+                          {isRev(m.m) && <span className={styles.revTag}>{tr('reversed')}</span>}
                         </button>
                         {onSpin && (
                           <Button size="sm" variant={spinning === m.m ? 'primary' : 'ghost'}
                             icon="power" disabled={!canSpin}
-                            aria-label={`Spin motor ${m.m} from the diagram`}
-                            onClick={() => onSpin(m.order, m.m)}>Spin</Button>
+                            aria-label={tr('Spin motor {m} from the diagram', { m: m.m })}
+                            onClick={() => onSpin(m.order, m.m)}>{tr('Spin')}</Button>
                         )}
                       </li>
                     ))}
@@ -145,18 +133,15 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
               <p className={styles.rebootNote}>
                 <Icon name="refresh" size={15} />
                 <span>
-                  Once this is written, <strong>reboot the flight
-                  controller</strong> — the reverse command is only sent to the
-                  ESCs at startup, so until then the motors keep turning the
-                  way they do now. The REBOOT button is in the top bar.
+                  {trx('Once this is written, <b>reboot the flight controller</b> — the reverse command is only sent to the ESCs at startup, so until then the motors keep turning the way they do now. The REBOOT button is in the top bar.')}
                 </span>
               </p>
             )}
 
             <div className={styles.dirTable}>
               <div className={styles.dirHead}>
-                <span>Motor</span><span>Output</span><span>Frame wants</span>
-                <span>Reversed</span><span />
+                <span>{tr('Motor')}</span><span>{tr('Output')}</span><span>{tr('Frame wants')}</span>
+                <span>{tr('Reversed')}</span><span />
               </div>
               {rows.map((m) => {
                 const ch = outs.get(m.m)
@@ -168,7 +153,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                 return (
                   <div key={m.m} className={`${styles.dirRow} ${on ? styles.dirOn : ''}`}>
                     <span className={styles.dirMotor}>Motor {m.m}</span>
-                    <span className="mono">{ch ? `CH${ch}` : 'unassigned'}</span>
+                    <span className="mono">{ch ? `CH${ch}` : tr('unassigned')}</span>
                     <span className={styles.dirWant}>
                       {want}
                       {actual !== want && (
@@ -179,7 +164,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                     </span>
                     <span className={styles.dirBox}>
                       <input type="checkbox" checked={on} disabled={bit === null}
-                        aria-label={`Reverse motor ${m.m}`}
+                        aria-label={tr('Reverse motor {m}', { m: m.m })}
                         onChange={(e) => form.setBit(mask, bit, e.target.checked)} />
                     </span>
                     <span>
@@ -188,8 +173,8 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                         // carries the motor it spins as its accessible name
                         <Button size="sm" variant={spinning === m.m ? 'primary' : 'ghost'}
                           icon="power" disabled={!canSpin}
-                          aria-label={`Spin motor ${m.m}`}
-                          onClick={() => onSpin(m.order, m.m)}>Spin</Button>
+                          aria-label={tr('Spin motor {m}', { m: m.m })}
+                          onClick={() => onSpin(m.order, m.m)}>{tr('Spin')}</Button>
                       )}
                     </span>
                   </div>
@@ -197,66 +182,53 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
               })}
               {!rows.length && (
                 <p className={styles.muted}>
-                  Pick a frame on the Frame page first — the motor list comes
-                  from it.
+                  {tr('Pick a frame on the Frame page first — the motor list comes from it.')}
                 </p>
               )}
             </div>
             <p className={styles.muted}>
-              “Frame wants” is the direction ArduPilot's layout expects for that
-              position; an arrow shows where a tick would leave it. The bits are
-              output channels, so a motor has to be assigned to a channel on the
-              Motor outputs panel before it can be reversed.
+              {tr("“Frame wants” is the direction ArduPilot's layout expects for that position; an arrow shows where a tick would leave it. The bits are output channels, so a motor has to be assigned to a channel on the Motor outputs panel before it can be reversed.")}
             </p>
-            <ParamBits form={form} name={mask} label="Reversed channels (raw mask)"
-              bits={CH_BITS} collapsible
-              hint="The same setting as the rows above, by output channel. Reboot required." />
+            <ParamBits form={form} name={mask} label={tr('Reversed channels (raw mask)')}
+              bits={chBits()} collapsible
+              hint={tr('The same setting as the rows above, by output channel. Reboot required.')} />
           </>
         )}
       </Panel>
 
-      <Panel title="ESC passthrough" icon="link"
+      <Panel title={tr('ESC passthrough')} icon="link"
         actions={<span className={`${styles.pname} mono`}>SERVO_BLH_*</span>}>
         <p className={styles.sectionHint}>
-          The other way to fix a direction: hand the ESCs through to a
-          configurator — BLHeliSuite, ESC Configurator, AM32 — over the USB
-          link, and set the direction in the ESC itself, where it survives
-          without any flight-controller parameter. Use this when the ESCs are
-          not on DShot, or when you want to change anything else in them.
+          {tr('The other way to fix a direction: hand the ESCs through to a configurator — BLHeliSuite, ESC Configurator, AM32 — over the USB link, and set the direction in the ESC itself, where it survives without any flight-controller parameter. Use this when the ESCs are not on DShot, or when you want to change anything else in them.')}
         </p>
         <div className={styles.warnBox}>
           <Icon name="warn" size={18} />
           <div>
-            <strong>Propellers off, and the flight controller cannot fly while
-            passthrough is on.</strong>
+            <strong>{tr('Propellers off, and the flight controller cannot fly while passthrough is on.')}</strong>
             <p className={styles.muted}>
-              The ESCs need battery power for the configurator to reach them,
-              and the autopilot hands the signal wires over for as long as
-              passthrough is enabled. Turn it off and reboot before flying.
+              {tr('The ESCs need battery power for the configurator to reach them, and the autopilot hands the signal wires over for as long as passthrough is enabled. Turn it off and reboot before flying.')}
             </p>
           </div>
         </div>
         <div className={styles.grid}>
           {form.has('SERVO_BLH_AUTO') && (
-            <ParamField form={form} name="SERVO_BLH_AUTO" label="Passthrough on all motors"
-              options={[{ value: '0', label: '0: Off' }, { value: '1', label: '1: On' }]}
-              hint="Enables passthrough on every multicopter motor output at once. This is the switch to use unless you need one specific channel." />
+            <ParamField form={form} name="SERVO_BLH_AUTO" label={tr('Passthrough on all motors')}
+              options={[{ value: '0', label: tr('0: Off') }, { value: '1', label: tr('1: On') }]}
+              hint={tr('Enables passthrough on every multicopter motor output at once. This is the switch to use unless you need one specific channel.')} />
           )}
           {form.has('SERVO_BLH_PORT') && (
-            <ParamField form={form} name="SERVO_BLH_PORT" label="Passthrough port"
-              hint="Which MAVLink link carries the passthrough. The USB connection is the normal choice — not the radio." />
+            <ParamField form={form} name="SERVO_BLH_PORT" label={tr('Passthrough port')}
+              hint={tr('Which MAVLink link carries the passthrough. The USB connection is the normal choice — not the radio.')} />
           )}
         </div>
         {form.has('SERVO_BLH_MASK') && (
-          <ParamBits form={form} name="SERVO_BLH_MASK" label="Passthrough channels"
-            bits={CH_BITS} collapsible
-            hint="Specific output channels, for when the automatic switch above is not what you want." />
+          <ParamBits form={form} name="SERVO_BLH_MASK" label={tr('Passthrough channels')}
+            bits={chBits()} collapsible
+            hint={tr('Specific output channels, for when the automatic switch above is not what you want.')} />
         )}
         {!form.has('SERVO_BLH_AUTO') && !form.has('SERVO_BLH_MASK') && (
           <p className={styles.note}><Icon name="warn" size={14} />
-            No <span className="mono">SERVO_BLH_*</span> parameters in the
-            table. Read the parameters first; if they are still missing, this
-            firmware was built without BLHeli passthrough.
+            {trx('No <mono>SERVO_BLH_*</mono> parameters in the table. Read the parameters first; if they are still missing, this firmware was built without BLHeli passthrough.')}
           </p>
         )}
       </Panel>

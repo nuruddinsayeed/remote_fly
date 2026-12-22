@@ -3,6 +3,8 @@ import Icon from '../common/Icon'
 import styles from './Params.module.css'
 import { fmtValue } from './paramlib'
 import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
+import { trb } from '../../i18n/backend'
 
 // Nothing reaches the flight controller from one click. The first opens the
 // list of what would change; the second writes it. That is the same shape as
@@ -30,7 +32,7 @@ export default function PendingBar({ changes, bad, writable, writing, confirm, o
                 {fmtValue(c.from, c.p.type)} <Icon name="arrow" size={11} /> <strong>{fmtValue(c.value, c.p.type)}</strong>
               </span>
               {c.p.unit && <span className={styles.muted}>{c.p.unit}</span>}
-              {c.p.reboot && <span className={styles.chipReboot}>reboot</span>}
+              {c.p.reboot && <span className={styles.chipReboot}>{tr('reboot')}</span>}
               {c.warn && <span className={styles.warnText} title={c.warn}><Icon name="warn" size={12} /> {c.warn}</span>}
             </li>
           ))}
@@ -42,33 +44,33 @@ export default function PendingBar({ changes, bad, writable, writing, confirm, o
           {bad.length ? (
             <span className={styles.bad}><Icon name="warn" size={15} />
               {' '}<strong className="mono">{bad[0]}</strong>
-              {bad.length > 1 ? ` and ${bad.length - 1} more` : ''}
-              {' '}{bad.length > 1 ? 'hold' : 'holds'} something this parameter cannot take.
-              {' '}Fix or revert {bad.length > 1 ? 'them' : 'it'} before writing
-              {n ? ` the other ${n}` : ''}.
+              {bad.length > 1 ? tr(' and {n} more', { n: bad.length - 1 }) : ''}
+              {' '}{n
+                ? tr('{bad#holds/hold} something this parameter cannot take. Fix or revert {bad#it/them} before writing the other {n}.', { bad: bad.length, n })
+                : tr('{bad#holds/hold} something this parameter cannot take. Fix or revert {bad#it/them} before writing.', { bad: bad.length })}
             </span>
           ) : (
             <>
-              <strong>{n}</strong> change{n === 1 ? '' : 's'} ready
+              {trx('<b>{n}</b> {n#change/changes} ready', { n })}
               <span className={styles.muted}>
                 {confirm
-                  ? ' · the whole table is saved to a backup file first'
-                  : ' · nothing has been sent to the drone'}
-                {reboot.length ? ` · ${reboot.length} need${reboot.length === 1 ? 's' : ''} a reboot` : ''}
-                {outside.length ? ` · ${outside.length} outside the documented range` : ''}
+                  ? tr(' · the whole table is saved to a backup file first')
+                  : tr(' · nothing has been sent to the drone')}
+                {reboot.length ? tr(' · {length} {length#needs/need} a reboot', { length: reboot.length }) : ''}
+                {outside.length ? tr(' · {length} outside the documented range', { length: outside.length }) : ''}
               </span>
             </>
           )}
-          {blocked && !bad && <span className={styles.bad}> · {tr(writable?.why)}</span>}
+          {blocked && !bad && <span className={styles.bad}> · {trb(writable?.why)}</span>}
         </div>
 
         <div className={styles.pendingBtns}>
-          <Button variant="ghost" icon="undo" onClick={onDiscard} disabled={writing}>Discard</Button>
+          <Button variant="ghost" icon="undo" onClick={onDiscard} disabled={writing}>{tr('Discard')}</Button>
           {confirm
             ? <Button variant="danger" icon="save" loading={writing} disabled={blocked || !n}
-                onClick={onWrite}>Write {n} to the drone</Button>
+                onClick={onWrite}>{tr('Write {n} to the drone', { n })}</Button>
             : <Button variant="primary" icon="check" disabled={blocked || !n}
-                onClick={onReview}>Review {n} change{n === 1 ? '' : 's'}</Button>}
+                onClick={onReview}>{tr('Review {n} {n#change/changes}', { n })}</Button>}
         </div>
       </div>
     </div>

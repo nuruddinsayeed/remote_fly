@@ -2,10 +2,13 @@ import Button from '../common/Button'
 import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import styles from './Logs.module.css'
+import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
+import { trb } from '../../i18n/backend'
 
 const when = (utc) => (utc
   ? new Date(utc * 1000).toLocaleString([], { hour12: false })
-  : 'no time recorded')
+  : tr('no time recorded'))
 
 // Roughly how long one log takes on this link. The number comes from a
 // measured transfer when there has been one, and otherwise from what an ELRS
@@ -14,9 +17,9 @@ const when = (utc) => (utc
 function eta(size, rate) {
   const bps = rate > 0 ? rate : 1200
   const s = size / bps
-  if (s < 90) return `about ${Math.round(s)} s`
-  if (s < 5400) return `about ${Math.round(s / 60)} min`
-  return `about ${(s / 3600).toFixed(1)} hours`
+  if (s < 90) return tr('about {v} s', { v: Math.round(s) })
+  if (s < 5400) return tr('about {v} min', { v: Math.round(s / 60) })
+  return tr('about {v} hours', { v: (s / 3600).toFixed(1) })
 }
 
 export default function FcLogList({
@@ -26,23 +29,23 @@ export default function FcLogList({
   const logs = state?.logs || []
   const gate = state?.available
   const blocked = missionActive || !gate?.ok
-  const why = missionActive ? 'A mission is flying on this link.' : gate?.why
+  const why = missionActive ? tr('A mission is flying on this link.') : trb(gate?.why)
   const rate = transfer?.rate_bps || 0
 
   return (
-    <Panel title="Logs on the flight controller" icon="log"
+    <Panel title={tr('Logs on the flight controller')} icon="log"
       actions={
         <>
           <Button size="sm" icon="refresh" onClick={onRefresh}
             loading={busy === 'refresh'} disabled={blocked || running}>
-            {logs.length ? 'Refresh' : 'Read the list'}
+            {logs.length ? tr('Refresh') : tr('Read the list')}
           </Button>
           {!!logs.length && (confirmErase
             ? <Button size="sm" variant="danger" icon="trash" onClick={onErase}
-                loading={busy === 'erase'}>Erase all {logs.length}?</Button>
+                loading={busy === 'erase'}>{tr('Erase all {length}?', { length: logs.length })}</Button>
             : <Button size="sm" variant="ghost" icon="trash"
                 onClick={() => onConfirmErase(true)} disabled={blocked || running}>
-                Erase all
+                {tr('Erase all')}
               </Button>)}
         </>
       }>
@@ -54,29 +57,25 @@ export default function FcLogList({
         <div className={styles.empty}>
           <Icon name="log" size={28} />
           <p>
-            These are the flight controller's own <span className="mono">.bin</span> logs —
-            the IMU, estimator and vibration data the ground-station log does
-            not carry, and what the analysis tools read.
+            {trx("These are the flight controller's own <mono>.bin</mono> logs — the IMU, estimator and vibration data the ground-station log does not carry, and what the analysis tools read.")}
           </p>
           <p className={styles.small}>
-            They come down the same radio the drone flies on, 90 bytes at a
-            time. Expect {eta(1 << 20, rate)} per megabyte: for a whole
-            flight, the SD card is faster. Short logs are fine over the air.
+            {tr('They come down the same radio the drone flies on, 90 bytes at a time. Expect {v} per megabyte: for a whole flight, the SD card is faster. Short logs are fine over the air.', { v: eta(1 << 20, rate) })}
           </p>
           {!state?.listed_at && !blocked && (
             <Button variant="primary" icon="refresh" onClick={onRefresh}
-              loading={busy === 'refresh'}>Read the list</Button>
+              loading={busy === 'refresh'}>{tr('Read the list')}</Button>
           )}
           {state?.listed_at && (
-            <p className={styles.small}>The flight controller listed none.</p>
+            <p className={styles.small}>{tr('The flight controller listed none.')}</p>
           )}
         </div>
       ) : (
         <>
           <div className={styles.head}>
-            <span>{logs.length} log{logs.length === 1 ? '' : 's'}</span>
+            <span>{tr('{length} {length#log/logs}', { length: logs.length })}</span>
             <span className={styles.muted}>
-              {rate ? `measured ${transfer.rate_text}` : 'roughly 1 kB/s on this radio'}
+              {rate ? tr('measured {rate_text}', { rate_text: transfer.rate_text }) : tr('roughly 1 kB/s on this radio')}
             </span>
           </div>
           <ul className={styles.list}>
@@ -94,27 +93,26 @@ export default function FcLogList({
                     {active
                       ? <span className={styles.live}>{transfer.pct}% · {transfer.received_text}</span>
                       : here
-                        ? <span className={styles.have}><Icon name="check" size={13} /> fetched</span>
+                        ? <span className={styles.have}><Icon name="check" size={13} />{' '}{tr('fetched')}</span>
                         : <span className={styles.muted}>{eta(l.size, rate)}</span>}
                   </span>
                   {/* stopping belongs on the row the operator started, not
                       only in the transfer panel they may have scrolled past */}
                   {active
                     ? <Button size="sm" variant="danger" icon="stop"
-                        onClick={onCancel} loading={busy === 'cancel'}>Stop</Button>
+                        onClick={onCancel} loading={busy === 'cancel'}>{tr('Stop')}</Button>
                     : <Button size="sm" icon="download" onClick={() => onDownload(l.id)}
                         loading={busy === `dl${l.id}`}
                         disabled={blocked || running || !l.size}
                         variant={here ? 'ghost' : 'secondary'}>
-                        {here ? 'Again' : 'Fetch'}
+                        {here ? tr('Again') : tr('Fetch')}
                       </Button>}
                 </li>
               )
             })}
           </ul>
           <p className={styles.small}>
-            A stopped transfer keeps what arrived: fetching the same log again
-            carries on from the gaps rather than starting over.
+            {tr('A stopped transfer keeps what arrived: fetching the same log again carries on from the gaps rather than starting over.')}
           </p>
         </>
       )}

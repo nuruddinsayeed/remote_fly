@@ -40,12 +40,12 @@ export default function EmergencyLandButton({ compact = false, nav = false }) {
   // the label follows the telemetry, so a cancelled landing reads normal again
   const mode = telemetry?.mode
   useEffect(() => {
-    if (state === 'sent' && mode === tr('LAND')) { clearTimeout(timer.current); setState('idle') }
+    if (state === 'sent' && mode === 'LAND') { clearTimeout(timer.current); setState('idle') }
   }, [state, mode])
 
   // LANDING only while the drone is armed: a disarmed FC left in LAND is on
   // the ground, and the banner under the top bar offers to switch it back.
-  const landing = !!telemetry?.armed && mode === tr('LAND')
+  const landing = !!telemetry?.armed && mode === 'LAND'
   const label = state === 'sending' ? tr('SENDING LAND…')
     : state === 'failed' ? tr('NOT CONFIRMED: USE RADIO')
       : state === 'skipped' ? tr('ON THE GROUND')

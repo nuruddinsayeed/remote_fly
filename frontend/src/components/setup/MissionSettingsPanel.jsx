@@ -7,6 +7,8 @@ import Icon from '../common/Icon'
 import InfoTip from '../common/InfoTip'
 import Panel from '../common/Panel'
 import styles from './Setup.module.css'
+import { tr } from '../../i18n'
+import { trb } from '../../i18n/backend'
 
 // the drone's own values come from Setup > Drones; this panel never saves them
 const DRONE_KEYS = ['drone', 'airframe', 'intrinsics', 'alt_max', 'forward_rf']
@@ -28,7 +30,7 @@ const num = (v) => {
 const approachError = (key, v) => {
   const n = num(v)
   const [ok, message] = APPROACH[key]
-  return n === null || (Number.isFinite(n) && ok(n)) ? null : message
+  return n === null || (Number.isFinite(n) && ok(n)) ? null : tr(message)
 }
 
 // The run_mission.py arguments the dashboard uses when a plan is approved.
@@ -53,7 +55,7 @@ export default function MissionSettingsPanel() {
   const approachKeys = Object.keys(APPROACH)
   const save = async () => {
     if (approachKeys.some((k) => approachError(k, m[k]))) {
-      notify('Not saved: check the approach step fields', 'error', 6000)
+      notify(tr('Not saved: check the approach step fields'), 'error', 6000)
       return
     }
     const mission = Object.fromEntries(Object.entries(m).filter(([k]) => !DRONE_KEYS.includes(k)))
@@ -66,7 +68,7 @@ export default function MissionSettingsPanel() {
         link: { ...link, mission_port: Number(link.mission_port) },
         params: { ...prm },
       })
-    } catch (e) { notify(`Not saved: ${e.message}`, 'error', 8000) }
+    } catch (e) { notify(tr('Not saved: {message}', { message: e.message }), 'error', 8000) }
   }
   const runCheck = async () => {
     setChecking(true)
@@ -86,39 +88,39 @@ export default function MissionSettingsPanel() {
   const drone = (settings.drones || []).find((d) => d.id === cur.drone)
 
   return (
-    <Panel title="Flight stack & mission" icon="drone"
-      actions={<Button size="sm" variant="primary" onClick={save}>Save</Button>}>
+    <Panel title={tr('Flight stack & mission')} icon="drone"
+      actions={<Button size="sm" variant="primary" onClick={save}>{tr('Save')}</Button>}>
       <p className={`${styles.note} ${da?.found ? styles.okNote : ''}`}>
-        <Icon name={da?.found ? 'check' : 'warn'} size={14} /> {da?.message || 'Checking for drone_agent…'}
+        <Icon name={da?.found ? 'check' : 'warn'} size={14} /> {trb(da?.message) || tr('Checking for drone_agent…')}
       </p>
 
       <div className={styles.droneLine}>
-        <span className={styles.muted}>Drone</span>
-        <strong>{drone ? drone.name : 'none selected'}</strong>
-        <code>--airframe {cur.airframe} --intrinsics {cur.intrinsics || '(none)'} --alt-max {cur.alt_max}{cur.forward_rf ? ' --forward-rf' : ''}</code>
-        <span className={styles.muted}>set in Drones above</span>
+        <span className={styles.muted}>{tr('Drone')}</span>
+        <strong>{drone ? drone.name : tr('none selected')}</strong>
+        <code>--airframe {cur.airframe} --intrinsics {cur.intrinsics || tr('(none)')} --alt-max {cur.alt_max}{cur.forward_rf ? ' --forward-rf' : ''}</code>
+        <span className={styles.muted}>{tr('set in Drones above')}</span>
       </div>
 
       <FormGrid>
-        <Field label="drone_agent folder" hint="The folder with run_mission.py (e.g. ~/Dev/RemoteFly)" wide>
+        <Field label={tr('drone_agent folder')} hint={tr('The folder with run_mission.py (e.g. ~/Dev/RemoteFly)')} wide>
           <Input value={m.drone_agent_dir} onChange={set('drone_agent_dir')} spellCheck={false} />
         </Field>
-        <Field label="Python for run_mission.py" wide
-          hint={sp ? `Using ${sp.path} (${sp.how}). Leave empty for auto: a .venv next to the stack.` : 'Leave empty for auto'}>
+        <Field label={tr('Python for run_mission.py')} wide
+          hint={sp ? tr('Using {path} ({how}). Leave empty for auto: a .venv next to the stack.', { path: sp.path, how: trb(sp.how) }) : tr('Leave empty for auto')}>
           <div className={styles.pyRow}>
-            <Input value={m.python} onChange={set('python')} placeholder="auto" spellCheck={false} />
-            <Button icon="check" onClick={runCheck} loading={checking}>Check</Button>
+            <Input value={m.python} onChange={set('python')} placeholder={tr('auto')} spellCheck={false} />
+            <Button icon="check" onClick={runCheck} loading={checking}>{tr('Check')}</Button>
           </div>
         </Field>
         {check && (
           <div style={{ gridColumn: '1 / -1' }}>
-            {check.error && <p className={styles.note}><Icon name="warn" size={14} /> {check.error}</p>}
+            {check.error && <p className={styles.note}><Icon name="warn" size={14} /> {trb(check.error)}</p>}
             {check.modules && (
               <>
                 <p className={styles.help} style={{ margin: '0 0 4px' }}>
                   {check.python} · Python {check.version} · {check.perception_ok && check.core_ok
-                    ? 'ready to fly with the detector'
-                    : check.core_ok ? 'can fly, but cannot load the detector' : 'missing packages'}
+                    ? tr('ready to fly with the detector')
+                    : check.core_ok ? tr('can fly, but cannot load the detector') : tr('missing packages')}
                 </p>
                 <ul className={styles.checkList}>
                   {MODULES.map((k) => {
@@ -135,75 +137,72 @@ export default function MissionSettingsPanel() {
             )}
           </div>
         )}
-        <Field label="Perception">
+        <Field label={tr('Perception')}>
           <Select value={m.perception} onChange={set('perception')}
-            options={[{ value: 'yoloe', label: 'YOLOE (camera on)' }, { value: 'none', label: 'Off (no detection plans)' }]} />
+            options={[{ value: 'yoloe', label: tr('YOLOE (camera on)') }, { value: 'none', label: tr('Off (no detection plans)') }]} />
         </Field>
-        <Field label="Camera for the detector" hint="Shared keeps the live feed on screen during the mission">
+        <Field label={tr('Camera for the detector')} hint={tr('Shared keeps the live feed on screen during the mission')}>
           <Select value={m.camera_source} onChange={set('camera_source')}
-            options={[{ value: 'dashboard', label: 'Shared from the dashboard' }, { value: 'device', label: 'Hand the device to the mission' }]} />
+            options={[{ value: 'dashboard', label: tr('Shared from the dashboard') }, { value: 'device', label: tr('Hand the device to the mission') }]} />
         </Field>
-        <Field label="Detector device (--device)">
+        <Field label={tr('Detector device (--device)')}>
           <Select value={m.device} onChange={set('device')}
-            options={[{ value: '', label: 'CPU (default)' }, { value: 'cuda', label: 'CUDA (NVIDIA)' }, { value: 'mps', label: 'MPS (Apple)' }]} />
+            options={[{ value: '', label: tr('CPU (default)') }, { value: 'cuda', label: 'CUDA (NVIDIA)' }, { value: 'mps', label: 'MPS (Apple)' }]} />
         </Field>
-        <Field label="Always look for (--classes)"
+        <Field label={tr('Always look for (--classes)')}
           hint={openVocab
-            ? 'Obstacles for move, and targets like anything else'
-            : `drone_agent ${da?.version || ''} plans only for these; from 0.42 a plan can name any object`}>
+            ? tr('Obstacles for move, and targets like anything else')
+            : tr('drone_agent {v} plans only for these; from 0.42 a plan can name any object', { v: da?.version || '' })}>
           <Input value={m.classes} onChange={set('classes')} spellCheck={false} />
         </Field>
-        <Field label="A plan may look for"
-          hint={anyObject ? 'These, and any object the instruction names'
-            : openVocab ? 'Nothing else (--only-classes, as before 0.42)'
-              : 'Nothing else: this drone_agent is older than 0.42'}>
+        <Field label={tr('A plan may look for')}
+          hint={anyObject ? tr('These, and any object the instruction names')
+            : openVocab ? tr('Nothing else (--only-classes, as before 0.42)')
+              : tr('Nothing else: this drone_agent is older than 0.42')}>
           <Select value={anyObject ? 'any' : 'only'} disabled={!openVocab}
             onChange={(e) => setM((x) => ({ ...x, only_classes: e.target.value === 'only' }))}
-            options={[{ value: 'any', label: 'Any object' }, { value: 'only', label: 'Only the classes above' }]} />
+            options={[{ value: 'any', label: tr('Any object') }, { value: 'only', label: tr('Only the classes above') }]} />
         </Field>
-        <Field label="Target class (--target-class)"><Input value={m.target_class} onChange={set('target_class')} spellCheck={false} /></Field>
-        <Field label="Target height (m)"><Input type="number" step="0.01" value={m.target_height ?? ''} onChange={set('target_height')} /></Field>
+        <Field label={tr('Target class (--target-class)')}><Input value={m.target_class} onChange={set('target_class')} spellCheck={false} /></Field>
+        <Field label={tr('Target height (m)')}><Input type="number" step="0.01" value={m.target_height ?? ''} onChange={set('target_height')} /></Field>
         <div className={styles.group}>
           <div className={styles.groupTitle}>
-            <strong>Approach steps</strong>
-            <InfoTip label="Approach steps">
-              The drone flies to a target in steps and stops after each one to measure how far it still is. A bigger
-              step is not faster, it only stops less often. A step that is about to end too close is stopped in
-              flight. A step size or a number of steps in the instruction wins over these. Empty: drone_agent's own
-              values, shown in grey.
+            <strong>{tr('Approach steps')}</strong>
+            <InfoTip label={tr('Approach steps')}>
+              {tr("The drone flies to a target in steps and stops after each one to measure how far it still is. A bigger step is not faster, it only stops less often. A step that is about to end too close is stopped in flight. A step size or a number of steps in the instruction wins over these. Empty: drone_agent's own values, shown in grey.")}
             </InfoTip>
             {da?.found && !da.approach_steps && (
-              <span className={styles.groupNote}><Icon name="warn" size={13} /> Needs drone_agent 0.43 or later; {da.version} flies with its own values</span>
+              <span className={styles.groupNote}><Icon name="warn" size={13} />{' '}{tr('Needs drone_agent 0.43 or later; {version} flies with its own values', { version: da.version })}</span>
             )}
           </div>
           <FormGrid>
-            <Field label="Longest step (m)" error={approachError('approach_step_m', m.approach_step_m)}
-              hint="Bigger is not faster: it stops to measure less often">
+            <Field label={tr('Longest step (m)')} error={approachError('approach_step_m', m.approach_step_m)}
+              hint={tr('Bigger is not faster: it stops to measure less often')}>
               <Input inputMode="decimal" value={m.approach_step_m ?? ''} onChange={set('approach_step_m')} placeholder="0.4" spellCheck={false} />
             </Field>
-            <Field label="Most steps" error={approachError('approach_max_steps', m.approach_max_steps)} hint="0 = no limit">
+            <Field label={tr('Most steps')} error={approachError('approach_max_steps', m.approach_max_steps)} hint={tr('0 = no limit')}>
               <Input inputMode="numeric" value={m.approach_max_steps ?? ''} onChange={set('approach_max_steps')} placeholder="12" spellCheck={false} />
             </Field>
-            <Field label="Most travel, all steps (m)" error={approachError('approach_max_travel_m', m.approach_max_travel_m)}
-              hint="0 = no limit, the geofence still applies">
+            <Field label={tr('Most travel, all steps (m)')} error={approachError('approach_max_travel_m', m.approach_max_travel_m)}
+              hint={tr('0 = no limit, the geofence still applies')}>
               <Input inputMode="decimal" value={m.approach_max_travel_m ?? ''} onChange={set('approach_max_travel_m')} placeholder="3.0" spellCheck={false} />
             </Field>
           </FormGrid>
         </div>
-        <Field label="Extra run_mission arguments" wide><Input value={m.extra_args} onChange={set('extra_args')} placeholder="--forward-rf" spellCheck={false} /></Field>
-        <Field label="Parameter descriptions" wide
-          info="Params shows every parameter the flight controller reports. Point this at the apm.pdef.xml that came with the firmware and each one gets the firmware's own description, unit, range and options; left empty, the built-in descriptions cover the parameters this aircraft is tuned on. Nothing is downloaded."
-          hint="Path to apm.pdef.xml, or empty for the built-in descriptions">
+        <Field label={tr('Extra run_mission arguments')} wide><Input value={m.extra_args} onChange={set('extra_args')} placeholder="--forward-rf" spellCheck={false} /></Field>
+        <Field label={tr('Parameter descriptions')} wide
+          info={tr("Params shows every parameter the flight controller reports. Point this at the apm.pdef.xml that came with the firmware and each one gets the firmware's own description, unit, range and options; left empty, the built-in descriptions cover the parameters this aircraft is tuned on. Nothing is downloaded.")}
+          hint={tr('Path to apm.pdef.xml, or empty for the built-in descriptions')}>
           <Input value={prm?.pdef_file || ''} onChange={(e) => setPrm((x) => ({ ...x, pdef_file: e.target.value }))}
-            placeholder="(built-in)" spellCheck={false} />
+            placeholder={tr('(built-in)')} spellCheck={false} />
         </Field>
-        <Field label="MAVLink listen address" hint="Where the ELRS backpack sends (UDP)"><Input value={link.listen} onChange={setL('listen')} spellCheck={false} /></Field>
-        <Field label="Mission relay port" hint="run_mission.py connects to udpin:127.0.0.1:PORT"><Input type="number" value={link.mission_port} onChange={setL('mission_port')} /></Field>
+        <Field label={tr('MAVLink listen address')} hint={tr('Where the ELRS backpack sends (UDP)')}><Input value={link.listen} onChange={setL('listen')} spellCheck={false} /></Field>
+        <Field label={tr('Mission relay port')} hint={tr('run_mission.py connects to udpin:127.0.0.1:PORT')}><Input type="number" value={link.mission_port} onChange={setL('mission_port')} /></Field>
         <div className={styles.toggles}>
-          <Toggle checked={link.request_streams} onChange={setL('request_streams')} label="Ask the FC for telemetry when idle (low rates)" />
+          <Toggle checked={link.request_streams} onChange={setL('request_streams')} label={tr('Ask the FC for telemetry when idle (low rates)')} />
         </div>
       </FormGrid>
-      <p className={styles.help}>The listen address takes effect after restarting the backend.</p>
+      <p className={styles.help}>{tr('The listen address takes effect after restarting the backend.')}</p>
     </Panel>
   )
 }

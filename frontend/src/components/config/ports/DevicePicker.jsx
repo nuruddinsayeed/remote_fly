@@ -9,6 +9,8 @@ import {
 } from './devices'
 import cfg from '../Config.module.css'
 import styles from './Ports.module.css'
+import { tr } from '../../../i18n'
+import { trx } from '../../../i18n/rich'
 
 // Choosing what is on one port. The list of changes is always in view before
 // anything is staged: a device stands for up to a dozen parameters, and the
@@ -36,34 +38,32 @@ export default function DevicePicker ({
   const quiet = d?.sensor && pick?.protocol != null && IS_MAV(pick.protocol)
 
   return (
-    <section className={styles.picker} aria-label={`What is connected to SERIAL${n}`}>
+    <section className={styles.picker} aria-label={tr('What is connected to SERIAL{n}', { n })}>
       <header className={styles.pickHead}>
-        <h3>What is connected to <span className="mono">SERIAL{n}</span>?</h3>
-        <Button variant="ghost" size="sm" icon="x" onClick={onClose}>Close</Button>
+        <h3>{trx('What is connected to <mono>SERIAL{n}</mono>?', { n })}</h3>
+        <Button variant="ghost" size="sm" icon="x" onClick={onClose}>{tr('Close')}</Button>
       </header>
 
       {on && !on.id && (
         <p className={styles.now}>
-          Now: <b>{on.name}</b>, {protocolName(on.protocol)} at {baudRate(on.baud)} baud.
-          {IS_MAV(on.protocol)
-            ? ' MAVLink does not say what is at the other end, so pick it below if it is one of these.'
-            : ''}
+          {trx('Now: <b>{name}</b>, {v} at {v2} baud.{v3}', { name: on.name, v: protocolName(on.protocol), v2: baudRate(on.baud), v3: IS_MAV(on.protocol)
+            ? tr(' MAVLink does not say what is at the other end, so pick it below if it is one of these.')
+            : '' })}
         </p>
       )}
       {on?.id && !on.sure && (
         <p className={styles.now}>
-          This looks like <b>{on.name}</b> from its settings. The flight controller
-          cannot tell for certain: if it is something else, pick that instead.
+          {trx('This looks like <b>{name}</b> from its settings. The flight controller cannot tell for certain: if it is something else, pick that instead.', { name: on.name })}
         </p>
       )}
 
-      <div className={styles.tiles} role="group" aria-label="Devices">
+      <div className={styles.tiles} role="group" aria-label={tr('Devices')}>
         {DEVICES.map((x) => (
           <button key={x.id} type="button" aria-pressed={pick?.id === x.id}
             className={`${styles.tile} ${pick?.id === x.id ? styles.tileOn : ''}`}
             onClick={() => setPick(startChoice(form, n, x.id, on))}>
             <DeviceArt art={x.art} size={58} />
-            <span>{x.name}</span>
+            <span>{tr(x.name)}</span>
             {x.sub && <small>{x.sub}</small>}
           </button>
         ))}
@@ -73,12 +73,12 @@ export default function DevicePicker ({
         <div className={styles.setup}>
           {d.modes && (
             <fieldset className={styles.modes}>
-              <legend>What is the receiver set to? <em>Needed</em></legend>
+              <legend>{trx('What is the receiver set to? <em>Needed</em>')}</legend>
               {d.modes.map((m) => (
                 <label key={m.id} className={`${styles.mode} ${pick.protocol === m.protocol ? styles.modeOn : ''}`}>
                   <input type="radio" name={`mode-${n}`} checked={pick.protocol === m.protocol}
                     onChange={() => setProtocol(m.protocol)} />
-                  <span><b>{m.label}</b>{m.hint}</span>
+                  <span><b>{m.label}</b>{tr(m.hint)}</span>
                 </label>
               ))}
             </fieldset>
@@ -87,7 +87,7 @@ export default function DevicePicker ({
           {pick.protocol != null && (
             <div className={styles.fields}>
               <label>
-                <span>Protocol</span>
+                <span>{tr('Protocol')}</span>
                 {d.protocols?.length > 1
                   ? <Select value={String(pick.protocol)}
                       options={d.protocols.map(([p]) => ({ value: String(p), label: `${p}: ${protocolName(p)}` }))}
@@ -95,18 +95,16 @@ export default function DevicePicker ({
                   : <b className={styles.fixed}>{pick.protocol}: {protocolName(pick.protocol)}</b>}
               </label>
               <label>
-                <span>Baud rate</span>
+                <span>{tr('Baud rate')}</span>
                 <Select value={String(pick.baud)} options={baudOptions(pick.baud)}
                   onChange={(e) => setPick({ ...pick, baud: Number(e.target.value) })} />
                 {usual != null && usual !== pick.baud && (
-                  <small>Usually {baudRate(usual)} for this device.</small>
+                  <small>{tr('Usually {v} for this device.', { v: baudRate(usual) })}</small>
                 )}
               </label>
               {d.protocols?.length > 1 && (
                 <p>
-                  Set both to what the sensor sends, as its manual or its own
-                  setup program says.
-                  {quiet ? ' “Don’t forward MAVLink” is switched on with it, so the sensor’s messages stay on this port.' : ''}
+                  {tr('Set both to what the sensor sends, as its manual or its own setup program says.{v}', { v: quiet ? tr(' “Don’t forward MAVLink” is switched on with it, so the sensor’s messages stay on this port.') : '' })}
                 </p>
               )}
             </div>
@@ -120,7 +118,7 @@ export default function DevicePicker ({
                   <span>{x.text}</span>
                   {x.set && (
                     <Button size="sm" icon="plus" onClick={() => form.setMany(x.set)}>
-                      Set {Object.entries(x.set).map(([k, v]) => `${form.resolve(k)} to ${v}`).join(', ')}
+                      {tr('Set {v}', { v: Object.entries(x.set).map(([k, v]) => tr('{v} to {v2}', { v: form.resolve(k), v2: v })).join(', ') })}
                     </Button>
                   )}
                 </li>
@@ -130,7 +128,7 @@ export default function DevicePicker ({
 
           {plan?.changes.length > 0 && (
             <div className={styles.plan}>
-              <h4>This changes {plan.changes.length} parameter{plan.changes.length === 1 ? '' : 's'}</h4>
+              <h4>{tr('This changes {length} {length#parameter/parameters}', { length: plan.changes.length })}</h4>
               <ul className="mono">
                 {plan.changes.map((c) => (
                   <li key={c.name}>
@@ -141,9 +139,7 @@ export default function DevicePicker ({
               </ul>
               {plan.moved.length > 0 && (
                 <p className={cfg.hint}>
-                  MAVLink ports are numbered in order, so{' '}
-                  {plan.moved.map((m) => `SERIAL${m.port} becomes MAV${m.to} (was MAV${m.from})`).join(', ')}.
-                  {' '}Their settings move with them.
+                  {tr('MAVLink ports are numbered in order, so {v}. Their settings move with them.', { v: plan.moved.map((m) => tr('SERIAL{port} becomes MAV{to} (was MAV{from})', { port: m.port, to: m.to, from: m.from })).join(', ') })}
                 </p>
               )}
             </div>
@@ -152,11 +148,7 @@ export default function DevicePicker ({
             <p className={styles.later}>
               <Icon name="refresh" size={14} />
               <span>
-                <b>After the reboot:</b>{' '}
-                {plan.later.map((c) => `${c.name} = ${c.value}`).join(', ')}.
-                {' '}These do not exist until the flight controller has restarted
-                with this port as MAVLink. Read the parameters again then, and
-                this port will offer to finish.
+                {trx('<b>After the reboot:</b> {v}. These do not exist until the flight controller has restarted with this port as MAVLink. Read the parameters again then, and this port will offer to finish.', { v: plan.later.map((c) => `${c.name} = ${c.value}`).join(', ') })}
               </span>
             </p>
           )}
@@ -166,13 +158,13 @@ export default function DevicePicker ({
       <footer className={styles.pickFoot}>
         <Button variant="primary" icon="check" disabled={!ready || done}
           onClick={() => onConnect(pick)}>
-          {done ? 'Already set up'
-            : plan && !plan.changes.length ? `Show it as ${d.name}`
-              : on?.id === pick?.id && on?.id ? `Update SERIAL${n}` : `Connect to SERIAL${n}`}
+          {done ? tr('Already set up')
+            : plan && !plan.changes.length ? tr('Show it as {name}', { name: tr(d.name) })
+              : on?.id === pick?.id && on?.id ? tr('Update SERIAL{n}', { n }) : tr('Connect to SERIAL{n}', { n })}
         </Button>
-        {on && <Button icon="trash" onClick={onRemove}>Remove device</Button>}
+        {on && <Button icon="trash" onClick={onRemove}>{tr('Remove device')}</Button>}
         <button type="button" className={styles.byHand} onClick={onByHand}>
-          Something else? Set the protocol by hand
+          {tr('Something else? Set the protocol by hand')}
         </button>
       </footer>
     </section>

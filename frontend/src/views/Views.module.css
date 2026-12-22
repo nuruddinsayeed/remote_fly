@@ -92,19 +92,19 @@
    flight controller's list. The rail matches Configure's. */
 .logs {
   display: grid;
-  grid-template-columns: minmax(170px, 196px) minmax(248px, 318px) minmax(0, 1fr);
+  grid-template-columns: minmax(196px, max-content) minmax(248px, 318px) minmax(0, 1fr);
   gap: var(--gap);
   align-items: start;
 }
 @media (max-width: 1240px) {
-  .logs { grid-template-columns: minmax(150px, 176px) minmax(0, 1fr); }
+  .logs { grid-template-columns: minmax(176px, max-content) minmax(0, 1fr); }
   .logs > :nth-child(2) { grid-column: 2; }
   .logs > :nth-child(3) { grid-column: 2; }
 }
 /* Configure: the section rail on the left, the section itself on the right */
 .config {
   display: grid;
-  grid-template-columns: minmax(170px, 196px) minmax(0, 1fr);
+  grid-template-columns: minmax(196px, max-content) minmax(0, 1fr);
   gap: var(--gap);
   align-items: start;
 }
@@ -146,11 +146,11 @@
   .colRight { order: 2; }
   .log { order: 3; flex: none; height: 360px; }
   .colRight, .stretch { align-self: auto; }
-  .mission, .setup { grid-template-columns: 1fr; }
+  .mission, .setup { grid-template-columns: minmax(0, 1fr); }
   /* one column, and the table first: on a phone the parameters are the point,
      and the empty state carries its own Read button when there are none yet */
-  .params, .logs { display: flex; flex-direction: column; }
+  .params, .logs { display: flex; flex-direction: column; align-items: stretch; }
   /* the section rail becomes a scrolling strip above the section */
-  .config { grid-template-columns: 1fr; }
+  .config { grid-template-columns: minmax(0, 1fr); }
   .pSide { position: static; max-height: none; overflow: visible; order: 2; }
 }

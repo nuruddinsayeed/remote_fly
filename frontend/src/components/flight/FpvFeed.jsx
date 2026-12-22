@@ -59,7 +59,7 @@ export default function FpvFeed({ tall = false }) {
             <span>
               {camera?.released_for_mission
                 ? tr("The mission's detector has the capture device; the feed returns after landing.")
-                : camera?.error || tr('Pick the capture card in Setup > Camera.')}
+                : trb(camera?.error) || tr('Pick the capture card in Setup > Camera.')}
             </span>
           </div>
         )}

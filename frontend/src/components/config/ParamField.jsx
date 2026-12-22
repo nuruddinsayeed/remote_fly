@@ -3,6 +3,18 @@ import Icon from '../common/Icon'
 import { Input, Select } from '../common/Field'
 import { fmtValue } from '../params/paramlib'
 import styles from './Config.module.css'
+import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
+import { trParam, trValue } from '../../i18n/params'
+
+// "2: Always Land" with the words translated and the number left alone. Names in
+// capitals are ArduPilot's own, flight modes above all, and stay as they are.
+const trOption = (label) => {
+  const [, number = '', name] = String(label).match(/^(-?[\d.]+: )?(.*)$/s)
+  if (/^[A-Z0-9_]+$/.test(name)) return label
+  const word = tr(name)
+  return number + (word === name ? trParam(name) : word)
+}
 
 // One labelled control, bound to one parameter.
 //
@@ -22,12 +34,12 @@ export default function ParamField({
     // Genuinely absent — a different vehicle type, a disabled feature, or a
     // rename nobody has recorded yet. Stated plainly and quietly: it is not a
     // fault, and a page full of yellow warnings reads like one.
-    const spellings = form.spellingsOf(name).join(' or ')
+    const spellings = form.spellingsOf(name).join(tr(' or '))
     return (
       <div className={`${styles.field} ${wide ? styles.wide : ''} ${styles.absent}`}>
         <span className={styles.label}>{label || name}</span>
         <span className={styles.missing}>
-          <span className="mono">{spellings}</span> — not on this firmware
+          {trx('<mono>{spellings}</mono> — not on this firmware', { spellings })}
         </span>
       </div>
     )
@@ -37,8 +49,8 @@ export default function ParamField({
   const err = form.bad(name)
   const text = form.raw(name)
   // the firmware's own option list when the field does not bring one
-  const opts = options || (p.values
-    ? Object.entries(p.values).map(([k, v]) => ({ value: String(Number(k)), label: `${k}: ${v}` }))
+  const opts = options?.map((o) => ({ ...o, label: trOption(o.label) })) || (p.values
+    ? Object.entries(p.values).map(([k, v]) => ({ value: String(Number(k)), label: `${k}: ${trValue(real, v)}` }))
     : null)
   const selected = opts
     ? (opts.find((o) => form.sameValue(Number(o.value), Number(text), p.type))?.value ?? String(text))
@@ -48,7 +60,7 @@ export default function ParamField({
     <label className={`${styles.field} ${wide ? styles.wide : ''} ${staged ? styles.staged : ''} ${err ? styles.bad : ''}`}>
       <span className={styles.labelRow}>
         <span className={styles.label}>{label || real}</span>
-        <span className={`${styles.pname} mono`} title={p.desc || real}>{real}</span>
+        <span className={`${styles.pname} mono`} title={trParam(p.desc) || real}>{real}</span>
       </span>
 
       <span className={styles.control}>
@@ -65,8 +77,8 @@ export default function ParamField({
       {err ? <span className={styles.errText}><Icon name="warn" size={12} /> {err}</span>
         : staged ? (
           <span className={styles.wasText}>
-            was <span className="mono">{fmtValue(p.value, p.type)}</span>
-            {p.reboot && <span className={styles.rebootTag}>needs a reboot</span>}
+            {trx('was <mono>{v}</mono>', { v: fmtValue(p.value, p.type) })}
+            {p.reboot && <span className={styles.rebootTag}>{tr('needs a reboot')}</span>}
           </span>
         ) : hint ? <span className={styles.hint}>{hint}</span> : null}
     </label>
@@ -95,8 +107,8 @@ export function ParamBits({ form, name, label, hint, bits, collapsible = false }
         <label key={n} className={`${styles.bit} ${form.bit(name, n) ? styles.bitOn : ''}`}>
           <input type="checkbox" checked={form.bit(name, n)}
             onChange={(e) => form.setBit(name, n, e.target.checked)} />
-          <span className={`${styles.bitNum} mono`}>Bit {n}</span>
-          <span className={styles.bitLabel}>{list[n]}</span>
+          <span className={`${styles.bitNum} mono`}>{tr('Bit {n}', { n })}</span>
+          <span className={styles.bitLabel}>{bits ? tr(list[n]) : trParam(list[n])}</span>
         </label>
       ))}
     </div>
@@ -118,7 +130,7 @@ export function ParamBits({ form, name, label, hint, bits, collapsible = false }
           <div className={styles.bitsPanel}>
             {checkboxes}
             {staged
-              ? <span className={styles.wasText}>was <span className="mono">{fmtValue(p.value, p.type)}</span></span>
+              ? <span className={styles.wasText}>{trx('was <mono>{v}</mono>', { v: fmtValue(p.value, p.type) })}</span>
               : hint ? <span className={styles.hint}>{hint}</span> : null}
           </div>
         )}
@@ -130,13 +142,13 @@ export function ParamBits({ form, name, label, hint, bits, collapsible = false }
     <div className={`${styles.field} ${styles.wide} ${staged ? styles.staged : ''}`}>
       <span className={styles.labelRow}>
         <span className={styles.label}>{label || name}</span>
-        <span className={`${styles.pname} mono`} title={p.desc || real}>
+        <span className={`${styles.pname} mono`} title={trParam(p.desc) || real}>
           {real} = {fmtValue(form.value(name, 0), p.type)}
         </span>
       </span>
       {checkboxes}
       {staged
-        ? <span className={styles.wasText}>was <span className="mono">{fmtValue(p.value, p.type)}</span></span>
+        ? <span className={styles.wasText}>{trx('was <mono>{v}</mono>', { v: fmtValue(p.value, p.type) })}</span>
         : hint ? <span className={styles.hint}>{hint}</span> : null}
     </div>
   )

@@ -124,6 +124,8 @@ up / nose down drawing was failing.
 `browser/run_all.sh` runs every drive, each against a freshly booted backend
 and fake board. That matters: the drives write parameters for real, so one run
 leaves the board in a state the next would read as a failure.
+The app starts in German; the drives switch it to English, because that is the
+text they look for.
 
     bash browser/run_all.sh              # all of the below, in order
     bash browser/run_all.sh filter.js    # or just one

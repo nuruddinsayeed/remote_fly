@@ -5,6 +5,8 @@ import { chainGain, toDb } from '../../lib/dsp'
 import { centresAt, escAt, throttleAt } from '../../lib/notch'
 import { axes, fit, heatmap, marker, rampCss } from './plot'
 import styles from './Filter.module.css'
+import { lang, tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
 
 const SETS = [['pre', 'Pre-filter'], ['post', 'Post-filter'], ['est', 'Estimated post-filter']]
 const AXES = [['x', 'X'], ['y', 'Y'], ['z', 'Z']]
@@ -154,7 +156,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
 
     const opts = {
       el, xMin: t0, xMax: t1, yMin: fLo, yMax: fHi,
-      xLabel: 'Time (s)', yLabel: 'Frequency (Hz)',
+      xLabel: tr('Time (s)'), yLabel: tr('Frequency (Hz)'),
     }
     const b = axes(ctx, w, h, opts)
     box.current = b
@@ -240,7 +242,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
       ctx.fillText(label, lx + 8, ly + 11.5)
       ctx.restore()
     }
-  }, [data, cells, model, tracks, tracking, floor, span, zoom, hover, drag, set])
+  }, [data, cells, model, tracks, tracking, floor, span, zoom, hover, drag, set, lang()])
 
   // ── drag vertically to zoom the frequency axis
   const freqAt = (e) => {
@@ -316,57 +318,51 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
     }
     const near = [...groups.values()].map((x) => ({
       ...x,
-      text: `Notch ${x.n} · harmonic ${x.h}`
-        + (x.count > 1 ? ` · ${x.count} sources` : ''),
+      text: tr('Notch {n} · harmonic {h}{v}', { n: x.n, h: x.h, v: x.count > 1 ? tr(' · {count} sources', { count: x.count }) : '' }),
     }))
     return {
       hz: hover.hz, t: data.times[col],
       db: toDb(cells[col * data.bins + bin]), near,
     }
-  }, [hover, data, cells, tracks])
+  }, [hover, data, cells, tracks, lang()])
 
   const fMaxAll = data?.freq?.[data.freq.length - 1] || 1
 
   return (
-    <Panel title="IMU spectrogram" icon="log"
+    <Panel title={tr('IMU spectrogram')} icon="log"
       actions={
         <div className={styles.actions}>
           {zoom && (
             <Button size="sm" variant="ghost" icon="search"
               onClick={() => setZoom(null)}>
-              Reset zoom
+              {tr('Reset zoom')}
             </Button>
           )}
           <span className={styles.muted}>
-            {data ? `${data.cols} columns · ${data.bins} bins` : ''}
+            {data ? tr('{cols} columns · {bins} bins', { cols: data.cols, bins: data.bins }) : ''}
           </span>
         </div>
       }>
       <p className={styles.hint}>
-        The motor noise moves with throttle, so it is a sloping band rather
-        than a peak — and a dynamic notch chases it, so each line here is one
-        notch following one motor through the flight, coloured by harmonic. A
-        line riding the band is a notch doing its job; a line drifting beside
-        it is one that is missing. Hover for the exact frequency and width,
-        and <strong>drag up or down to zoom</strong> the frequency axis.
+        {trx('The motor noise moves with throttle, so it is a sloping band rather than a peak — and a dynamic notch chases it, so each line here is one notch following one motor through the flight, coloured by harmonic. A line riding the band is a notch doing its job; a line drifting beside it is one that is missing. Hover for the exact frequency and width, and <b>drag up or down to zoom</b> the frequency axis.')}
       </p>
 
       <div className={styles.colourBar}>
-        <span className={styles.muted}>quiet</span>
+        <span className={styles.muted}>{tr('quiet')}</span>
         <span className={styles.ramp} style={{ background: rampCss() }} />
-        <span className={styles.muted}>loud</span>
+        <span className={styles.muted}>{tr('loud')}</span>
         <label className={styles.inline}>
-          <span>Floor</span>
+          <span>{tr('Floor')}</span>
           <input type="range" min={-140} max={-20} step={2} value={floor}
             onChange={(e) => { setAutoFloor(false); setFloor(Number(e.target.value)) }} />
           <span className="mono">{floor} dB</span>
         </label>
         {span && (
           <span className={`${styles.muted} ${styles.scaleTag}`}>
-            <span>to <span className="mono">{span.hi} dB</span></span>
+            <span>{trx('to <mono>{hi} dB</mono>', { hi: span.hi })}</span>
             {!autoFloor && (
               <button type="button" className={styles.linkBtn}
-                onClick={() => setAutoFloor(true)}>auto</button>
+                onClick={() => setAutoFloor(true)}>{tr('auto')}</button>
             )}
           </span>
         )}
@@ -376,7 +372,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
         <canvas ref={canvas} className={styles.canvasZoom}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
           onPointerCancel={onUp} onMouseLeave={() => setHover(null)} />
-        {busy && <div className={styles.overlay}><span className={styles.spin} /> transforming…</div>}
+        {busy && <div className={styles.overlay}><span className={styles.spin} />{' '}{tr('transforming…')}</div>}
         {readout && hover && !drag && (
           <div className={styles.tip}
             style={{ left: hover.px > (canvas.current?.clientWidth || 800) - 240 ? hover.px - 230 : hover.px + 14,
@@ -386,7 +382,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
               <span className={styles.tipAlt}> · {readout.t.toFixed(2)} s</span>
             </strong>
             <span className={styles.tipRow}>
-              {SETS.find((s) => s[0] === set)[1]} {axis.toUpperCase()}
+              {tr(SETS.find((s) => s[0] === set)[1])} {axis.toUpperCase()}
               <b className="mono">{readout.db.toFixed(1)} dB</b>
             </span>
             {readout.near.map((n) => (
@@ -413,7 +409,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
                 className={`${styles.seg} ${set === value ? styles.segOn : ''} ${off ? styles.segOff : ''}`}>
                 <input type="radio" name="sgset" checked={set === value} disabled={off}
                   onChange={() => setSet(value)} />
-                {label}
+                {tr(label)}
               </label>
             )
           })}
@@ -429,7 +425,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
           ))}
         </span>
         <span className={styles.trackGroup}>
-          <span className={styles.muted}>Notch tracking</span>
+          <span className={styles.muted}>{tr('Notch tracking')}</span>
           {[1, 2, 3, 4].map((n) => {
             const live = (model?.lines || []).some((l) => l.n === n)
             return (
@@ -443,8 +439,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
         </span>
         {zoom && (
           <span className={styles.muted}>
-            showing <span className="mono">{zoom[0].toFixed(0)}–{zoom[1].toFixed(0)} Hz</span>
-            {' '}of <span className="mono">{fMaxAll.toFixed(0)}</span>
+            {trx('showing <mono>{v}–{v2} Hz</mono> of <mono>{v3}</mono>', { v: zoom[0].toFixed(0), v2: zoom[1].toFixed(0), v3: fMaxAll.toFixed(0) })}
           </span>
         )}
       </div>
@@ -456,7 +451,7 @@ export default function Spectrogram ({ worker, log, gyro, size, range, model }) 
             .sort((a, b) => a - b).map((h) => (
               <span key={h} className={styles.harmTag}>
                 <i style={{ background: harmonicColour(h) }} />
-                {h === 1 ? 'Fundamental' : `Harmonic ${h}`}
+                {h === 1 ? tr('Fundamental') : tr('Harmonic {h}', { h })}
               </span>
             ))}
         </div>

@@ -6,6 +6,9 @@ import Panel from '../common/Panel'
 import { Input, Select } from '../common/Field'
 import { MODE, OPT, centresAt, compositeNotches, harmonicList, notchPrefix } from '../../lib/notch'
 import styles from './Filter.module.css'
+import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
+import { trb } from '../../i18n/backend'
 
 const HARMONICS = Array.from({ length: 16 }, (_, i) => i + 1)
 const OPTS = [
@@ -93,14 +96,12 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
       const refused = (res.results || []).filter((r) => !r.ok)
       setDone(res)
       if (!refused.length) {
-        notify(`${res.written} filter parameters written and read back. `
-          + 'Reboot the flight controller to apply them.', 'ok', 11000)
+        notify(tr('{written} filter parameters written and read back. Reboot the flight controller to apply them.', { written: res.written }), 'ok', 11000)
       } else {
-        notify(`${res.written} of ${res.asked} written. Refused: `
-          + refused.map((r) => `${r.name} — ${r.error}`).join('; '), 'error', 16000)
+        notify(tr('{written} of {asked} written. Refused: {v}', { written: res.written, asked: res.asked, v: refused.map((r) => `${r.name} — ${trb(r.error)}`).join('; ') }), 'error', 16000)
       }
     } catch (e) {
-      notify(`Nothing was written: ${e.message}`, 'error', 12000)
+      notify(tr('Nothing was written: {message}', { message: e.message }), 'error', 12000)
     } finally {
       setWriting(false)
     }
@@ -131,28 +132,25 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
   const armed = !!telemetry?.armed
 
   return (
-    <Panel title="Filter configuration" icon="setup"
+    <Panel title={tr('Filter configuration')} icon="setup"
       actions={
         <div className={styles.actions}>
           <Button size="sm" variant="ghost" icon="undo" onClick={loadFromLog}>
-            From the log
+            {tr('From the log')}
           </Button>
           <Button size="sm" variant={dirty ? 'primary' : 'secondary'} icon="refresh"
             onClick={onRecalculate} disabled={!dirty}>
-            Recalculate
+            {tr('Recalculate')}
           </Button>
         </div>
       }>
       <p className={styles.hint}>
-        Change a setting, press <strong>Recalculate</strong>, and every graph on
-        this page is redrawn for it — the estimated post-filter trace and the
-        notch lines on the spectrogram both follow. When the result looks
-        right, write it to the flight controller and reboot.
+        {trx('Change a setting, press <b>Recalculate</b>, and every graph on this page is redrawn for it — the estimated post-filter trace and the notch lines on the spectrogram both follow. When the result looks right, write it to the flight controller and reboot.')}
       </p>
 
       <div className={styles.lpRow}>
         <label className={styles.field}>
-          <span>Gyro low-pass <code className="mono">INS_GYRO_FILTER</code></span>
+          <span>{tr('Gyro low-pass')}{' '}<code className="mono">INS_GYRO_FILTER</code></span>
           <span className={styles.control}>
             <Input value={String(cfg.gyroFilter)} inputMode="decimal" style={{ width: 90 }}
               onChange={(e) => onChange({ ...cfg, gyroFilter: num(e.target.value) })} />
@@ -160,7 +158,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
           </span>
         </label>
         <label className={styles.field}>
-          <span>Loop rate <code className="mono">SCHED_LOOP_RATE</code></span>
+          <span>{tr('Loop rate')}{' '}<code className="mono">SCHED_LOOP_RATE</code></span>
           <span className={styles.control}>
             <Input value={String(cfg.loopRate)} inputMode="decimal" style={{ width: 90 }}
               onChange={(e) => onChange({ ...cfg, loopRate: num(e.target.value) })} />
@@ -169,7 +167,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
         </label>
         {rate ? (
           <span className={styles.muted}>
-            Gyro sampled at <span className="mono">{rate.toFixed(0)} Hz</span> in this log
+            {trx('Gyro sampled at <mono>{v} Hz</mono> in this log', { v: rate.toFixed(0) })}
           </span>
         ) : null}
       </div>
@@ -180,7 +178,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
             className={`${styles.notchTab} ${open === n.n ? styles.notchOn : ''} ${n.enable ? styles.notchLive : ''}`}
             onClick={() => setOpen(n.n)}>
             <span className="mono">{notchPrefix(n.n).replace(/_$/, '')}</span>
-            <small>{n.enable ? `${MODE[n.mode] || 'Fixed'}` : 'off'}</small>
+            <small>{n.enable ? tr(MODE[n.mode] || 'Fixed') : tr('off')}</small>
           </button>
         ))}
       </div>
@@ -193,26 +191,26 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
               <label className={styles.switch}>
                 <input type="checkbox" checked={n.enable}
                   onChange={(e) => set(n.n, 'enable', e.target.checked)} />
-                <span>Enabled</span>
+                <span>{tr('Enabled')}</span>
               </label>
               <label className={styles.field}>
-                <span>Tracking mode <code className="mono">MODE</code></span>
+                <span>{tr('Tracking mode')}{' '}<code className="mono">MODE</code></span>
                 <Select value={String(n.mode)} disabled={!n.enable}
                   onChange={(e) => set(n.n, 'mode', Number(e.target.value))}
-                  options={Object.entries(MODE).map(([v, l]) => ({ value: v, label: `${v}: ${l}` }))} />
+                  options={Object.entries(MODE).map(([v, l]) => ({ value: v, label: `${v}: ${tr(l)}` }))} />
               </label>
               {n.enable && (
                 <span className={styles.trackTag}>
-                  tracking {cs.length === 1
-                    ? <><span className="mono">{cs[0].toFixed(1)} Hz</span> over this window</>
-                    : <><span className="mono">{cs.length}</span> sources</>}
+                  {tr('tracking')}{' '}{cs.length === 1
+                    ? <>{trx('<mono>{v} Hz</mono> over this window', { v: cs[0].toFixed(1) })}</>
+                    : <>{trx('<mono>{length}</mono> sources', { length: cs.length })}</>}
                 </span>
               )}
             </div>
 
             <div className={styles.numGrid}>
               {NUM.map(([key, label, unit, help]) => (
-                <label key={key} className={styles.field} title={help}>
+                <label key={key} className={styles.field} title={tr(help)}>
                   <span><code className="mono">{label}</code></span>
                   <span className={styles.control}>
                     <Input value={String(n[key])} inputMode="decimal" disabled={!n.enable}
@@ -226,7 +224,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
 
             <div className={styles.bitBlock}>
               <span className={styles.bitLabel}>
-                Harmonics <code className="mono">HMNCS</code>
+                {tr('Harmonics')}{' '}<code className="mono">HMNCS</code>
                 <span className={styles.bitValue}>{n.harmonics}</span>
               </span>
               <div className={styles.bitGrid}>
@@ -245,11 +243,10 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
 
             <div className={styles.bitBlock}>
               <span className={styles.bitLabel}>
-                Options <code className="mono">OPTS</code>
+                {tr('Options')}{' '}<code className="mono">OPTS</code>
                 <span className={styles.bitValue}>{n.opts}</span>
                 <small className={styles.muted}>
-                  {compositeNotches(n.opts)} notch{compositeNotches(n.opts) === 1 ? '' : 'es'} per centre,
-                  {' '}{harmonicList(n.harmonics).length} harmonic{harmonicList(n.harmonics).length === 1 ? '' : 's'}
+                  {tr('{v} notch{v2} per centre, {length} harmonic{v3}', { v: compositeNotches(n.opts), v2: compositeNotches(n.opts) === 1 ? '' : 'es', length: harmonicList(n.harmonics).length, v3: harmonicList(n.harmonics).length === 1 ? '' : 's' })}
                 </small>
               </span>
               <div className={styles.bitGrid}>
@@ -259,7 +256,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
                       checked={!!(n.opts & bit)}
                       onChange={(e) => set(n.n, 'opts',
                         e.target.checked ? n.opts | bit : n.opts & ~bit)} />
-                    {label}
+                    {tr(label)}
                   </label>
                 ))}
               </div>
@@ -273,39 +270,32 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
           <Icon name="warn" size={15} />
           <span>
             {armed
-              ? 'The drone is armed. Disarm before writing filter parameters.'
+              ? tr('The drone is armed. Disarm before writing filter parameters.')
               : connected
-                ? <>Writes {changes.length} parameters to the connected flight
-                   controller, each read back and checked. They take effect after
-                   a <strong>reboot</strong>.
+                ? <>{trx('Writes {length} parameters to the connected flight controller, each read back and checked. They take effect after a <b>reboot</b>.', { length: changes.length })}
                   {!known && (
-                    <> The parameter table has not been read, so this writes
-                      every one of them and the flight controller refuses any
-                      it does not have. Read the parameters first to avoid
-                      that.</>
+                    <>{' '}{tr('The parameter table has not been read, so this writes every one of them and the flight controller refuses any it does not have. Read the parameters first to avoid that.')}</>
                   )}
                   {absent.length > 0 && (
-                    <> This flight controller has no{' '}
-                      {absent.length > 3
-                        ? `${absent.length} of them`
+                    <>{' '}{tr('This flight controller has no')}{' '}{absent.length > 3
+                        ? tr('{length} of them', { length: absent.length })
                         : absent.map((n) => <code key={n} className="mono">{n}</code>)
                           .reduce((a, b) => (a === null ? b : <>{a}, {b}</>), null)}
-                      , so {absent.length === 1 ? 'it is' : 'they are'} left out.</>
+                      {tr(', so {v} left out.', { v: absent.length === 1 ? tr('it is') : tr('they are') })}</>
                   )}
                  </>
-                : 'No flight controller connected — the graphs still work, but there is nothing to write to.'}
+                : tr('No flight controller connected — the graphs still work, but there is nothing to write to.')}
           </span>
         </div>
         <Button variant="danger" icon="save" loading={writing}
           disabled={!connected || armed}
-          onClick={write}>Write to the flight controller</Button>
+          onClick={write}>{tr('Write to the flight controller')}</Button>
       </div>
 
       {done && (
         <p className={styles.resultLine}>
           <Icon name={done.refused ? 'warn' : 'check'} size={14} />
-          {done.written} written, {done.refused} refused.
-          {done.reboot ? ' Reboot to apply them — the button is in the top bar.' : ''}
+          {tr('{written} written, {refused} refused.{v}', { written: done.written, refused: done.refused, v: done.reboot ? tr(' Reboot to apply them — the button is in the top bar.') : '' })}
         </p>
       )}
     </Panel>

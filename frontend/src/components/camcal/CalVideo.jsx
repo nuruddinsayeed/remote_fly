@@ -1,6 +1,7 @@
 import { api } from '../../api/client'
 import Icon from '../common/Icon'
 import s from './CameraCal.module.css'
+import { tr } from '../../i18n'
 
 // The live picture with what the calibration sees drawn over it: the board's
 // corners joined row by row (the first corner ringed, so the board's
@@ -34,9 +35,9 @@ export default function CalVideo({ size, board, live, views, checks, grid, tilt,
   return (
     <div className={s.video} style={{ aspectRatio: `${w} / ${h}`, '--ar': w / h }}>
       {cameraOk ? (
-        <img className={s.feed} src={`${api.streamUrl}?cal=1`} alt="The drone's camera" />
+        <img className={s.feed} src={`${api.streamUrl}?cal=1`} alt={tr("The drone's camera")} />
       ) : (
-        <div className={s.noFeed}><Icon name="camera" size={28} /> No camera open</div>
+        <div className={s.noFeed}><Icon name="camera" size={28} />{' '}{tr('No camera open')}</div>
       )}
       {known && (
         <svg className={`${s.overlay} ${pick ? s.overlayPick : ''}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none"
@@ -87,18 +88,18 @@ export default function CalVideo({ size, board, live, views, checks, grid, tilt,
         </svg>
       )}
       {cameraOk && live && !live.found && (
-        <span className={s.badge}><Icon name="search" size={13} /> No board in view</span>
+        <span className={s.badge}><Icon name="search" size={13} />{' '}{tr('No board in view')}</span>
       )}
-      {corners && <span className={`${s.badge} ${s.badgeOk}`}><Icon name="check" size={13} strokeWidth={2.6} /> Board found</span>}
+      {corners && <span className={`${s.badge} ${s.badgeOk}`}><Icon name="check" size={13} strokeWidth={2.6} />{' '}{tr('Board found')}</span>}
       {/* labels in the page's own pixels, so they stay readable on a phone */}
       {tilt && known && (
-        <span className={s.tiltLabel} style={{ top: `${tilt.v0 * 100}%` }}>camera horizon: the mark goes here</span>
+        <span className={s.tiltLabel} style={{ top: `${tilt.v0 * 100}%` }}>{tr('camera horizon: the mark goes here')}</span>
       )}
       {tilt && known && tilt.jv != null && (
-        <span className={`${s.tiltLabel} ${s.tiltLabelJ}`} style={{ top: `${tilt.jv * 100}%`, left: `${(tilt.cx + 0.1) * 100}%` }}>wall meets floor</span>
+        <span className={`${s.tiltLabel} ${s.tiltLabelJ}`} style={{ top: `${tilt.jv * 100}%`, left: `${(tilt.cx + 0.1) * 100}%` }}>{tr('wall meets floor')}</span>
       )}
       {tilt && cameraOk && tilt.jv == null && (
-        <span className={s.badge}><Icon name="arrow" size={13} /> Click where the wall meets the floor</span>
+        <span className={s.badge}><Icon name="arrow" size={13} />{' '}{tr('Click where the wall meets the floor')}</span>
       )}
     </div>
   )

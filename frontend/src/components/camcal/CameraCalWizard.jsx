@@ -6,6 +6,9 @@ import Button from '../common/Button'
 import Icon from '../common/Icon'
 import CalVideo from './CalVideo'
 import s from './CameraCal.module.css'
+import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
+import { trb } from '../../i18n/backend'
 
 // Camera calibration, Setup → Drones → camera button. A full page at
 // #setup/camera/<drone>.
@@ -53,8 +56,9 @@ function nextCell(cov) {
     if (best === null || n < best.n) best = { n, r, c }
   }))
   if (!best || best.n > 1) return null
-  return best.r === 1 && best.c === 1 ? 'the middle' : best.r === 1 ? `the ${COL[best.c]} edge`
-    : best.c === 1 ? `the ${ROW[best.r]} edge` : `the ${ROW[best.r]}-${COL[best.c]} corner`
+  // the English phrase, looked up whole: German needs an article and a case
+  return tr(best.r === 1 && best.c === 1 ? 'the middle' : best.r === 1 ? `the ${COL[best.c]} edge`
+    : best.c === 1 ? `the ${ROW[best.r]} edge` : `the ${ROW[best.r]}-${COL[best.c]} corner`)
 }
 
 const viewList = (idx) => idx.map((i) => `#${i + 1}`).join(', ')
@@ -133,11 +137,11 @@ export default function CameraCalWizard({ droneId }) {
       <div className={s.page}>
         <Header name="" step="prepare" onBack={leave} />
         <div className={s.fatal}><Icon name="warn" size={18} /> {loadErr}
-          <Button variant="ghost" onClick={leave}>Back to Setup</Button></div>
+          <Button variant="ghost" onClick={leave}>{tr('Back to Setup')}</Button></div>
       </div>
     )
   }
-  if (!info) return <div className={s.page}><Header name="" step="prepare" onBack={leave} /><p className={s.muted}>Loading…</p></div>
+  if (!info) return <div className={s.page}><Header name="" step="prepare" onBack={leave} /><p className={s.muted}>{tr('Loading…')}</p></div>
 
   const start = () => run('start', () => api.camcalStart({ drone_id: droneId, cols: +board.cols, rows: +board.rows, square_mm: +board.square_mm }))
   const size = sess?.size || (camera?.open ? [camera.width, camera.height] : null)
@@ -195,7 +199,7 @@ export default function CameraCalWizard({ droneId }) {
               onSuggest={async () => {
                 const r = await run('suggest', api.camcalTiltSuggest)
                 if (r && r.v != null) setJv(r.v)
-                else if (r) notify('No clear line where the wall meets the floor: click it on the picture.', 'info', 6000)
+                else if (r) notify(tr('No clear line where the wall meets the floor: click it on the picture.'), 'info', 6000)
               }}
               onBack={() => setPage('check')}
               onNext={() => setPage('save')} />
@@ -204,7 +208,7 @@ export default function CameraCalWizard({ droneId }) {
             <Save sess={sess} drone={drone} busy={busy} flying={flying}
               onBack={() => setPage('tilt')}
               onSave={async (body) => {
-                const r = await run('save', () => api.camcalSave(body), `Saved ${body.file}`)
+                const r = await run('save', () => api.camcalSave(body), tr('Saved {file}', { file: body.file }))
                 if (r) refreshSettings()
               }} />
           )}
@@ -221,19 +225,19 @@ function Header({ name, step, onBack }) {
   return (
     <header className={s.head}>
       <button type="button" className={s.back} onClick={onBack}>
-        <Icon name="chevron" size={16} className={s.backIcon} /> Setup
+        <Icon name="chevron" size={16} className={s.backIcon} />{' '}{tr('Setup')}
       </button>
       <div className={s.titleBox}>
-        <h1 className={s.title}><Icon name="camera" size={18} /> Camera calibration</h1>
+        <h1 className={s.title}><Icon name="camera" size={18} />{' '}{tr('Camera calibration')}</h1>
         {name && <span className={s.drone}>{name}</span>}
       </div>
-      <ol className={s.steps} aria-label="Steps">
+      <ol className={s.steps} aria-label={tr('Steps')}>
         {STEPS.map((x, i) => {
           const state = done || i < at ? 'past' : i === at ? 'now' : 'next'
           return (
             <li key={x.id} className={`${s.stepItem} ${s[state]}`} aria-current={state === 'now' ? 'step' : undefined}>
               <span className={s.stepNum}>{state === 'past' ? <Icon name="check" size={12} strokeWidth={3} /> : i + 1}</span>
-              <span className={s.stepLabel}>{x.label}</span>
+              <span className={s.stepLabel}>{tr(x.id === 'save' ? 'Save|step' : x.label)}</span>
             </li>
           )
         })}
@@ -253,13 +257,11 @@ function Block({ title, children, tone }) {
 
 function CurrentFile({ drone }) {
   const c = drone?.current
-  if (!drone?.file) return <p className={s.muted}>This drone has no calibration file yet: the stack would assume a field of view.</p>
-  if (!c) return <p className={s.warnText}><Icon name="warn" size={13} /> {drone.file} is set but cannot be read.</p>
+  if (!drone?.file) return <p className={s.muted}>{tr('This drone has no calibration file yet: the stack would assume a field of view.')}</p>
+  if (!c) return <p className={s.warnText}><Icon name="warn" size={13} />{' '}{tr('{file} is set but cannot be read.', { file: drone.file })}</p>
   return (
     <p className={s.muted}>
-      Now using <code>{drone.file}</code>: {c.model}{c.hfov_deg ? `, ${c.hfov_deg}° wide` : ''}
-      {c.width_px ? `, ${c.width_px}×${c.height_px}` : ''}{c.reproj_err_px != null ? `, ${c.reproj_err_px} px` : ''}
-      {c.tilt_up_deg ? `, tilted ${c.tilt_up_deg}° up` : ''}{c.boresight ? ', boresight' : ''}.
+      {trx('Now using <code>{file}</code>: {model}{v}{v2}{v3}{v4}{v5}.', { file: drone.file, model: c.model, v: c.hfov_deg ? tr(', {hfov_deg}° wide', { hfov_deg: c.hfov_deg }) : '', v2: c.width_px ? `, ${c.width_px}×${c.height_px}` : '', v3: c.reproj_err_px != null ? `, ${c.reproj_err_px} px` : '', v4: c.tilt_up_deg ? tr(', tilted {tilt_up_deg}° up', { tilt_up_deg: c.tilt_up_deg }) : '', v5: c.boresight ? ', boresight' : '' })}
     </p>
   )
 }
@@ -274,78 +276,78 @@ function Prepare({ info, drone, tools, camera, board, setBoard, sess, other, fly
   const cols = +board.cols
   const rows = +board.rows
   const sq = +board.square_mm
-  const boardBad = !(cols >= 2 && cols <= 30 && rows >= 2 && rows <= 30) || cols === rows ? 'Inner corners: 2–30 each way, different each way.'
-    : !(sq >= 5 && sq <= 200) ? 'Square size: 5–200 mm.' : ''
-  const camBad = !camera?.open ? 'No camera is open.' : camera?.released_for_mission ? 'A mission has the camera.' : ''
-  const why = flying ? 'A mission is flying: calibrate after the landing.'
+  const boardBad = !(cols >= 2 && cols <= 30 && rows >= 2 && rows <= 30) || cols === rows ? tr('Inner corners: 2–30 each way, different each way.')
+    : !(sq >= 5 && sq <= 200) ? tr('Square size: 5–200 mm.') : ''
+  const camBad = !camera?.open ? tr('No camera is open.') : camera?.released_for_mission ? tr('A mission has the camera.') : ''
+  const why = flying ? tr('A mission is flying: calibrate after the landing.')
     : !tools?.ok ? tools?.error : camBad || boardBad
   return (
     <>
-      <Block title="What this does">
+      <Block title={tr('What this does')}>
         <p className={s.lead}>
-          Measures this drone&apos;s lens: how wide it sees and how it bends straight lines, so the stack turns
-          pixels into the right directions; then how far the camera points up. You hold a printed checkerboard in
-          front of the drone&apos;s camera; views are taken by themselves whenever the board is still somewhere new.
+          {tr("Measures this drone's lens: how wide it sees and how it bends straight lines, so the stack turns pixels into the right directions; then how far the camera points up. You hold a printed checkerboard in front of the drone's camera; views are taken by themselves whenever the board is still somewhere new.")}
         </p>
         <CurrentFile drone={drone} />
       </Block>
 
-      <Block title="1 · The picture">
+      <Block title={tr('1 · The picture')}>
         {camera?.open ? (
-          <p className={s.okText}><Icon name="check" size={13} strokeWidth={2.6} /> Camera {camera.index}: {camera.width}×{camera.height}, {camera.fps} fps.
-            {' '}The file will be for this size.</p>
+          <p className={s.okText}><Icon name="check" size={13} strokeWidth={2.6} />{' '}{tr('Camera {index}: {width}×{height}, {fps} fps. The file will be for this size.', { index: camera.index, width: camera.width, height: camera.height, fps: camera.fps })}</p>
         ) : (
-          <p className={s.warnText}><Icon name="warn" size={13} /> No camera is open. Choose the capture card in Setup → Camera.</p>
+          <p className={s.warnText}><Icon name="warn" size={13} />{' '}{tr('No camera is open. Choose the capture card in Setup → Camera.')}</p>
         )}
         <p className={s.muted}>
-          It must be the drone&apos;s own picture through the whole video path (camera, VTX, receiver, capture card),
-          not the laptop camera: the card can crop or scale, and that changes the answer. Power the drone and check
-          that the picture is its camera.
+          {tr("It must be the drone's own picture through the whole video path (camera, VTX, receiver, capture card), not the laptop camera: the card can crop or scale, and that changes the answer. Power the drone and check that the picture is its camera.")}
         </p>
-        {info.sim && <p className={s.simNote}><Icon name="info" size={13} /> Simulator: a board is drawn through a known lens, so the result can be checked against it.</p>}
+        {info.sim && <p className={s.simNote}><Icon name="info" size={13} />{' '}{tr('Simulator: a board is drawn through a known lens, so the result can be checked against it.')}</p>}
       </Block>
 
-      <Block title="2 · The board">
+      <Block title={tr('2 · The board')}>
         <div className={s.boardGrid}>
-          <label className={s.fld}><span>Paper</span>
+          <label className={s.fld}><span>{tr('Paper')}</span>
             <select value={board.paper} onChange={setPaper}>
-              {PAPERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              {PAPERS.map((p) => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
             </select>
           </label>
-          <label className={s.fld}><span>Inner corners</span>
+          <label className={s.fld}><span>{tr('Inner corners')}</span>
             <span className={s.pair}>
-              <input type="number" min="2" max="30" value={board.cols} onChange={set('cols')} aria-label="Inner corners across" />
+              <input type="number" min="2" max="30" value={board.cols} onChange={set('cols')} aria-label={tr('Inner corners across')} />
               <span>×</span>
-              <input type="number" min="2" max="30" value={board.rows} onChange={set('rows')} aria-label="Inner corners down" />
+              <input type="number" min="2" max="30" value={board.rows} onChange={set('rows')} aria-label={tr('Inner corners down')} />
             </span>
           </label>
-          <label className={s.fld}><span>Square (mm)</span>
+          <label className={s.fld}><span>{tr('Square (mm)')}</span>
             <input type="number" min="5" max="200" step="0.5" value={board.square_mm} onChange={set('square_mm')} />
           </label>
         </div>
         <p className={s.muted}>
-          Inner corners are where four squares meet: a board of {cols + 1 || '?'}×{rows + 1 || '?'} squares has {cols || '?'}×{rows || '?'}.
-          {' '}Measure a printed square and enter it: it is written into the file.
+          {tr('Inner corners are where four squares meet: a board of {v}×{v2} squares has {v3}×{v4}. Measure a printed square and enter it: it is written into the file.', { v: cols + 1 || '?', v2: rows + 1 || '?', v3: cols || '?', v4: rows || '?' })}
         </p>
         <a className={`${s.dl} ${boardBad ? s.dlOff : ''}`} href={boardBad ? undefined : api.camcalBoardUrl({ ...board })}
           download aria-disabled={!!boardBad}>
-          <Icon name="download" size={15} /> Download the board ({PAPERS.find((p) => p.id === board.paper)?.label} PDF)
+          <Icon name="download" size={15} />{' '}{tr('Download the board ({v} PDF)', { v: tr(PAPERS.find((p) => p.id === board.paper)?.label) })}
         </a>
-        <p className={s.muted}>Print at 100 % (“actual size”, not “fit to page”) on matte paper, and mount it <strong>flat</strong> on foam board or a clipboard: a curled sheet bends the lines the fit is measuring.</p>
+        <p className={s.muted}>{trx('Print at 100 % (“actual size”, not “fit to page”) on matte paper, and mount it <b>flat</b> on foam board or a clipboard: a curled sheet bends the lines the fit is measuring.')}</p>
       </Block>
 
       {other && (
-        <p className={s.warnText}><Icon name="warn" size={13} /> A calibration of {other.drone_name} is {other.status}: starting here discards it.</p>
+        <p className={s.warnText}><Icon name="warn" size={13} />{' '}{tr('A calibration of {drone_name} is {status}: starting here discards it.', { drone_name: other.drone_name, status: tr(other.status) })}</p>
       )}
-      {sess?.status === 'error' && <p className={s.errText}><Icon name="warn" size={13} /> {sess.error}</p>}
+      {sess?.status === 'error' && <p className={s.errText}><Icon name="warn" size={13} /> {trb(sess.error)}</p>}
       {why && <p className={s.warnText}><Icon name="warn" size={13} /> {why}</p>}
       <div className={s.actions}>
         <Button variant="primary" size="lg" icon="play" onClick={onStart} loading={busy === 'start'} disabled={!!why}>
-          Start capturing
+          {tr('Start capturing')}
         </Button>
       </div>
     </>
   )
+}
+
+// what the backend says about the board, as a sentence
+const sayWhy = (why) => {
+  const w = trb(why)
+  return w ? w[0].toUpperCase() + w.slice(1) : tr('Looking for the board')
 }
 
 function whyTone(why, live) {
@@ -366,34 +368,34 @@ function Lens({ sess, busy, flying, onTake, onFit, onPause, onResume, onRestart,
   const enough = n >= sess.min_views
   return (
     <>
-      <Block title="2 · Lens: show it the board">
+      <Block title={tr('2 · Lens: show it the board')}>
         {st === 'fitting' ? (
-          <div className={`${s.say} ${s.sayinfo}`}><span className={s.spinner} aria-hidden /> Fitting both lens models to {n} views…</div>
+          <div className={`${s.say} ${s.sayinfo}`}><span className={s.spinner} aria-hidden />{' '}{tr('Fitting both lens models to {n} views…', { n })}</div>
         ) : st === 'paused' ? (
-          <div className={`${s.say} ${s.saymute}`}><Icon name="stop" size={16} /> Paused{sess.why && sess.why !== 'paused' ? `: ${sess.why}` : ''}. {n} views kept.</div>
+          <div className={`${s.say} ${s.saymute}`}><Icon name="stop" size={16} />{' '}{tr('Paused{v}. {n} views kept.', { v: sess.why && sess.why !== 'paused' ? `: ${trb(sess.why)}` : '', n })}</div>
         ) : st === 'error' ? (
-          <div className={`${s.say} ${s.saybad}`}><Icon name="warn" size={16} /> {sess.error}</div>
+          <div className={`${s.say} ${s.saybad}`}><Icon name="warn" size={16} /> {trb(sess.error)}</div>
         ) : (
           <div className={`${s.say} ${s['say' + tone]}`} role="status" aria-live="polite">
             <Icon name={tone === 'good' ? 'check' : tone === 'bad' ? 'warn' : sess.live?.found ? 'camera' : 'search'} size={16} />
-            {sess.why ? sess.why[0].toUpperCase() + sess.why.slice(1) : 'Looking for the board'}
+            {sayWhy(sess.why)}
           </div>
         )}
         <div className={s.progress}>
           <div className={s.bar}><span style={{ width: `${pct}%` }} /></div>
-          <span className={s.count}><strong>{n}</strong> / {sess.target} views</span>
+          <span className={s.count}>{trx('<b>{n}</b> / {target} views', { n, target: sess.target })}</span>
         </div>
         {st === 'capturing' && n < sess.target && next && (
-          <p className={s.next}><Icon name="arrow" size={14} /> Next: move it to {next} of the picture.</p>
+          <p className={s.next}><Icon name="arrow" size={14} />{' '}{tr('Next: move it to {next} of the picture.', { next })}</p>
         )}
         <Coverage cov={sess.coverage} />
       </Block>
 
-      <Block title="How to hold it">
+      <Block title={tr('How to hold it')}>
         <ul className={s.tips}>
-          <li>Keep the <strong>whole board</strong> in the picture, and hold it <strong>completely still</strong> until the view is taken: an analog picture smears a board that is still drifting.</li>
-          <li>Cover the <strong>whole picture</strong>, corners and edges included: that is where the lens bends most.</li>
-          <li><strong>Tilt</strong> it 30–45° in some views, and vary the distance. Twenty views of a flat board straight on fit badly.</li>
+          <li>{trx('Keep the <b>whole board</b> in the picture, and hold it <b>completely still</b> until the view is taken: an analog picture smears a board that is still drifting.')}</li>
+          <li>{trx('Cover the <b>whole picture</b>, corners and edges included: that is where the lens bends most.')}</li>
+          <li>{trx('<b>Tilt</b> it 30–45° in some views, and vary the distance. Twenty views of a flat board straight on fit badly.')}</li>
         </ul>
       </Block>
 
@@ -401,25 +403,25 @@ function Lens({ sess, busy, flying, onTake, onFit, onPause, onResume, onRestart,
         {st === 'capturing' && (
           <>
             <Button variant="secondary" icon="camera" onClick={onTake} loading={busy === 'take'} disabled={!sess.live?.found}
-              title="Take the board where it is now, even if a view near it was taken">Take this view</Button>
-            <Button variant="ghost" icon="stop" onClick={onPause} loading={busy === 'pause'}>Pause</Button>
+              title={tr('Take the board where it is now, even if a view near it was taken')}>{tr('Take this view')}</Button>
+            <Button variant="ghost" icon="stop" onClick={onPause} loading={busy === 'pause'}>{tr('Pause')}</Button>
           </>
         )}
         {st === 'paused' && (
-          <Button variant="primary" icon="play" onClick={onResume} loading={busy === 'resume'} disabled={flying}>Resume</Button>
+          <Button variant="primary" icon="play" onClick={onResume} loading={busy === 'resume'} disabled={flying}>{tr('Resume')}</Button>
         )}
         {st !== 'fitting' && (
           <Button variant={enough && st !== 'capturing' ? 'primary' : 'secondary'} icon="check" onClick={onFit}
             loading={busy === 'fit'} disabled={!enough}
-            title={enough ? 'Fit with the views so far' : `At least ${sess.min_views} views`}>
-            Fit now{n < sess.target ? ` (${n})` : ''}
+            title={enough ? tr('Fit with the views so far') : tr('At least {min_views} views', { min_views: sess.min_views })}>
+            {tr('Fit now{v}', { v: n < sess.target ? ` (${n})` : '' })}
           </Button>
         )}
       </div>
       {st !== 'fitting' && (
         <div className={s.minor}>
-          <button type="button" className={s.link} onClick={onRestart} disabled={!!busy || flying}>Start over</button>
-          <button type="button" className={s.link} onClick={onBoard} disabled={!!busy}>Change the board</button>
+          <button type="button" className={s.link} onClick={onRestart} disabled={!!busy || flying}>{tr('Start over')}</button>
+          <button type="button" className={s.link} onClick={onBoard} disabled={!!busy}>{tr('Change the board')}</button>
         </div>
       )}
     </>
@@ -429,10 +431,10 @@ function Lens({ sess, busy, flying, onTake, onFit, onPause, onResume, onRestart,
 function Coverage({ cov }) {
   if (!cov) return null
   return (
-    <div className={s.cov} aria-label="Views in each part of the picture">
+    <div className={s.cov} aria-label={tr('Views in each part of the picture')}>
       {cov.flat().map((n, i) => (
         <span key={i} className={`${s.cell} ${n >= 2 ? s.cellFull : n === 1 ? s.cellSome : ''}`}
-          title={`${ROW[Math.floor(i / 3)]} ${COL[i % 3]}: ${n} view${n === 1 ? '' : 's'}`}>{n || ''}</span>
+          title={tr('{v} {v2}: {n} {n#view/views}', { v: tr(ROW[Math.floor(i / 3)]), v2: tr(COL[i % 3]), n })}>{n || ''}</span>
       ))}
     </div>
   )
@@ -445,24 +447,24 @@ const bowTone = (b) => (b == null ? '' : b < 2 ? s.bowOk : b < 4 ? s.bowWarn : s
 function ViewStrip({ sid, views, perView, pending, onToggle }) {
   const edit = !!pending
   return (
-    <div className={s.strip} aria-label="Views taken">
+    <div className={s.strip} aria-label={tr('Views taken')}>
       {views.map((v, i) => {
         const pv = perView?.[i]
         const out = edit ? pending.includes(i) : !!pv?.out
         const body = (
           <>
-            <img src={api.camcalViewUrl(sid, i)} alt={`View ${i + 1}`} loading="lazy" />
+            <img src={api.camcalViewUrl(sid, i)} alt={tr('View {v}', { v: i + 1 })} loading="lazy" />
             <figcaption>
-              <span>{i + 1}{v.manual ? ' · by hand' : ''}</span>
+              <span>{i + 1}{v.manual ? tr(' · by hand') : ''}</span>
               {pv && pv.bow_px != null && <span className={bowTone(pv.bow_px)}>{pv.bow_px} px</span>}
             </figcaption>
-            {out && <span className={s.outTag}>left out</span>}
+            {out && <span className={s.outTag}>{tr('left out')}</span>}
           </>
         )
         return edit ? (
           <button key={i} type="button" className={`${s.thumb} ${s.thumbBtn} ${out ? s.thumbOut : ''}`}
             onClick={() => onToggle(i)} aria-pressed={out}
-            title={out ? `Put view ${i + 1} back in` : `Leave view ${i + 1} out of the fit`}>
+            title={out ? tr('Put view {v} back in', { v: i + 1 }) : tr('Leave view {v} out of the fit', { v: i + 1 })}>
             {body}
           </button>
         ) : (
@@ -484,7 +486,7 @@ const VERDICT = {
 
 function Pill({ verdict }) {
   const v = VERDICT[verdict] || VERDICT.unknown
-  return <span className={`${s.pill} ${s['pill' + v.tone]}`}>{v.label}</span>
+  return <span className={`${s.pill} ${s['pill' + v.tone]}`}>{tr(v.label)}</span>
 }
 
 function FitCard({ f, chosen, check, best, disabled, onChoose }) {
@@ -494,16 +496,16 @@ function FitCard({ f, chosen, check, best, disabled, onChoose }) {
       disabled={disabled || chosen} aria-pressed={chosen}>
       <span className={s.fitHead}>
         <span className={s.radio} aria-hidden />
-        <strong>{f.label}</strong>
-        {best && <span className={s.bestTag}>picked by the check</span>}
+        <strong>{trb(f.label)}</strong>
+        {best && <span className={s.bestTag}>{tr('picked by the check')}</span>}
       </span>
       <span className={s.fitBody}>
         <Pill verdict={r.verdict} />
         <span>{r.model}, {r.hfov_deg}°, {r.reproj_err_px} px</span>
       </span>
       <span className={s.fitMeta}>
-        Its views&apos; lines: {r.median_px ?? '–'} px median, {r.worst_px ?? '–'} px worst
-        {check ? <> · new views: <strong>{check.verdict === 'unknown' ? 'too few' : `${check.median_px} px median`}</strong></> : null}
+        {tr("Its views' lines: {v} px median, {v2} px worst", { v: r.median_px ?? '–', v2: r.worst_px ?? '–' })}
+        {check ? <>{' '}{trx('· new views: <b>{v}</b>', { v: check.verdict === 'unknown' ? tr('too few') : tr('{median_px} px median', { median_px: check.median_px }) })}</> : null}
       </span>
     </button>
   )
@@ -525,12 +527,9 @@ function Check({ sess, drone, busy, flying, pendingEx, onVerify, onStopVerify, o
   return (
     <>
       {two && (
-        <Block title="3 · Two fits: the check decides">
+        <Block title={tr('3 · Two fits: the check decides')}>
           <p className={s.muted}>
-            Views {viewList(named)} bend the board&apos;s lines far more than the rest. The stack named them but kept
-            them, because its rule compares only the <em>median</em> bend, which a few bad views barely move. So there is
-            a second fit without them. The straightness check below, on six <strong>new</strong> views, picks the one
-            that leaves the lines straighter; you can also pick by hand.
+            {trx("Views {v} bend the board's lines far more than the rest. The stack named them but kept them, because its rule compares only the <em>median</em> bend, which a few bad views barely move. So there is a second fit without them. The straightness check below, on six <b>new</b> views, picks the one that leaves the lines straighter; you can also pick by hand.", { v: viewList(named) })}
           </p>
           <div className={s.fits}>
             {fits.map((f) => (
@@ -541,50 +540,48 @@ function Check({ sess, drone, busy, flying, pendingEx, onVerify, onStopVerify, o
         </Block>
       )}
 
-      <Block title={two ? `The one chosen: ${fit.label}` : '3 · Check the result'}>
+      <Block title={two ? tr('The one chosen: {label}', { label: trb(fit.label) }) : tr('3 · Check the result')}>
         <div className={s.verdictRow}>
           <Pill verdict={r.verdict} />
           <span className={s.big}>{r.model}, {r.hfov_deg}°{r.vfov_deg ? ` × ${r.vfov_deg}°` : ''}</span>
         </div>
         <p className={s.muted}>
-          {r.width_px}×{r.height_px}, fitted on {r.used} of {r.views} views{r.dropped ? ` (${r.dropped} left out)` : ''}.
+          {tr('{width_px}×{height_px}, fitted on {used} of {views} views{v}.', { width_px: r.width_px, height_px: r.height_px, used: r.used, views: r.views, v: r.dropped ? tr(' ({dropped} left out)', { dropped: r.dropped }) : '' })}
         </p>
         <ul className={s.checks}>
           {r.checks.map((c) => (
             <li key={c.label} className={s['chk' + c.state]}>
               <span className={s.dot} aria-hidden />
-              <span className={s.chkText}><strong>{c.label}</strong> <code>{c.value}</code><small>{c.hint}</small></span>
+              <span className={s.chkText}><strong>{trb(c.label)}</strong> <code>{trb(c.value)}</code><small>{trb(c.hint)}</small></span>
             </li>
           ))}
         </ul>
         {cur && (
           <table className={s.cmp}>
-            <thead><tr><th /><th>Now ({drone.file})</th><th>New</th></tr></thead>
+            <thead><tr><th /><th>{tr('Now ({file})', { file: drone.file })}</th><th>{tr('New')}</th></tr></thead>
             <tbody>
-              <tr><th>Model</th><td>{cur.model}</td><td>{r.model}</td></tr>
-              <tr><th>Field of view</th><td>{cur.hfov_deg ?? '–'}°</td><td>{r.hfov_deg}°</td></tr>
-              <tr><th>Reprojection</th><td>{cur.reproj_err_px ?? '–'} px</td><td>{r.reproj_err_px} px</td></tr>
-              <tr><th>Size</th><td>{cur.width_px}×{cur.height_px}</td><td>{r.width_px}×{r.height_px}</td></tr>
+              <tr><th>{tr('Model')}</th><td>{cur.model}</td><td>{r.model}</td></tr>
+              <tr><th>{tr('Field of view')}</th><td>{cur.hfov_deg ?? '–'}°</td><td>{r.hfov_deg}°</td></tr>
+              <tr><th>{tr('Reprojection')}</th><td>{cur.reproj_err_px ?? '–'} px</td><td>{r.reproj_err_px} px</td></tr>
+              <tr><th>{tr('Size')}</th><td>{cur.width_px}×{cur.height_px}</td><td>{r.width_px}×{r.height_px}</td></tr>
             </tbody>
           </table>
         )}
         {r.bearings?.length > 0 && (
           <p className={s.muted}>
-            Near the edge of the picture (0.95 of the way across) this lens sees {r.bearings[3].calibrated}° to the side;
-            assuming an ordinary 90° lens would say {r.bearings[3].assumed}°.
+            {tr('Near the edge of the picture (0.95 of the way across) this lens sees {calibrated}° to the side; assuming an ordinary 90° lens would say {assumed}°.', { calibrated: r.bearings[3].calibrated, assumed: r.bearings[3].assumed })}
           </p>
         )}
       </Block>
 
-      <Block title={`Straightness check${two ? ' (decides between the two)' : ' (recommended)'}`}>
+      <Block title={tr('Straightness check{v}', { v: two ? tr(' (decides between the two)') : tr(' (recommended)') })}>
         <p className={s.muted}>
-          Six <strong>new</strong> views, not used in the fit: the board&apos;s lines must come out straight once the
-          lens is undone. This is the strongest check there is.
+          {trx("Six <b>new</b> views, not used in the fit: the board's lines must come out straight once the lens is undone. This is the strongest check there is.")}
         </p>
         {running && (
           <>
             <div className={`${s.say} ${s['say' + whyTone(sess.why, sess.live)]}`} role="status" aria-live="polite">
-              <Icon name="camera" size={16} /> {sess.why ? sess.why[0].toUpperCase() + sess.why.slice(1) : 'Looking for the board'}
+              <Icon name="camera" size={16} /> {sayWhy(sess.why)}
             </div>
             <div className={s.progress}>
               <div className={s.bar}><span style={{ width: `${Math.round(((v?.views.length || 0) / sess.verify_target) * 100)}%` }} /></div>
@@ -595,50 +592,49 @@ function Check({ sess, drone, busy, flying, pendingEx, onVerify, onStopVerify, o
         {v?.status === 'done' && myCheck && (
           <div className={s.verdictRow}>
             <Pill verdict={myCheck.verdict} />
-            <span>{myCheck.text}{myCheck.median_px != null ? ` Lines bow ${myCheck.median_px} px median, ${myCheck.worst_px} px worst (${myCheck.median_deg}° / ${myCheck.worst_deg}°).` : ''}</span>
+            <span>{trb(myCheck.text)}{myCheck.median_px != null ? tr(' Lines bow {median_px} px median, {worst_px} px worst ({median_deg}° / {worst_deg}°).', { median_px: myCheck.median_px, worst_px: myCheck.worst_px, median_deg: myCheck.median_deg, worst_deg: myCheck.worst_deg }) : ''}</span>
           </div>
         )}
         {v?.status === 'done' && two && v.best && (
-          <p className={s.okText}><Icon name="check" size={13} strokeWidth={2.6} /> {fits.find((f) => f.id === v.best)?.label} leaves the new views straighter, so it is the one chosen.</p>
+          <p className={s.okText}><Icon name="check" size={13} strokeWidth={2.6} />{' '}{tr('{v} leaves the new views straighter, so it is the one chosen.', { v: trb(fits.find((f) => f.id === v.best)?.label) })}</p>
         )}
         <div className={s.actions}>
           {running ? (
-            <Button variant="ghost" icon="stop" onClick={onStopVerify} loading={busy === 'pause'}>Stop the check</Button>
+            <Button variant="ghost" icon="stop" onClick={onStopVerify} loading={busy === 'pause'}>{tr('Stop the check')}</Button>
           ) : (
             <Button variant={two && v?.status !== 'done' ? 'primary' : 'secondary'} icon="search" onClick={onVerify}
               loading={busy === 'verify'} disabled={flying}>
-              {v?.status === 'done' ? 'Check again' : 'Check with 6 new views'}
+              {v?.status === 'done' ? tr('Check again') : tr('Check with 6 new views')}
             </Button>
           )}
         </div>
       </Block>
 
-      <Block title="Leave views out">
+      <Block title={tr('Leave views out')}>
         <p className={s.muted}>
-          Each view under the picture shows how bent its lines stay under this fit. A view far worse than the rest is a
-          bad picture (a board still moving, or curled), not a bad lens: click it to leave it out, then fit again.
+          {tr('Each view under the picture shows how bent its lines stay under this fit. A view far worse than the rest is a bad picture (a board still moving, or curled), not a bad lens: click it to leave it out, then fit again.')}
         </p>
         {pendingChanged ? (
           <div className={s.actions}>
-            <button type="button" className={s.link} onClick={onUndoPending} disabled={!!busy}>Undo</button>
+            <button type="button" className={s.link} onClick={onUndoPending} disabled={!!busy}>{tr('Undo')}</button>
             <Button variant="primary" icon="refresh" onClick={onRefit} loading={busy === 'fit'} disabled={running || left < sess.min_views}>
-              {pendingEx.length ? `Fit again without ${viewList(pendingEx)}` : 'Fit again with every view'}
+              {pendingEx.length ? tr('Fit again without {v}', { v: viewList(pendingEx) }) : tr('Fit again with every view')}
             </Button>
           </div>
         ) : null}
-        {pendingChanged && left < sess.min_views && <p className={s.warnText}><Icon name="warn" size={13} /> At least {sess.min_views} views have to stay in.</p>}
+        {pendingChanged && left < sess.min_views && <p className={s.warnText}><Icon name="warn" size={13} />{' '}{tr('At least {min_views} views have to stay in.', { min_views: sess.min_views })}</p>}
       </Block>
 
       {sess.fit_log?.length > 0 && (
         <details className={s.log}>
-          <summary>What the fit printed</summary>
+          <summary>{tr('What the fit printed')}</summary>
           <pre>{sess.fit_log.join('\n')}</pre>
         </details>
       )}
 
       <div className={s.actions}>
-        <Button variant="ghost" icon="refresh" onClick={onRecapture} disabled={!!busy || running || flying}>Recapture</Button>
-        <Button variant="primary" icon="arrow" onClick={onNext} disabled={running}>Continue to the tilt</Button>
+        <Button variant="ghost" icon="refresh" onClick={onRecapture} disabled={!!busy || running || flying}>{tr('Recapture')}</Button>
+        <Button variant="primary" icon="arrow" onClick={onNext} disabled={running}>{tr('Continue to the tilt')}</Button>
       </div>
     </>
   )
@@ -663,101 +659,95 @@ function Tilt({ sess, drone, simWall, busy, jv, setJv, form, setForm, onSolve, o
   if (!geom) {
     return (
       <>
-        <Block title="4 · Tilt">
-          <p className={s.warnText}><Icon name="warn" size={13} /> This drone_agent cannot measure the tilt (its lens model has no _camera_angles). Use 0.25 or newer, or skip this step.</p>
+        <Block title={tr('4 · Tilt')}>
+          <p className={s.warnText}><Icon name="warn" size={13} />{' '}{tr('This drone_agent cannot measure the tilt (its lens model has no _camera_angles). Use 0.25 or newer, or skip this step.')}</p>
         </Block>
         <div className={s.actions}>
-          <Button variant="ghost" onClick={onBack}>Back</Button>
-          <Button variant="primary" icon="arrow" onClick={onNext}>Continue without it</Button>
+          <Button variant="ghost" onClick={onBack}>{tr('Back')}</Button>
+          <Button variant="primary" icon="arrow" onClick={onNext}>{tr('Continue without it')}</Button>
         </div>
       </>
     )
   }
   return (
     <>
-      <Block title="4 · Tilt: how far the camera points up">
+      <Block title={tr('4 · Tilt: how far the camera points up')}>
         <p className={s.lead}>
-          An FPV camera is mounted nose-up, and the checkerboard cannot see that: it was wherever you held it. A wall
-          can. Two heights and one click; the distance to the wall comes out of the picture.
+          {tr('An FPV camera is mounted nose-up, and the checkerboard cannot see that: it was wherever you held it. A wall can. Two heights and one click; the distance to the wall comes out of the picture.')}
         </p>
-        {old ? <p className={s.muted}>{drone.file} has {old}° now.</p> : null}
+        {old ? <p className={s.muted}>{tr('{file} has {old}° now.', { file: drone.file, old })}</p> : null}
         {simWall && (
-          <p className={s.simNote}><Icon name="info" size={13} /> Simulator: a wall {simWall.wall_m} m away, the lens {simWall.camera_height_m} m
-            up and tilted {simWall.tilt_deg}°; the yellow note is on its horizon at {simWall.mark_height_m} m.</p>
+          <p className={s.simNote}><Icon name="info" size={13} />{' '}{tr('Simulator: a wall {wall_m} m away, the lens {camera_height_m} m up and tilted {tilt_deg}°; the yellow note is on its horizon at {mark_height_m} m.', { wall_m: simWall.wall_m, camera_height_m: simWall.camera_height_m, tilt_deg: simWall.tilt_deg, mark_height_m: simWall.mark_height_m })}</p>
         )}
       </Block>
 
-      <Block title="Do this, in order">
+      <Block title={tr('Do this, in order')}>
         <ol className={s.howto}>
           <li>
-            <strong>Set the drone level</strong> on the floor or a table, facing a flat wall 1.5–4 m away, square to it.
-            Leave it there until the end.
+            {trx('<b>Set the drone level</b> on the floor or a table, facing a flat wall 1.5–4 m away, square to it. Leave it there until the end.')}
           </li>
           <li>
-            <strong>The red line is the camera&apos;s horizon.</strong> Slide a sticky note up or down the wall until it
-            sits on the red line where it crosses the dashed centre line. Measure its height above the floor.
-            <label className={s.fldRow}><span>Height of the mark (H)</span>
-              <span className={s.unit}><input inputMode="decimal" value={form.H} onChange={set('H')} placeholder="1.24" aria-label="Height of the mark in metres" /> m</span>
+            {trx("<b>The red line is the camera's horizon.</b> Slide a sticky note up or down the wall until it sits on the red line where it crosses the dashed centre line. Measure its height above the floor.")}
+            <label className={s.fldRow}><span>{tr('Height of the mark (H)')}</span>
+              <span className={s.unit}><input inputMode="decimal" value={form.H} onChange={set('H')} placeholder="1.24" aria-label={tr('Height of the mark in metres')} /> m</span>
             </label>
           </li>
           <li>
-            <strong>Measure the lens</strong>: its height above the same floor.
-            <label className={s.fldRow}><span>Height of the lens (C)</span>
-              <span className={s.unit}><input inputMode="decimal" value={form.C} onChange={set('C')} placeholder="0.66" aria-label="Height of the lens in metres" /> m</span>
+            {trx('<b>Measure the lens</b>: its height above the same floor.')}
+            <label className={s.fldRow}><span>{tr('Height of the lens (C)')}</span>
+              <span className={s.unit}><input inputMode="decimal" value={form.C} onChange={set('C')} placeholder="0.66" aria-label={tr('Height of the lens in metres')} /> m</span>
             </label>
           </li>
           {!form.byDistance ? (
             <li>
-              <strong>Click the picture where the wall meets the floor</strong>, on the dashed centre line. Zoom the page
-              if it helps; the arrows move it one pixel.
+              {trx('<b>Click the picture where the wall meets the floor</b>, on the dashed centre line. Zoom the page if it helps; the arrows move it one pixel.')}
               <div className={s.pickRow}>
-                <span className={s.pickVal}>{jv != null ? <>row <code>{Math.round(jv * h)}</code> of {h} (<code>{jv.toFixed(4)}</code>)</> : 'not clicked yet'}</span>
-                <button type="button" className={s.nudge} onClick={() => nudge(-1)} disabled={jv == null} aria-label="One pixel up">▲</button>
-                <button type="button" className={s.nudge} onClick={() => nudge(1)} disabled={jv == null} aria-label="One pixel down">▼</button>
-                <Button size="sm" variant="ghost" icon="search" onClick={onSuggest} loading={busy === 'suggest'}>Find it for me</Button>
+                <span className={s.pickVal}>{jv != null ? <>{trx('row <code>{v}</code> of {h} (<code>{v2}</code>)', { v: Math.round(jv * h), h, v2: jv.toFixed(4) })}</> : tr('not clicked yet')}</span>
+                <button type="button" className={s.nudge} onClick={() => nudge(-1)} disabled={jv == null} aria-label={tr('One pixel up')}>▲</button>
+                <button type="button" className={s.nudge} onClick={() => nudge(1)} disabled={jv == null} aria-label={tr('One pixel down')}>▼</button>
+                <Button size="sm" variant="ghost" icon="search" onClick={onSuggest} loading={busy === 'suggest'}>{tr('Find it for me')}</Button>
               </div>
             </li>
           ) : (
             <li>
-              <strong>Measure the distance</strong> from the lens to the wall, level with the floor.
-              <label className={s.fldRow}><span>Distance to the wall (D)</span>
-                <span className={s.unit}><input inputMode="decimal" value={form.D} onChange={set('D')} placeholder="2.40" aria-label="Distance to the wall in metres" /> m</span>
+              {trx('<b>Measure the distance</b> from the lens to the wall, level with the floor.')}
+              <label className={s.fldRow}><span>{tr('Distance to the wall (D)')}</span>
+                <span className={s.unit}><input inputMode="decimal" value={form.D} onChange={set('D')} placeholder="2.40" aria-label={tr('Distance to the wall in metres')} /> m</span>
               </label>
             </li>
           )}
         </ol>
         <button type="button" className={s.link} onClick={() => setForm((f) => ({ ...f, byDistance: !f.byDistance }))}>
-          {form.byDistance ? 'Click the wall–floor line instead (usually more accurate)' : 'I would rather measure the distance to the wall'}
+          {form.byDistance ? tr('Click the wall–floor line instead (usually more accurate)') : tr('I would rather measure the distance to the wall')}
         </button>
         <div className={s.actions}>
           <Button variant={res && !stale ? 'secondary' : 'primary'} icon="check" disabled={!ready} loading={busy === 'tilt'}
             onClick={() => onSolve({ mark_height: H, camera_height: C, ...(form.byDistance ? { distance: D } : { junction_v: jv }) })}>
-            Work out the tilt
+            {tr('Work out the tilt')}
           </Button>
         </div>
       </Block>
 
-      {t?.error && <p className={s.errText}><Icon name="warn" size={13} /> {t.error}</p>}
+      {t?.error && <p className={s.errText}><Icon name="warn" size={13} /> {trb(t.error)}</p>}
       {res && (
         <Block tone={stale ? undefined : 'doneBlock'}>
-          <div className={s.tiltBig}>{res.tilt_deg > 0 ? '+' : ''}{res.tilt_deg}° <small>up</small></div>
+          <div className={s.tiltBig}>{res.tilt_deg > 0 ? '+' : ''}{res.tilt_deg}° <small>{tr('up')}</small></div>
           <p className={s.muted}>
             {res.method === 'floor'
-              ? <>The wall is {res.distance_m.toFixed(2)} m away. A click one pixel out would make it {res.range_deg[0]}–{res.range_deg[1]}°.</>
-              : <>With the wall at {res.distance_m.toFixed(2)} m.</>}
-            {' '}The mark is {res.rise_m.toFixed(2)} m above the lens.
+              ? <>{tr('The wall is {v} m away. A click one pixel out would make it {v2}–{v3}°.', { v: res.distance_m.toFixed(2), v2: res.range_deg[0], v3: res.range_deg[1] })}</>
+              : <>{tr('With the wall at {v} m.', { v: res.distance_m.toFixed(2) })}</>}{' '}{tr('The mark is {v} m above the lens.', { v: res.rise_m.toFixed(2) })}
           </p>
           {res.warnings.map((w) => <p key={w} className={s.warnText}><Icon name="warn" size={13} /> {w}</p>)}
-          {stale && <p className={s.warnText}><Icon name="info" size={13} /> The numbers above changed: work it out again.</p>}
-          {old ? <p className={s.muted}>{drone.file} had {old}°.</p> : null}
-          <div className={s.minor}><button type="button" className={s.link} onClick={onClear} disabled={!!busy}>Forget this measurement</button></div>
+          {stale && <p className={s.warnText}><Icon name="info" size={13} />{' '}{tr('The numbers above changed: work it out again.')}</p>}
+          {old ? <p className={s.muted}>{tr('{file} had {old}°.', { file: drone.file, old })}</p> : null}
+          <div className={s.minor}><button type="button" className={s.link} onClick={onClear} disabled={!!busy}>{tr('Forget this measurement')}</button></div>
         </Block>
       )}
 
       <div className={s.actions}>
-        <Button variant="ghost" onClick={onBack}>Back</Button>
+        <Button variant="ghost" onClick={onBack}>{tr('Back')}</Button>
         <Button variant={res && !stale ? 'primary' : 'secondary'} icon="arrow" onClick={onNext}>
-          {res ? 'Continue to save' : 'Skip the tilt for now'}
+          {res ? tr('Continue to save') : tr('Skip the tilt for now')}
         </Button>
       </div>
     </>
@@ -779,52 +769,51 @@ function Save({ sess, drone, busy, flying, onBack, onSave }) {
   const tres = sess.tilt?.result
   return (
     <>
-      <Block title="5 · Save">
+      <Block title={tr('5 · Save')}>
         <p className={s.muted}>
-          Saving <strong>{fit?.label}</strong>: {fit?.summary.model}, {fit?.summary.hfov_deg}° wide, {fit?.summary.reproj_err_px} px
-          {tres ? <>, tilted <strong>{tres.tilt_deg}°</strong> up (measured just now)</> : null}.
+          {trx('Saving <b>{v}</b>: {v2}, {v3}° wide, {v4} px', { v: trb(fit?.label), v2: fit?.summary.model, v3: fit?.summary.hfov_deg, v4: fit?.summary.reproj_err_px })}
+          {tres ? <>{trx(', tilted <b>{tilt_deg}°</b> up (measured just now)', { tilt_deg: tres.tilt_deg })}</> : null}.
         </p>
-        <label className={s.fld}><span>File, in the drone_agent folder</span>
+        <label className={s.fld}><span>{tr('File, in the drone_agent folder')}</span>
           <input value={file} onChange={(e) => setFile(e.target.value)} spellCheck={false} aria-invalid={bad} />
         </label>
-        {bad ? <p className={s.errText}>Letters, digits, dots, dashes and underscores, ending in .json, no folders.</p>
+        {bad ? <p className={s.errText}>{tr('Letters, digits, dots, dashes and underscores, ending in .json, no folders.')}</p>
           : <p className={s.muted}>
-            {file.trim() === drone?.suggested_file && drone?.suggested_exists
-              ? 'A file with this name exists: it is kept beside it as a .bak copy.'
-              : 'If a file with this name exists, it is kept beside it as a .bak copy.'}
-            {' '}{drone?.name} will use the new file{drone?.file ? ` instead of ${drone.file}` : ''}.
+            {tr('{v} {v2} will use the new file{v3}.', { v: file.trim() === drone?.suggested_file && drone?.suggested_exists
+              ? tr('A file with this name exists: it is kept beside it as a .bak copy.')
+              : tr('If a file with this name exists, it is kept beside it as a .bak copy.'), v2: drone?.name, v3: drone?.file ? tr(' instead of {file}', { file: drone.file }) : '' })}
           </p>}
         {!tres && cur?.tilt_up_deg ? (
           <label className={s.check}>
             <input type="checkbox" checked={keepTilt} onChange={(e) => setKeepTilt(e.target.checked)} />
-            <span>Keep the camera tilt from {drone.file} (<strong>{cur.tilt_up_deg}°</strong> up).
-              <small>Not measured in the Tilt step. The tilt is how the camera is mounted, not the lens, so the old one carries over; without one, every angle is in the camera&apos;s own frame.</small></span>
+            <span>{trx('Keep the camera tilt from {file} (<b>{tilt_up_deg}°</b> up).', { file: drone.file, tilt_up_deg: cur.tilt_up_deg })}
+              <small>{tr("Not measured in the Tilt step. The tilt is how the camera is mounted, not the lens, so the old one carries over; without one, every angle is in the camera's own frame.")}</small></span>
           </label>
         ) : null}
-        {!tres && !cur?.tilt_up_deg && <p className={s.warnText}><Icon name="info" size={13} /> No tilt: every angle will be in the camera&apos;s own frame. The Tilt step measures it.</p>}
+        {!tres && !cur?.tilt_up_deg && <p className={s.warnText}><Icon name="info" size={13} />{' '}{tr("No tilt: every angle will be in the camera's own frame. The Tilt step measures it.")}</p>}
         {cur?.boresight ? (
           <label className={s.check}>
             <input type="checkbox" checked={keepBore} onChange={(e) => setKeepBore(e.target.checked)} />
-            <span>Keep the rangefinder boresight from {drone.file}.
-              <small>Where the forward lidar points in the picture: a property of the mount too.</small></span>
+            <span>{tr('Keep the rangefinder boresight from {file}.', { file: drone.file })}
+              <small>{tr('Where the forward lidar points in the picture: a property of the mount too.')}</small></span>
           </label>
         ) : null}
-        {!verified && !poor && <p className={s.warnText}><Icon name="info" size={13} /> Not checked with new views yet. You can save anyway; the check is in step 3.</p>}
+        {!verified && !poor && <p className={s.warnText}><Icon name="info" size={13} />{' '}{tr('Not checked with new views yet. You can save anyway; the check is in step 3.')}</p>}
       </Block>
       {poor && (
         <Block tone="poorBlock">
-          <p className={s.errText}><Icon name="warn" size={14} /> This fit was marked <strong>Recapture</strong>{sess.verify?.per?.[fit.id]?.verdict === 'poor' ? ' by the straightness check' : ` (${fit.summary.reproj_err_px} px)`}. Bearings from it can be degrees out.</p>
+          <p className={s.errText}><Icon name="warn" size={14} />{' '}{trx('This fit was marked <b>Recapture</b>{v}. Bearings from it can be degrees out.', { v: sess.verify?.per?.[fit.id]?.verdict === 'poor' ? tr(' by the straightness check') : ` (${fit.summary.reproj_err_px} px)` })}</p>
           <label className={s.check}>
             <input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} />
-            <span>Save it anyway<small>Better: go back to step 3, leave the worst views out or recapture.</small></span>
+            <span>{tr('Save it anyway')}<small>{tr('Better: go back to step 3, leave the worst views out or recapture.')}</small></span>
           </label>
         </Block>
       )}
       <div className={s.actions}>
-        <Button variant="ghost" onClick={onBack} disabled={!!busy}>Back</Button>
+        <Button variant="ghost" onClick={onBack} disabled={!!busy}>{tr('Back')}</Button>
         <Button variant={poor ? 'danger' : 'primary'} icon="save" loading={busy === 'save'} disabled={bad || flying || (poor && !anyway)}
           onClick={() => onSave({ file: file.trim(), keep_tilt: keepTilt, keep_boresight: keepBore, confirm_poor: poor && anyway })}>
-          Save and use for {drone?.name}
+          {tr('Save and use for {v}', { v: drone?.name })}
         </Button>
       </div>
     </>
@@ -837,18 +826,18 @@ function Done({ sess, drone, onLeave, onAgain }) {
   return (
     <>
       <Block tone="doneBlock">
-        <div className={s.doneHead}><Icon name="check" size={22} strokeWidth={2.6} /> Saved</div>
-        <p><code>{sv.file}</code> is {drone?.name}&apos;s camera file now{r ? `: ${r.model}, ${r.hfov_deg}° wide, ${r.reproj_err_px} px` : ''}.</p>
+        <div className={s.doneHead}><Icon name="check" size={22} strokeWidth={2.6} />{' '}{tr('Saved')}</div>
+        <p>{trx("<code>{file}</code> is {v}'s camera file now{v2}.", { file: sv.file, v: drone?.name, v2: r ? tr(': {model}, {hfov_deg}° wide, {reproj_err_px} px', { model: r.model, hfov_deg: r.hfov_deg, reproj_err_px: r.reproj_err_px }) : '' })}</p>
         <p className={s.muted}>
-          Tilt: {sv.tilt_deg ? `${sv.tilt_deg}° up` : 'none'}{sv.tilt_measured ? ', measured on the wall' : sv.kept?.some((k) => k.startsWith('tilt')) ? ', kept from the old file' : ''}.
+          {tr('Tilt: {v}{v2}.', { v: sv.tilt_deg ? tr('{tilt_deg}° up', { tilt_deg: sv.tilt_deg }) : tr('none'), v2: sv.tilt_measured ? tr(', measured on the wall') : sv.kept?.some((k) => k.startsWith('tilt')) ? tr(', kept from the old file') : '' })}
         </p>
-        {sv.kept?.length > 0 && <p className={s.muted}>Kept: {sv.kept.join(', ')}.</p>}
-        {sv.backup && <p className={s.muted}>The file it replaced is kept as <code>{sv.backup}</code>.</p>}
-        <p className={s.muted}>Flights with this drone pass it as <code>--intrinsics</code>, and the camera opens at {r?.width_px}×{r?.height_px}.</p>
+        {sv.kept?.length > 0 && <p className={s.muted}>{tr('Kept: {v}.', { v: sv.kept.map(trb).join(', ') })}</p>}
+        {sv.backup && <p className={s.muted}>{trx('The file it replaced is kept as <code>{backup}</code>.', { backup: sv.backup })}</p>}
+        <p className={s.muted}>{trx('Flights with this drone pass it as <code>--intrinsics</code>, and the camera opens at {v}×{v2}.', { v: r?.width_px, v2: r?.height_px })}</p>
       </Block>
       <div className={s.actions}>
-        <Button variant="ghost" icon="refresh" onClick={onAgain}>Calibrate again</Button>
-        <Button variant="primary" onClick={onLeave}>Back to Setup</Button>
+        <Button variant="ghost" icon="refresh" onClick={onAgain}>{tr('Calibrate again')}</Button>
+        <Button variant="primary" onClick={onLeave}>{tr('Back to Setup')}</Button>
       </div>
     </>
   )

@@ -7,6 +7,9 @@ import { Field, FormGrid, Input, Toggle } from '../common/Field'
 import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import styles from './Setup.module.css'
+import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
+import { trb } from '../../i18n/backend'
 
 const OS_HELP = {
   macos: 'The number is what you pass as --camera N. macOS lists its cameras in a different order from these numbers, and an iPhone (Continuity Camera) takes a number too, so press Probe and pick the capture card by its picture.',
@@ -44,8 +47,8 @@ export default function CameraSetupPanel() {
     setOpening(index)
     try {
       const st = await api.selectCamera(index)
-      if (st.error) notify(`Camera ${index}: ${st.error}`, 'error')
-      else if (index != null) notify(`Camera ${index} selected: use --camera ${index}`, 'ok', 3000)
+      if (st.error) notify(tr('Camera {index}: {error}', { index, error: trb(st.error) }), 'error')
+      else if (index != null) notify(tr('Camera {index} selected: use --camera {index}', { index }), 'ok', 3000)
     } catch (e) { notify(e.message, 'error') } finally { setOpening(null) }
   }
 
@@ -56,25 +59,25 @@ export default function CameraSetupPanel() {
   const detected = system?.host_os
   const req = camera?.requested || []
   return (
-    <Panel title="OS & camera" icon="camera"
-      actions={<Button size="sm" icon="refresh" onClick={() => load(true)} loading={loading}>Probe</Button>}>
+    <Panel title={tr('OS & camera')} icon="camera"
+      actions={<Button size="sm" icon="refresh" onClick={() => load(true)} loading={loading}>{tr('Probe')}</Button>}>
       <div className={styles.osRow}>
         <div className={styles.osInfo}>
-          <span className={styles.muted}>Detected</span>
-          <strong>{detected ? OS_LABEL[detected] || detected : browserOs ? OS_LABEL[browserOs] : 'unknown'}</strong>
+          <span className={styles.muted}>{tr('Detected')}</span>
+          <strong>{detected ? OS_LABEL[detected] || detected : browserOs ? OS_LABEL[browserOs] : tr('unknown')}</strong>
           <span className={styles.muted}>
-            {detected ? '(backend computer, where the camera is plugged in)' : '(from the browser)'}
+            {detected ? tr('(backend computer, where the camera is plugged in)') : tr('(from the browser)')}
           </span>
         </div>
-        <div className={styles.segmented} role="radiogroup" aria-label="Operating system">
+        <div className={styles.segmented} role="radiogroup" aria-label={tr('Operating system')}>
           {['macos', 'linux', 'windows'].map((o) => (
             <button key={o} type="button" role="radio" aria-checked={os === o}
               className={os === o ? styles.segOn : ''} onClick={() => pickOs(o)}>{OS_LABEL[o]}</button>
           ))}
         </div>
       </div>
-      <p className={styles.help}>{OS_HELP[os]}</p>
-      {list?.note && <p className={styles.note}><Icon name="warn" size={14} /> {list.note}</p>}
+      <p className={styles.help}>{tr(OS_HELP[os])}</p>
+      {list?.note && <p className={styles.note}><Icon name="warn" size={14} /> {trb(list.note)}</p>}
 
       <div className={styles.camLayout}>
         <div>
@@ -84,63 +87,62 @@ export default function CameraSetupPanel() {
               return (
                 <li key={`${c.index}-${c.name}`} className={`${selected ? styles.camOn : ''} ${c.video_node === false ? styles.camMeta : ''}`}>
                   {c.thumb
-                    ? <img className={styles.camThumb} src={c.thumb} alt={`Camera ${c.index}`} />
+                    ? <img className={styles.camThumb} src={c.thumb} alt={tr('Camera {index}', { index: c.index })} />
                     : <div className={styles.camNum}>{c.index}</div>}
                   <div className={styles.camText}>
-                    <strong>{c.thumb ? `Camera ${c.index}` : c.name}</strong>
+                    <strong>{c.thumb ? tr('Camera {index}', { index: c.index }) : trb(c.name)}</strong>
                     <span>
                       {c.path ? `${c.path} · ` : ''}
-                      {c.frames ? `${c.width}×${c.height}` : c.opens === false ? 'does not open'
-                        : c.frames === false ? 'opens, but no picture' : c.hint || ''}
+                      {c.frames ? `${c.width}×${c.height}` : c.opens === false ? tr('does not open')
+                        : c.frames === false ? tr('opens, but no picture') : trb(c.hint) || ''}
                     </span>
                   </div>
                   <Button size="sm" variant={selected ? 'ok' : 'secondary'} loading={opening === c.index}
                     disabled={c.video_node === false || c.opens === false} onClick={() => open(c.index)}>
-                    {selected ? 'In use' : 'Use'}
+                    {selected ? tr('In use') : tr('Use')}
                   </Button>
                 </li>
               )
             })}
-            {list && !list.cameras?.length && <li className={styles.muted}>No cameras found. Plug in the capture card and press Probe.</li>}
+            {list && !list.cameras?.length && <li className={styles.muted}>{tr('No cameras found. Plug in the capture card and press Probe.')}</li>}
           </ul>
           {list?.os_devices?.length > 0 && (
             <p className={styles.help}>
-              macOS reports: <strong>{list.os_devices.join(' · ')}</strong>. That list is not in the
-              same order as the numbers, so go by the pictures.
+              {trx('macOS reports: <b>{v}</b>. That list is not in the same order as the numbers, so go by the pictures.', { v: list.os_devices.join(' · ') })}
             </p>
           )}
         </div>
 
         <div className={styles.preview}>
           {camera?.open ? (
-            <img src={`${api.streamUrl}?preview=${camera.index}`} alt={`Camera ${camera.index} preview`} />
+            <img src={`${api.streamUrl}?preview=${camera.index}`} alt={tr('Camera {index} preview', { index: camera.index })} />
           ) : (
-            <div className={styles.noPreview}><Icon name="camera" size={28} /> {camera?.error || 'Select a camera to preview it'}</div>
+            <div className={styles.noPreview}><Icon name="camera" size={28} /> {trb(camera?.error) || tr('Select a camera to preview it')}</div>
           )}
           <div className={styles.previewBar}>
-            <span className="mono">{camera?.open ? `--camera ${camera.index} · ${camera.width}×${camera.height} · ${camera.fps} fps` : 'no camera open'}</span>
-            {camera?.index != null && <Button size="sm" variant="ghost" onClick={() => open(null)}>Close</Button>}
+            <span className="mono">{camera?.open ? `--camera ${camera.index} · ${camera.width}×${camera.height} · ${camera.fps} fps` : tr('no camera open')}</span>
+            {camera?.index != null && <Button size="sm" variant="ghost" onClick={() => open(null)}>{tr('Close')}</Button>}
           </div>
         </div>
       </div>
 
       <div className={styles.sizeRow}>
         <Toggle checked={fromIntrinsics} onChange={setFromIntrinsics}
-          label="Open the camera at the size the intrinsics file was calibrated at" />
+          label={tr('Open the camera at the size the intrinsics file was calibrated at')} />
         <span className={`${styles.sizeInfo} mono`}>
-          asks for {req[0] || '—'}×{req[1] || '—'} ({camera?.size_source || '—'})
+          {tr('asks for {v}×{v2} ({v3})', { v: req[0] || '—', v2: req[1] || '—', v3: trb(camera?.size_source) || '—' })}
         </span>
       </div>
       {camera?.open && camera.size_matches === false && (
         <p className={styles.note}><Icon name="warn" size={14} />
-          The camera gives {camera.width}×{camera.height} but {req[0]}×{req[1]} was asked for: the stack will refuse to fly with these intrinsics. Pick another size the card supports, or recalibrate.
+          {tr('The camera gives {width}×{height} but {v}×{v2} was asked for: the stack will refuse to fly with these intrinsics. Pick another size the card supports, or recalibrate.', { width: camera.width, height: camera.height, v: req[0], v2: req[1] })}
         </p>
       )}
       {!fromIntrinsics && size && (
         <FormGrid>
-          <Field label="Capture width"><Input type="number" value={size.width} onChange={(e) => setSize((s) => ({ ...s, width: e.target.value }))} /></Field>
-          <Field label="Capture height"><Input type="number" value={size.height} onChange={(e) => setSize((s) => ({ ...s, height: e.target.value }))} /></Field>
-          <Field label=" "><Button onClick={saveSize}>Apply size</Button></Field>
+          <Field label={tr('Capture width')}><Input type="number" value={size.width} onChange={(e) => setSize((s) => ({ ...s, width: e.target.value }))} /></Field>
+          <Field label={tr('Capture height')}><Input type="number" value={size.height} onChange={(e) => setSize((s) => ({ ...s, height: e.target.value }))} /></Field>
+          <Field label=" "><Button onClick={saveSize}>{tr('Apply size')}</Button></Field>
         </FormGrid>
       )}
     </Panel>

@@ -10,9 +10,11 @@ import ParamField, { ParamBits } from '../ParamField'
 import { layoutFor } from '../frames'
 import { MAX_OUTPUTS, currentOutputs, expectedMotor, mappingFromRun, motorFunction, motorOfFunction, testOrder } from '../motors'
 import styles from '../Config.module.css'
+import { tr } from '../../../i18n'
+import { trx } from '../../../i18n/rich'
 
 const FN_OPTIONS = (motors) => [
-  { value: '0', label: '0: Disabled' },
+  { value: '0', label: tr('0: Disabled') },
   ...Array.from({ length: Math.max(motors, 8) }, (_, i) => i + 1).map((m) => ({
     value: String(motorFunction(m)), label: `${motorFunction(m)}: Motor${m}`,
   })),
@@ -68,57 +70,54 @@ export default function MotorsSection({ form, telemetry, notify }) {
     const { changes, problems, complete } = mappingFromRun(layout, outs, obs)
     setWizard(null)
     if (!complete) {
-      notify(`Mapping not applied: ${problems.join('; ')}. Run it again.`, 'error', 14000)
+      notify(tr('Mapping not applied: {v}. Run it again.', { v: problems.map(([text, vars]) => tr(text, vars)).join('; ') }), 'error', 14000)
       return
     }
     const real = Object.entries(changes).filter(([k, v]) => form.value(k, -1) !== v)
     if (!real.length) {
-      notify('The outputs already match the wiring. Nothing to change.', 'ok', 7000)
+      notify(tr('The outputs already match the wiring. Nothing to change.'), 'ok', 7000)
       return
     }
     form.setMany(Object.fromEntries(real))
-    notify(`${real.length} output${real.length === 1 ? '' : 's'} staged. Review and write them below.`, 'warn', 9000)
+    notify(tr('{length} {length#output/outputs} staged. Review and write them below.', { length: real.length }), 'warn', 9000)
   }
 
   // Armed *by this test* is expected and must not hide the page: that was the
   // bug where pressing Spin made the controls vanish and told the operator to
   // disarm the thing the test had just armed.
   const gate = armed && !testing
-    ? 'The drone is armed. Disarm before testing motors.' : null
+    ? tr('The drone is armed. Disarm before testing motors.') : null
 
   return (
     <>
-      <Panel title="ESC protocol" icon="bolt">
+      <Panel title={tr('ESC protocol')} icon="bolt">
         <div className={styles.grid}>
-          <ParamField form={form} name="MOT_PWM_TYPE" label="ESC protocol"
-            hint="DShot600 for most modern ESCs; DShot300 is the safer choice on long wires." />
-          <ParamField form={form} name="MOT_SPIN_ARM" label="Spin when armed"
-            hint="Throttle the motors idle at once armed." />
-          <ParamField form={form} name="MOT_SPIN_MIN" label="Minimum in flight" />
-          <ParamField form={form} name="MOT_THST_EXPO" label="Thrust curve"
-            hint="Lower for small, fast propellers." />
+          <ParamField form={form} name="MOT_PWM_TYPE" label={tr('ESC protocol')}
+            hint={tr('DShot600 for most modern ESCs; DShot300 is the safer choice on long wires.')} />
+          <ParamField form={form} name="MOT_SPIN_ARM" label={tr('Spin when armed')}
+            hint={tr('Throttle the motors idle at once armed.')} />
+          <ParamField form={form} name="MOT_SPIN_MIN" label={tr('Minimum in flight')} />
+          <ParamField form={form} name="MOT_THST_EXPO" label={tr('Thrust curve')}
+            hint={tr('Lower for small, fast propellers.')} />
         </div>
         {form.has('SERVO_BLH_BDMASK') && (
-          <ParamBits form={form} name="SERVO_BLH_BDMASK" label="Bidirectional DShot"
+          <ParamBits form={form} name="SERVO_BLH_BDMASK" label={tr('Bidirectional DShot')}
             collapsible
             bits={Object.fromEntries(Array.from({ length: Math.max(motors, 8) },
-              (_, i) => [i, `Channel ${i + 1}`]))}
-            hint="ESC RPM back over the signal wire. It feeds the harmonic notch, which is the main cure for vibration reaching the estimator." />
+              (_, i) => [i, tr('Channel {v}', { v: i + 1 })]))}
+            hint={tr('ESC RPM back over the signal wire. It feeds the harmonic notch, which is the main cure for vibration reaching the estimator.')} />
         )}
       </Panel>
 
-      <Panel title="Motor outputs" icon="sliders"
+      <Panel title={tr('Motor outputs')} icon="sliders"
         actions={<span className={`${styles.pname} mono`}>SERVOn_FUNCTION</span>}>
         <p className={styles.sectionHint}>
-          Which output channel drives which motor. ArduPilot numbers motors by
-          the frame, not by the board — so this is the translation between the
-          two, and getting it wrong is the classic reason an aircraft flips on
-          takeoff.
+          {tr('Which output channel drives which motor. ArduPilot numbers motors by the frame, not by the board — so this is the translation between the two, and getting it wrong is the classic reason an aircraft flips on takeoff.')}
         </p>
         <div className={styles.motorsRow}>
           <div className={styles.outTable}>
             <div className={styles.outHead}>
-              <span>CH</span><span>Output</span><span>Function</span>
+              <span>CH</span><span>{tr('Output')}</span><span>{tr('Function')}</span>
             </div>
             {Array.from({ length: MAX_OUTPUTS }, (_, i) => i + 1).map((ch) => {
               const name = `SERVO${ch}_FUNCTION`
@@ -147,28 +146,25 @@ export default function MotorsSection({ form, telemetry, notify }) {
               spinning={spinning} onPick={wizard ? wizardPick : null}
               highlight={wizard ? null : spinning} />
             <p className={styles.muted}>
-              ArduPilot's layout for this frame. Motor numbers and directions
-              as the firmware expects them.
+              {tr("ArduPilot's layout for this frame. Motor numbers and directions as the firmware expects them.")}
             </p>
           </div>
         </div>
       </Panel>
 
-      <Panel title="Motor test" icon="power" tone={propsOff ? undefined : 'warn'}>
+      <Panel title={tr('Motor test')} icon="power" tone={propsOff ? undefined : 'warn'}>
         <div className={`${styles.warnBox} ${propsOff ? styles.warnDone : ''}`}>
           <Icon name="warn" size={18} />
           <div>
-            <strong>Take every propeller off first.</strong>
+            <strong>{tr('Take every propeller off first.')}</strong>
             <p className={styles.muted}>
-              A motor test arms the motors and turns off the throttle, GCS and
-              estimator failsafes for as long as it runs. That is ArduPilot's
-              own behaviour, not this dashboard's.
+              {tr("A motor test arms the motors and turns off the throttle, GCS and estimator failsafes for as long as it runs. That is ArduPilot's own behaviour, not this dashboard's.")}
             </p>
           </div>
           <label className={styles.confirm}>
             <input type="checkbox" checked={propsOff}
               onChange={(e) => { setPropsOff(e.target.checked); if (!e.target.checked) setWizard(null) }} />
-            Propellers are off
+            {tr('Propellers are off')}
           </label>
         </div>
 
@@ -177,8 +173,7 @@ export default function MotorsSection({ form, telemetry, notify }) {
         {testing && (
           <p className={styles.testingNote}>
             <Icon name="power" size={15} />
-            The motors are armed because the test is running — ArduPilot arms
-            them for its duration and disarms when it ends. Stop ends it now.
+            {tr('The motors are armed because the test is running — ArduPilot arms them for its duration and disarms when it ends. Stop ends it now.')}
           </p>
         )}
 
@@ -186,27 +181,26 @@ export default function MotorsSection({ form, telemetry, notify }) {
           <>
             <div className={styles.testBar}>
               <label className={styles.inlineField}>
-                <span>Throttle</span>
+                <span>{tr('Throttle')}</span>
                 <Select value={String(throttle)} onChange={(e) => setThrottle(Number(e.target.value))}
                   options={[5, 8, 10, 15, 20].map((v) => ({ value: String(v), label: `${v}%` }))} />
               </label>
               <label className={styles.inlineField}>
-                <span>For</span>
+                <span>{tr('For')}</span>
                 <Select value={String(secs)} onChange={(e) => setSecs(Number(e.target.value))}
                   options={[2, 3, 4, 6, 8].map((v) => ({ value: String(v), label: `${v} s` }))} />
               </label>
-              <Button icon="stop" variant={testing ? 'danger' : 'ghost'} onClick={stop}>Stop</Button>
+              <Button icon="stop" variant={testing ? 'danger' : 'ghost'} onClick={stop}>{tr('Stop')}</Button>
               {!wizard && (
                 <Button icon="setup" variant="primary" onClick={startWizard}
-                  disabled={!layout}>Guided mapping</Button>
+                  disabled={!layout}>{tr('Guided mapping')}</Button>
               )}
             </div>
 
             {!wizard ? (
               <>
                 <p className={styles.sectionHint}>
-                  Spin one motor and watch which propeller turns. It should be
-                  the one the diagram numbers the same.
+                  {tr('Spin one motor and watch which propeller turns. It should be the one the diagram numbers the same.')}
                 </p>
                 <div className={styles.motorBtns}>
                   {[...(layout || [])].sort((a, b) => a.order - b.order).map((m) => (
@@ -222,20 +216,17 @@ export default function MotorsSection({ form, telemetry, notify }) {
                 <div className={styles.wizStep}>
                   <span className={styles.wizNum}>{wizard.step + 1}/{orders.length}</span>
                   <p>
-                    Spin, then <strong>click the propeller that actually
-                    turned</strong> on the diagram. If the wiring is already
-                    right it will be motor {expectedMotor(layout, orders[wizard.step])}.
+                    {trx('Spin, then <b>click the propeller that actually turned</b> on the diagram. If the wiring is already right it will be motor {v}.', { v: expectedMotor(layout, orders[wizard.step]) })}
                   </p>
                 </div>
                 <div className={styles.wizRow}>
-                  <Button variant="primary" icon="power" onClick={wizardSpin}>Spin</Button>
-                  <Button variant="ghost" onClick={() => { setWizard(null); stop() }}>Cancel</Button>
+                  <Button variant="primary" icon="power" onClick={wizardSpin}>{tr('Spin')}</Button>
+                  <Button variant="ghost" onClick={() => { setWizard(null); stop() }}>{tr('Cancel')}</Button>
                 </div>
                 <FrameDiagram frameClass={cls} frameType={type} size={240}
                   spinning={spinning} onPick={wizardPick} />
                 <p className={styles.muted}>
-                  Nothing is written until the run finishes and you confirm the
-                  staged changes.
+                  {tr('Nothing is written until the run finishes and you confirm the staged changes.')}
                 </p>
               </div>
             )}

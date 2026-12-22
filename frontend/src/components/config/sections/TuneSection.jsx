@@ -6,6 +6,7 @@ import { Input, Select } from '../../common/Field'
 import ParamField from '../ParamField'
 import { fmtValue } from '../../params/paramlib'
 import styles from '../Config.module.css'
+import { tr } from '../../../i18n'
 
 /**
  * A starting tune from the propeller size, as ArduPilot's own tuning guide
@@ -48,7 +49,7 @@ export default function TuneSection({ form, notify }) {
   const calculate = () => {
     const d = Number(prop)
     if (!Number.isFinite(d) || d <= 0) {
-      notify('Enter the propeller diameter in inches.', 'error', 6000)
+      notify(tr('Enter the propeller diameter in inches.'), 'error', 6000)
       return
     }
     const t = initialTune(d, cells, chem)
@@ -57,34 +58,32 @@ export default function TuneSection({ form, notify }) {
 
   const apply = () => {
     form.setMany(Object.fromEntries(preview))
-    notify(`${preview.length} parameters staged. Review and write them below.`, 'warn', 9000)
+    notify(tr('{length} parameters staged. Review and write them below.', { length: preview.length }), 'warn', 9000)
     setPreview(null)
   }
 
   return (
     <>
-      <Panel title="Starting tune" icon="bolt">
+      <Panel title={tr('Starting tune')} icon="bolt">
         <p className={styles.sectionHint}>
-          A first set of gains from the propeller size and the battery, the way
-          ArduPilot's tuning guide derives them. It is what to fly the first
-          hover on — not a tune. Fly it, then let AUTOTUNE do the rest.
+          {tr("A first set of gains from the propeller size and the battery, the way ArduPilot's tuning guide derives them. It is what to fly the first hover on — not a tune. Fly it, then let AUTOTUNE do the rest.")}
         </p>
         <div className={styles.calcRow}>
           <label className={styles.inlineField}>
-            <span>Propeller size</span>
+            <span>{tr('Propeller size')}</span>
             <span className={styles.control}>
               <Input value={prop} inputMode="decimal" placeholder="e.g. 3.5"
                 onChange={(e) => setProp(e.target.value)} style={{ width: 90 }} />
-              <span className={styles.unit}>inches</span>
+              <span className={styles.unit}>{tr('inches')}</span>
             </span>
           </label>
           <label className={styles.inlineField}>
-            <span>Battery cells</span>
+            <span>{tr('Battery cells')}</span>
             <Select value={cells} onChange={(e) => setCells(e.target.value)}
               options={[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => ({ value: String(n), label: `${n}S` }))} />
           </label>
           <label className={styles.inlineField}>
-            <span>Chemistry</span>
+            <span>{tr('Chemistry')}</span>
             <Select value={chem} onChange={(e) => setChem(e.target.value)}
               options={[
                 { value: 'lipo', label: 'LiPo (4.2 / 3.3 V)' },
@@ -92,15 +91,14 @@ export default function TuneSection({ form, notify }) {
                 { value: 'liion', label: 'Li-ion (4.1 / 3.0 V)' },
               ]} />
           </label>
-          <Button variant="primary" icon="refresh" onClick={calculate}>Calculate</Button>
+          <Button variant="primary" icon="refresh" onClick={calculate}>{tr('Calculate')}</Button>
         </div>
 
         {preview && (
           <div className={styles.preview}>
             <p className={styles.previewHead}>
               <Icon name="warn" size={14} />
-              {preview.length} parameters would change. Nothing is staged until
-              you apply them.
+              {tr('{length} parameters would change. Nothing is staged until you apply them.', { length: preview.length })}
             </p>
             <ul className={styles.previewList}>
               {preview.map(([k, v]) => (
@@ -115,47 +113,46 @@ export default function TuneSection({ form, notify }) {
               ))}
             </ul>
             <div className={styles.wizRow}>
-              <Button variant="primary" icon="check" onClick={apply}>Stage these</Button>
-              <Button variant="ghost" onClick={() => setPreview(null)}>Discard</Button>
+              <Button variant="primary" icon="check" onClick={apply}>{tr('Stage these')}</Button>
+              <Button variant="ghost" onClick={() => setPreview(null)}>{tr('Discard')}</Button>
             </div>
           </div>
         )}
       </Panel>
 
-      <Panel title="Rate controllers" icon="sliders">
+      <Panel title={tr('Rate controllers')} icon="sliders">
         <p className={styles.sectionHint}>
-          The inner loop: how hard the aircraft works to hold the rotation rate
-          it has been asked for.
+          {tr('The inner loop: how hard the aircraft works to hold the rotation rate it has been asked for.')}
         </p>
         <div className={styles.grid}>
           {['ATC_RAT_RLL_P', 'ATC_RAT_RLL_I', 'ATC_RAT_RLL_D',
             'ATC_RAT_PIT_P', 'ATC_RAT_PIT_I', 'ATC_RAT_PIT_D',
             'ATC_RAT_YAW_P', 'ATC_RAT_YAW_I', 'ATC_RAT_YAW_D'].map((n) => (
             <ParamField key={n} form={form} name={n}
-              label={{ RLL: 'Roll', PIT: 'Pitch', YAW: 'Yaw' }[n.slice(8, 11)] + ' ' + n.slice(-1)} />
+              label={{ RLL: tr('Roll'), PIT: tr('Pitch'), YAW: tr('Yaw') }[n.slice(8, 11)] + ' ' + n.slice(-1)} />
           ))}
         </div>
       </Panel>
 
-      <Panel title="Angle, height and filters" icon="setup">
+      <Panel title={tr('Angle, height and filters')} icon="setup">
         {/* Names are the 4.6 spellings; on 4.7 they resolve to PSC_D_* and
             PSC_NE_* automatically, and the field shows whichever the aircraft
             actually has. See components/config/paramNames.js. */}
         <div className={styles.grid}>
-          {[['ATC_ANG_RLL_P', 'Roll angle gain'],
-            ['ATC_ANG_PIT_P', 'Pitch angle gain'],
-            ['ATC_ANG_YAW_P', 'Yaw angle gain'],
-            ['PSC_POSZ_P', 'Height position gain'],
-            ['PSC_VELZ_P', 'Climb rate gain'],
-            ['PSC_ACCZ_P', 'Vertical accel P'],
-            ['PSC_ACCZ_I', 'Vertical accel I'],
-            ['PSC_POSXY_P', 'Horizontal position gain'],
-            ['PSC_VELXY_P', 'Horizontal velocity P'],
-            ['PSC_VELXY_I', 'Horizontal velocity I'],
-            ['PSC_VELXY_D', 'Horizontal velocity D'],
-            ['INS_GYRO_FILTER', 'Gyro low-pass'],
-            ['INS_ACCEL_FILTER', 'Accel low-pass'],
-            ['MOT_THST_HOVER', 'Hover throttle']].map(([n, l]) => (
+          {[['ATC_ANG_RLL_P', tr('Roll angle gain')],
+            ['ATC_ANG_PIT_P', tr('Pitch angle gain')],
+            ['ATC_ANG_YAW_P', tr('Yaw angle gain')],
+            ['PSC_POSZ_P', tr('Height position gain')],
+            ['PSC_VELZ_P', tr('Climb rate gain')],
+            ['PSC_ACCZ_P', tr('Vertical accel P')],
+            ['PSC_ACCZ_I', tr('Vertical accel I')],
+            ['PSC_POSXY_P', tr('Horizontal position gain')],
+            ['PSC_VELXY_P', tr('Horizontal velocity P')],
+            ['PSC_VELXY_I', tr('Horizontal velocity I')],
+            ['PSC_VELXY_D', tr('Horizontal velocity D')],
+            ['INS_GYRO_FILTER', tr('Gyro low-pass')],
+            ['INS_ACCEL_FILTER', tr('Accel low-pass')],
+            ['MOT_THST_HOVER', tr('Hover throttle')]].map(([n, l]) => (
             <ParamField key={n} form={form} name={n} label={l} />
           ))}
         </div>

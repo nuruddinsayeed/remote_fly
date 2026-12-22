@@ -40,7 +40,7 @@ export default function PlanReview() {
       actions={<span className={`${styles.meta} mono`}>{plan.llm_label ? tr('no LLM')
         : `${plan.model} · ${Number(plan.latency_s || 0).toFixed(1)} s · ${tr('{n} try', { n: plan.attempts })}`}</span>}>
       <div className={styles.wrap}>
-        <blockquote className={styles.instruction}>“{trb(plan.instruction)}”</blockquote>
+        <blockquote className={styles.instruction}>{tr('“{text}”', { text: trb(plan.instruction) })}</blockquote>
         {plan.understood && <p className={styles.understood}><Icon name="brain" size={14} /> {trb(plan.understood)}</p>}
 
         {plan.flyable ? (
@@ -63,7 +63,7 @@ export default function PlanReview() {
             <Icon name="warn" size={18} />
             <div>
               <strong>{plan.ok ? tr('The model says this cannot be done') : tr('No usable plan')}</strong>
-              <p>{plan.cannot_do || (plan.errors || []).join('; ') || tr('The reply did not pass the checks.')}</p>
+              <p>{plan.cannot_do || (plan.errors || []).map(trb).join('; ') || tr('The reply did not pass the checks.')}</p>
             </div>
           </div>
         )}

@@ -4,6 +4,8 @@ import { useDrone } from '../../context/DroneContext'
 import Button from '../common/Button'
 import Icon from '../common/Icon'
 import styles from './Params.module.css'
+import { tr } from '../../i18n'
+import { trb } from '../../i18n/backend'
 
 /**
  * The table in hand no longer matches the aircraft.
@@ -35,15 +37,13 @@ export default function StaleBanner() {
     <div className={styles.stale} role="status">
       <Icon name="warn" size={17} />
       <div>
-        <strong>The parameter list is out of date.</strong>
+        <strong>{tr('The parameter list is out of date.')}</strong>
         <p>
-          {paramRead?.phase || 'The aircraft has a different set of parameters than the one on screen.'}
-          {' '}Read it again so the values and the list of parameters both
-          match the flight controller.
+          {tr('{v} Read it again so the values and the list of parameters both match the flight controller.', { v: trb(paramRead?.phase) || tr('The aircraft has a different set of parameters than the one on screen.') })}
         </p>
       </div>
       <Button variant="primary" icon="refresh" loading={busy}
-        disabled={!telemetry?.connected} onClick={read}>Re-read</Button>
+        disabled={!telemetry?.connected} onClick={read}>{tr('Re-read')}</Button>
     </div>
   )
 }

@@ -1,5 +1,7 @@
 // Thin wrappers around the FastAPI backend. Every call returns parsed JSON or
-// throws an Error whose message is the backend's explanation.
+// throws an Error whose message is the backend's explanation, in the page's
+// language where a translation is known.
+import { trb } from '../i18n/backend'
 
 async function request(method, path, body) {
   const opts = { method, headers: {} }
@@ -15,7 +17,7 @@ async function request(method, path, body) {
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   if (!res.ok) {
     const detail = data && typeof data === 'object' ? data.detail : data
-    throw new Error(typeof detail === 'string' ? detail : `HTTP ${res.status}`)
+    throw new Error(typeof detail === 'string' ? trb(detail) : `HTTP ${res.status}`)
   }
   return data
 }

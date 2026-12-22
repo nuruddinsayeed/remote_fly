@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { tr } from '../i18n'
 
 // Push-to-talk. Prefers the backend's speech-to-text (local Whisper or a local
 // OpenAI-compatible STT server); otherwise falls back to the browser's
@@ -18,7 +19,7 @@ export function useVoiceInput(onText) {
 
   useEffect(() => { api.voiceStatus().then(setStatus).catch(() => setStatus(null)) }, [])
 
-  const engine = status?.server_available ? `server · ${status.engine}` : SR ? 'browser' : null
+  const engine = status?.server_available ? tr('server · {engine}', { engine: status.engine }) : SR ? 'browser' : null
 
   const start = useCallback(async () => {
     setError(''); setInterim('')
@@ -34,14 +35,14 @@ export function useVoiceInput(onText) {
           try {
             const r = await api.transcribe(new Blob(chunks.current, { type: mr.mimeType || 'audio/webm' }))
             if (r.text) onText(r.text)
-            else setError('Nothing was recognised. Try again, closer to the microphone.')
+            else setError(tr('Nothing was recognised. Try again, closer to the microphone.'))
           } catch (e) { setError(e.message) } finally { setBusy(false) }
         }
         recRef.current = mr
         mr.start()
         setRecording(true)
       } catch (e) {
-        setError(`Microphone unavailable: ${e.message}`)
+        setError(tr('Microphone unavailable: {message}', { message: e.message }))
       }
       return
     }
@@ -56,14 +57,14 @@ export function useVoiceInput(onText) {
         setInterim(temp)
         if (final) onText(final.trim())
       }
-      rec.onerror = (e) => setError(`Speech recognition: ${e.error}`)
+      rec.onerror = (e) => setError(tr('Speech recognition: {error}', { error: e.error }))
       rec.onend = () => { setRecording(false); setInterim('') }
       recRef.current = rec
       rec.start()
       setRecording(true)
       return
     }
-    setError('No speech recognition available: install faster-whisper on the backend or use Chrome.')
+    setError(tr('No speech recognition available: install faster-whisper on the backend or use Chrome.'))
   }, [status, SR, onText])
 
   const stop = useCallback(() => {

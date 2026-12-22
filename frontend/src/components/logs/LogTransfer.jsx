@@ -3,6 +3,9 @@ import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import StatusPill from '../common/StatusPill'
 import styles from './Logs.module.css'
+import { tr } from '../../i18n'
+import { trb } from '../../i18n/backend'
+import { trx } from '../../i18n/rich'
 
 const mmss = (s) => (s == null ? '—'
   : s < 90 ? `${Math.round(s)} s`
@@ -18,28 +21,26 @@ export default function LogTransfer({ transfer, onCancel, busy }) {
     cancelled: 'warn' }[t?.status] || 'idle'
 
   return (
-    <Panel title="Transfer" icon="download"
+    <Panel title={tr('Transfer')} icon="download"
       actions={running
-        ? <Button size="sm" variant="ghost" icon="stop" onClick={onCancel} loading={busy}>Stop</Button>
+        ? <Button size="sm" variant="ghost" icon="stop" onClick={onCancel} loading={busy}>{tr('Stop')}</Button>
         : null}>
       {!t || t.status === 'idle' ? (
-        <p className={styles.small}>Nothing is being fetched.</p>
+        <p className={styles.small}>{tr('Nothing is being fetched.')}</p>
       ) : (
         <>
           <div className={styles.pills}>
-            <StatusPill tone={tone} label={`Log ${t.log_id}`}
-              value={(t.status || '').toUpperCase()} pulse={running} />
-            {running && <StatusPill tone="live" label="Rate" value={t.rate_text} />}
+            <StatusPill tone={tone} label={tr('Log {log_id}', { log_id: t.log_id })}
+              value={tr((t.status || '').toUpperCase())} pulse={running} />
+            {running && <StatusPill tone="live" label={tr('Rate')} value={t.rate_text} />}
           </div>
           <div className={styles.bar}>
             <span className={styles.barFill} style={{ width: `${t.pct || 0}%` }} />
           </div>
           <p className={styles.progressLine}>
-            <strong className="mono">{t.received_text}</strong> of{' '}
-            <span className="mono">{t.size_text}</span>
-            {running && t.eta_s != null ? ` · ${mmss(t.eta_s)} left` : ''}
+            <strong className="mono">{t.received_text}</strong>{' '}{trx('of <mono>{size_text}</mono>{v}', { size_text: t.size_text, v: running && t.eta_s != null ? tr(' · {v} left', { v: mmss(t.eta_s) }) : '' })}
           </p>
-          {t.message && <p className={styles.small}>{t.message}</p>}
+          {t.message && <p className={styles.small}>{trb(t.message)}</p>}
           {t.status === 'done' && t.file && (
             <p className={styles.okNote}><Icon name="check" size={14} /> {t.file}</p>
           )}

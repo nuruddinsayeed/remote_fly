@@ -153,6 +153,9 @@
 }
 .calTable td { padding: 5px 12px 5px 0; color: var(--text-2); border-top: 1px solid var(--line); }
 .calTable td:last-child, .calTable th:last-child { padding-right: 0; width: 99%; }
+@media (max-width: 560px) {
+  .calTable { display: block; max-width: 100%; overflow-x: auto; }   /* wider than a phone */
+}
 
 .rose { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .rose li { display: flex; gap: 9px; align-items: center; font-size: 13.5px; color: var(--text-2); }

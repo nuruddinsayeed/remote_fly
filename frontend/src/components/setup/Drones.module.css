@@ -60,6 +60,13 @@
 .iconBtn:disabled { opacity: 0.35; cursor: not-allowed; }
 .iconBtn:focus-visible { outline: 2px solid var(--live); outline-offset: 1px; }
 
+/* on a phone the badge and buttons take a line of their own */
+@media (max-width: 560px) {
+  .row { flex-wrap: wrap; }
+  .pick { flex-basis: 100%; }
+  .actions { margin-left: auto; }
+}
+
 .confirm {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   padding: 10px 12px;

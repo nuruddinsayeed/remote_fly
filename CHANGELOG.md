@@ -4,6 +4,23 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.2.1] - 2026-12-22
+
+Changed
+
+- The German translation now covers every page: Setup, Configure with Ports,
+  Params, Logs, the filter review and the camera calibration wizard, and the
+  reasons the backend and the plan check give. Log lines, parameter names,
+  flight modes and ArduPilot's own descriptions stay English.
+
+Fixed
+
+- In German, the emergency landing button never showed that the drone was
+  landing. The landing itself was always sent.
+- Phone: long paths, the drone list, the compass results and the filter
+  review no longer run past the edge of the screen.
+- Info tips stay on the screen next to a long label.
+
 ## [1.2.0] - 2026-12-17
 
 Added

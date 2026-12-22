@@ -8,6 +8,7 @@ import {
   planDevice, planRemove, portsOf, protocolName, protocolOf, remember, unfinished,
 } from './devices'
 import styles from './Ports.module.css'
+import { tr } from '../../../i18n'
 
 const MAX_SHOWN = 12
 const CARD_H = 80
@@ -91,13 +92,12 @@ const cardEdge = (s) => (s.dir > 0 ? s.cardX : s.cardX + s.cardW)
 // are never cut short; a narrow card gives each its own line instead.
 function cardLines (d, room) {
   const port = `SERIAL${d.port}`
-  const speed = d.baud == null ? 'no speed' : String(baudRate(d.baud))
+  const speed = d.baud == null ? tr('no speed') : String(baudRate(d.baud))
   const protocol = protocolName(d.protocol)
   if (room === 'tiny') return [port, speed, protocol]
   if (room === 'tight') return [`${port} · ${speed}`, protocol]
-  return [`${port} · ${protocol}`, `${speed} baud`]
+  return [`${port} · ${protocol}`, tr('{speed} baud', { speed })]
 }
-const plural = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`
 
 export default function PortsVisual ({ form, telemetry, mavOptions, notify, onByHand }) {
   const [ref, W] = useWidth()
@@ -126,8 +126,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
       { block: 'nearest', behavior: 'smooth' }))
   }
   const rebootPart = (plan) => (plan.later.length
-    ? ` ${plural(plan.later.length, 'setting')} can only be set after the reboot: `
-      + 'restart, read the parameters again, and the port it belongs to will offer to finish.'
+    ? tr(' {n} {n#setting/settings} can only be set after the reboot: restart, read the parameters again, and the port it belongs to will offer to finish.', { n: plan.later.length })
     : '')
 
   const connect = (n, choice) => {
@@ -135,11 +134,11 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
     stage(plan)
     choose(n, choice)
     setOpen(null)
-    const name = deviceById(choice.id).name
-    if (!plan.changes.length) notify(`SERIAL${n} is shown as ${name}. Nothing had to change.`, 'ok')
+    const name = tr(deviceById(choice.id).name)
+    if (!plan.changes.length) notify(tr('SERIAL{n} is shown as {name}. Nothing had to change.', { n, name }), 'ok')
     else {
-      notify(`${name} on SERIAL${n}: ${plural(plan.changes.length, 'change')} ready. `
-        + 'Write them with the bar at the bottom, then reboot.' + rebootPart(plan),
+      notify(tr('{name} on SERIAL{port}: {n} {n#change/changes} ready. Write them with the bar at the bottom, then reboot.',
+        { name, port: n, n: plan.changes.length }) + rebootPart(plan),
       plan.later.length ? 'warn' : 'ok', plan.later.length ? 16000 : 9000)
     }
   }
@@ -154,10 +153,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
     // USB the port in question is not the one in use
     const wayIn = IS_MAV(was.protocol) && !deviceById(was.id)?.sensor
       && telemetry?.link?.transport === 'udp'
-    notify(`${was.name} taken off SERIAL${n}: protocol None, options 0. `
-      + 'Write it with the bar at the bottom, then reboot.' + rebootPart(plan)
-      + (wayIn ? ` If this dashboard reaches the drone through SERIAL${n}, `
-        + 'the link is gone after that, and only USB gets you back in.' : ''),
+    notify(tr('{name} taken off SERIAL{n}: protocol None, options 0. Write it with the bar at the bottom, then reboot.{v}{v2}', { name: was.name, n, v: rebootPart(plan), v2: wayIn ? tr(' If this dashboard reaches the drone through SERIAL{n}, the link is gone after that, and only USB gets you back in.', { n }) : '' }),
     wayIn || plan.later.length ? 'warn' : 'ok', wayIn || plan.later.length ? 16000 : 9000)
   }
 
@@ -169,11 +165,11 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
   const state = (n) => {
     const d = on.get(n)
     if (!d) return null
-    if (d.staged) return { text: 'Not written yet', tone: styles.tagStaged }
+    if (d.staged) return { text: tr('Not written yet'), tone: styles.tagStaged }
     const u = unfinished(form, d, mavOptions)
-    if (u.later.length) return { text: 'Reboot to finish', tone: styles.tagWarn }
-    if (u.changes.length) return { text: 'Finish setup', tone: styles.tagWarn }
-    if (notesFor(form, n, d).some((x) => x.set)) return { text: 'Check', tone: styles.tagWarn }
+    if (u.later.length) return { text: tr('Reboot to finish'), tone: styles.tagWarn }
+    if (u.changes.length) return { text: tr('Finish setup'), tone: styles.tagWarn }
+    if (notesFor(form, n, d).some((x) => x.set)) return { text: tr('Check'), tone: styles.tagWarn }
     return null
   }
 
@@ -183,7 +179,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
         {L && (
           <>
             <svg className={styles.svg} width={W} height={L.H} viewBox={`0 0 ${W} ${L.H}`}
-              role="group" aria-label="The flight controller and what is connected to it">
+              role="group" aria-label={tr('The flight controller and what is connected to it')}>
               <UsbCable x={L.chip.cx} y={L.box.y + L.box.h} label={usb} oneSide={L.oneSide} />
               {L.sockets.map((s) => on.get(s.n) && (
                 <Cable key={s.n} from={[s.x + s.dir * 10, s.y]} to={[cardEdge(s) - s.dir * 6, s.cardY]} />
@@ -217,7 +213,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
                     </span>
                   </button>
                   <button type="button" className={styles.cardX} onClick={() => remove(s.n)}
-                    aria-label={`Remove ${d.name} from SERIAL${s.n}`} title="Remove this device">
+                    aria-label={tr('Remove {name} from SERIAL{n}', { name: d.name, n: s.n })} title={tr('Remove this device')}>
                     <Icon name="x" size={14} />
                   </button>
                   {tag && <span className={`${styles.tag} ${tag.tone}`}>{tag.text}</span>}
@@ -230,8 +226,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
 
       {all.length > ports.length && (
         <p className={styles.more}>
-          The picture shows the first {MAX_SHOWN} of {all.length} ports. The rest
-          are in the list below.
+          {tr('The picture shows the first {MAX_SHOWN} of {length} ports. The rest are in the list below.', { MAX_SHOWN, length: all.length })}
         </p>
       )}
 
@@ -254,7 +249,7 @@ function PortSpot ({ s, h, device, on, mav, removed, onPick }) {
   const inside = x - dir * 34
   const end = cardEdge(s)
   const side = dir > 0 ? 'start' : 'end'
-  const what = device ? device.name : 'nothing connected'
+  const what = device ? device.name : tr('nothing connected')
   return (
     <g className={`${styles.spot} ${on ? styles.spotOn : ''} ${device ? '' : styles.spotEmpty}`}
       role="button" tabIndex={0} aria-expanded={on}
@@ -273,7 +268,7 @@ function PortSpot ({ s, h, device, on, mav, removed, onPick }) {
             <Plug x={end + dir * 4} y={s.cardY} dir={-dir} open />
             <text x={end + dir * 26} y={s.cardY + 4} textAnchor={side}
               className={removed ? styles.emptyStaged : styles.emptyText}>
-              {removed ? 'removed, not written yet' : 'empty'}
+              {removed ? tr('removed, not written yet') : tr('empty')}
             </text>
           </g>
         </>

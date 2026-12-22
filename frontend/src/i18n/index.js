@@ -7,6 +7,8 @@
 //
 //   tr('Hover {s} s', { s: 10 })   →  "10 s schweben"
 //
+// A count picks its word: '{n} {n#change/changes}' gives "1 change", "3 changes".
+//
 // Like the theme (lib/theme.js), the choice lives on <html lang> and in
 // localStorage, and is set before the first render. App re-renders everything
 // when it changes (useLang), so tr() must be called while rendering, never
@@ -45,7 +47,8 @@ export function setLang (name) {
 }
 
 const fill = (s, vars) => (vars
-  ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m))
+  ? s.replace(/\{(\w+)#([^/}]*)\/([^}]*)\}/g, (m, k, one, many) => (Number(vars[k]) === 1 ? one : many))
+    .replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m))
   : s)
 
 /** The text in the current language. A word that needs two translations

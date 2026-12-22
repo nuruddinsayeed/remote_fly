@@ -9,6 +9,7 @@ const VIEWS = [['flight', 'flight'], ['params', 'params'], ['config', 'config']]
   const errs = []
   for (const theme of ['dark', 'light']) {
     const p = await br.newPage({ viewport: { width: 1680, height: 1000 }, deviceScaleFactor: 2 })
+    await p.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
     p.on('pageerror', (e) => errs.push(`${theme}: ${e}`))
     await p.addInitScript((t) => {
       try { window.localStorage.setItem('rf.theme', t) } catch {}

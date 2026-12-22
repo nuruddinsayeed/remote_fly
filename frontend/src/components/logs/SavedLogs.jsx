@@ -2,15 +2,17 @@ import { api } from '../../api/client'
 import Button from '../common/Button'
 import Panel from '../common/Panel'
 import styles from './Logs.module.css'
+import { tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
 
 // Logs already fetched. They live on the computer running the backend; the
 // button hands one to the browser so it can be saved anywhere, including the
 // folder the analysis tools read from.
 export default function SavedLogs({ files, dir }) {
   return (
-    <Panel title="Fetched logs" icon="log">
+    <Panel title={tr('Fetched logs')} icon="log">
       {!files.length ? (
-        <p className={styles.small}>None yet.</p>
+        <p className={styles.small}>{tr('None yet.')}</p>
       ) : (
         <ul className={styles.files}>
           {files.map((f) => (
@@ -23,13 +25,13 @@ export default function SavedLogs({ files, dir }) {
               </span>
               <Button size="sm" variant="ghost" icon="download"
                 onClick={() => { window.location.href = api.fcLogFileUrl(f.name) }}>
-                Save
+                {tr('Save')}
               </Button>
             </li>
           ))}
         </ul>
       )}
-      {dir && <p className={styles.muted}>On the backend in <span className="mono">{dir}</span></p>}
+      {dir && <p className={styles.muted}>{trx('On the backend in <mono>{dir}</mono>', { dir })}</p>}
     </Panel>
   )
 }

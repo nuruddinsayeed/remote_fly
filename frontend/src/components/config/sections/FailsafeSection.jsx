@@ -2,6 +2,7 @@ import Icon from '../../common/Icon'
 import Panel from '../../common/Panel'
 import ParamField, { ParamBits } from '../ParamField'
 import styles from '../Config.module.css'
+import { tr } from '../../../i18n'
 
 const opt = (pairs) => pairs.map(([v, l]) => ({ value: String(v), label: `${v}: ${l}` }))
 
@@ -26,70 +27,68 @@ const FS_OPTION_BITS = {
 export default function FailsafeSection({ form }) {
   return (
     <>
-      <Panel title="Radio and ground station" icon="radio">
+      <Panel title={tr('Radio and ground station')} icon="radio">
         <p className={styles.note}>
           <Icon name="warn" size={14} />
-          The radio is the primary safety device on this aircraft. Whatever
-          else is set here, the transmitter has to be able to take it back.
+          {tr('The radio is the primary safety device on this aircraft. Whatever else is set here, the transmitter has to be able to take it back.')}
         </p>
         <div className={styles.grid}>
-          <ParamField form={form} name="FS_THR_ENABLE" label="On radio loss" options={THR_FS} />
-          <ParamField form={form} name="FS_THR_VALUE" label="Throttle PWM counting as lost" />
-          <ParamField form={form} name="FS_GCS_ENABLE" label="On ground-station loss" options={GCS_FS}
-            hint="The dashboard sends a heartbeat every second, so this is what happens if the laptop or its WiFi dies." />
-          <ParamField form={form} name="FS_EKF_ACTION" label="On a bad estimate" options={EKF_FS} />
-          <ParamField form={form} name="FS_EKF_THRESH" label="How bad counts as bad" />
-          <ParamField form={form} name="FS_CRASH_CHECK" label="Disarm on a crash" />
+          <ParamField form={form} name="FS_THR_ENABLE" label={tr('On radio loss')} options={THR_FS} />
+          <ParamField form={form} name="FS_THR_VALUE" label={tr('Throttle PWM counting as lost')} />
+          <ParamField form={form} name="FS_GCS_ENABLE" label={tr('On ground-station loss')} options={GCS_FS}
+            hint={tr('The dashboard sends a heartbeat every second, so this is what happens if the laptop or its WiFi dies.')} />
+          <ParamField form={form} name="FS_EKF_ACTION" label={tr('On a bad estimate')} options={EKF_FS} />
+          <ParamField form={form} name="FS_EKF_THRESH" label={tr('How bad counts as bad')} />
+          <ParamField form={form} name="FS_CRASH_CHECK" label={tr('Disarm on a crash')} />
         </div>
         {form.has('FS_OPTIONS') && (
-          <ParamBits form={form} name="FS_OPTIONS" label="Failsafe options" bits={FS_OPTION_BITS} />
+          <ParamBits form={form} name="FS_OPTIONS" label={tr('Failsafe options')} bits={FS_OPTION_BITS} />
         )}
       </Panel>
 
-      <Panel title="Battery" icon="battery">
+      <Panel title={tr('Battery')} icon="battery">
         <div className={styles.grid}>
-          <ParamField form={form} name="BATT_MONITOR" label="Battery monitor" />
-          <ParamField form={form} name="BATT_CAPACITY" label="Capacity" />
-          <ParamField form={form} name="BATT_VOLT_MULT" label="Voltage multiplier" />
-          <ParamField form={form} name="BATT_AMP_PERVLT" label="Amps per volt" />
-          <ParamField form={form} name="BATT_LOW_VOLT" label="Low voltage" />
-          <ParamField form={form} name="BATT_FS_LOW_ACT" label="On low battery" options={BATT_ACTION} />
-          <ParamField form={form} name="BATT_CRT_VOLT" label="Critical voltage" />
-          <ParamField form={form} name="BATT_FS_CRT_ACT" label="On critical battery" options={BATT_ACTION} />
-          <ParamField form={form} name="BATT_LOW_MAH" label="Low capacity" />
+          <ParamField form={form} name="BATT_MONITOR" label={tr('Battery monitor')} />
+          <ParamField form={form} name="BATT_CAPACITY" label={tr('Capacity')} />
+          <ParamField form={form} name="BATT_VOLT_MULT" label={tr('Voltage multiplier')} />
+          <ParamField form={form} name="BATT_AMP_PERVLT" label={tr('Amps per volt')} />
+          <ParamField form={form} name="BATT_LOW_VOLT" label={tr('Low voltage')} />
+          <ParamField form={form} name="BATT_FS_LOW_ACT" label={tr('On low battery')} options={BATT_ACTION} />
+          <ParamField form={form} name="BATT_CRT_VOLT" label={tr('Critical voltage')} />
+          <ParamField form={form} name="BATT_FS_CRT_ACT" label={tr('On critical battery')} options={BATT_ACTION} />
+          <ParamField form={form} name="BATT_LOW_MAH" label={tr('Low capacity')} />
         </div>
       </Panel>
 
-      <Panel title="Return to launch" icon="home">
+      <Panel title={tr('Return to launch')} icon="home">
         <div className={styles.grid}>
-          <ParamField form={form} name="RTL_ALT" label="RTL altitude" />
-          <ParamField form={form} name="RTL_ALT_FINAL" label="Final altitude" />
-          <ParamField form={form} name="RTL_LOIT_TIME" label="Pause before descending" />
-          <ParamField form={form} name="RTL_SPEED" label="RTL speed" />
-          <ParamField form={form} name="RTL_ALT_TYPE" label="Altitude reference" />
+          <ParamField form={form} name="RTL_ALT" label={tr('RTL altitude')} />
+          <ParamField form={form} name="RTL_ALT_FINAL" label={tr('Final altitude')} />
+          <ParamField form={form} name="RTL_LOIT_TIME" label={tr('Pause before descending')} />
+          <ParamField form={form} name="RTL_SPEED" label={tr('RTL speed')} />
+          <ParamField form={form} name="RTL_ALT_TYPE" label={tr('Altitude reference')} />
         </div>
       </Panel>
 
-      <Panel title="Fence and arming" icon="shield">
+      <Panel title={tr('Fence and arming')} icon="shield">
         <p className={styles.sectionHint}>
-          The fence is what stops this aircraft leaving the room, and the
-          arming checks are what stop it taking off with a known problem.
+          {tr('The fence is what stops this aircraft leaving the room, and the arming checks are what stop it taking off with a known problem.')}
         </p>
         <div className={styles.grid}>
-          <ParamField form={form} name="FENCE_ENABLE" label="Fence enabled" />
-          <ParamField form={form} name="FENCE_ACTION" label="On reaching the fence" />
-          <ParamField form={form} name="FENCE_ALT_MAX" label="Ceiling" />
-          <ParamField form={form} name="FENCE_RADIUS" label="Radius" />
-          <ParamField form={form} name="FENCE_MARGIN" label="Margin" />
-          <ParamField form={form} name="DISARM_DELAY" label="Auto-disarm after" />
+          <ParamField form={form} name="FENCE_ENABLE" label={tr('Fence enabled')} />
+          <ParamField form={form} name="FENCE_ACTION" label={tr('On reaching the fence')} />
+          <ParamField form={form} name="FENCE_ALT_MAX" label={tr('Ceiling')} />
+          <ParamField form={form} name="FENCE_RADIUS" label={tr('Radius')} />
+          <ParamField form={form} name="FENCE_MARGIN" label={tr('Margin')} />
+          <ParamField form={form} name="DISARM_DELAY" label={tr('Auto-disarm after')} />
         </div>
         {form.has('FENCE_TYPE') && (
-          <ParamBits form={form} name="FENCE_TYPE" label="Which fences"
-            bits={{ 0: 'Maximum altitude', 1: 'Circle', 2: 'Polygon', 3: 'Minimum altitude' }} />
+          <ParamBits form={form} name="FENCE_TYPE" label={tr('Which fences')}
+            bits={{ 0: tr('Maximum altitude'), 1: tr('Circle'), 2: 'Polygon', 3: tr('Minimum altitude') }} />
         )}
         {form.has('ARMING_CHECK') && (
-          <ParamBits form={form} name="ARMING_CHECK" label="Pre-arm checks"
-            hint="Bit 0 runs all of them. Clearing bits lets the aircraft arm with a known problem." />
+          <ParamBits form={form} name="ARMING_CHECK" label={tr('Pre-arm checks')}
+            hint={tr('Bit 0 runs all of them. Clearing bits lets the aircraft arm with a known problem.')} />
         )}
       </Panel>
     </>

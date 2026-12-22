@@ -11,6 +11,9 @@ import { ATTITUDE_ORDER, BY_VALUE, POSES, ROTATIONS, detectOrientation }
   from '../../../lib/rotations'
 import cfg from '../Config.module.css'
 import s from '../Sensors.module.css'
+import { tr } from '../../../i18n'
+import { trx } from '../../../i18n/rich'
+import { trb } from '../../../i18n/backend'
 
 // Accelerometer calibration.
 //
@@ -34,11 +37,14 @@ import s from '../Sensors.module.css'
 // Taken from lib/rotations.js rather than written out again here: a second
 // copy of this list is a second thing to get out of step with the firmware.
 const ORDER = ATTITUDE_ORDER
+// A rotation in words, "Roll 180° Yaw 90°", with each axis called what the rest
+// of the page calls it.
+const rotName = (r) => r?.label.replace(/None|Roll|Pitch|Yaw/g, (w) => tr(w))
 // The firmware's own list, rather than whatever the downloaded parameter
 // metadata happens to carry: the page already knows all 44 rotations, and
 // this way the control works before any metadata has been fetched.
-const ORIENT_OPTS = ROTATIONS.map((r) => ({
-  value: String(r.value), label: `${r.value}: ${r.label}`,
+const orientOptions = () => ROTATIONS.map((r) => ({
+  value: String(r.value), label: `${r.value}: ${rotName(r)}`,
 }))
 
 export default function AccelSection ({ form, telemetry, notify }) {
@@ -71,7 +77,7 @@ export default function AccelSection ({ form, telemetry, notify }) {
       else await api.calibrateAccel()
       setWatch(true)
     } catch (e) {
-      notify(`Calibration: ${e.message}`, 'error', 10000)
+      notify(tr('Calibration: {message}', { message: e.message }), 'error', 10000)
     } finally {
       setBusy(null)
     }
@@ -81,42 +87,34 @@ export default function AccelSection ({ form, telemetry, notify }) {
     const pos = ORDER.indexOf(cal?.step) + 1
     if (pos < 1) return
     try { await api.accelPosition(pos) } catch (e) {
-      notify(`Calibration: ${e.message}`, 'error', 9000)
+      notify(tr('Calibration: {message}', { message: e.message }), 'error', 9000)
     }
   }
 
   const h = history[tab] || {}
-  const why = !connected ? 'No link to the drone.'
-    : armed ? 'The drone is armed — disarm before calibrating.'
+  const why = !connected ? tr('No link to the drone.')
+    : armed ? tr('The drone is armed — disarm before calibrating.')
       : null
   const running = cal?.state === 'running'
 
   return (
     <>
-      <Panel title="Board orientation" icon="compass">
+      <Panel title={tr('Board orientation')} icon="compass">
         <p className={cfg.sectionHint}>
-          How the flight controller is mounted in the frame. Every attitude
-          the drone reports is turned by this, so a wrong value makes the
-          accelerometer calibration, the compass and the EKF wrong together —
-          and it is the one setting a finished drone gives no way to check by
-          eye.
+          {tr('How the flight controller is mounted in the frame. Every attitude the drone reports is turned by this, so a wrong value makes the accelerometer calibration, the compass and the EKF wrong together — and it is the one setting a finished drone gives no way to check by eye.')}
         </p>
         <div className={s.orientRow}>
           <ParamField form={form} name="AHRS_ORIENTATION"
-            label="Board orientation" options={ORIENT_OPTS}
-            hint="Takes effect after a reboot." />
+            label={tr('Board orientation')} options={orientOptions()}
+            hint={tr('Takes effect after a reboot.')} />
           <OrientationWizard form={form} notify={notify} history={history}
             disabled={!!why} why={why} />
         </div>
       </Panel>
 
-      <Panel title="Calibrate" icon="sliders">
+      <Panel title={tr('Calibrate')} icon="sliders">
         <p className={cfg.sectionHint}>
-          On the bench, propellers off, nothing touching the drone.
-          <b> Level</b> trims the attitude where the drone stands now — a
-          minute's work after moving the flight controller.
-          <b> Accelerometer</b> measures all three axes through six positions,
-          and is the one to run on a new build.
+          {trx("On the bench, propellers off, nothing touching the drone.<b> Level</b> trims the attitude where the drone stands now — a minute's work after moving the flight controller.<b> Accelerometer</b> measures all three axes through six positions, and is the one to run on a new build.")}
         </p>
         {why && (
           <p className={s.blocked}><Icon name="warn" size={14} />{why}</p>
@@ -124,48 +122,44 @@ export default function AccelSection ({ form, telemetry, notify }) {
         <div className={cfg.wizRow}>
           <Button icon="compass" disabled={!!why || !!busy || running}
             loading={busy === 'level'} onClick={() => start('level')}>
-            Calibrate level
+            {tr('Calibrate level')}
           </Button>
           <Button variant="primary" icon="refresh"
             disabled={!!why || !!busy || running}
             loading={busy === 'accel'} onClick={() => start('accel')}>
-            Calibrate accelerometer
+            {tr('Calibrate accelerometer')}
           </Button>
         </div>
         {cal?.kind && <CalProgress cal={cal} onConfirm={confirm} />}
       </Panel>
 
-      <Panel title="Inertial sensors" icon="speed">
+      <Panel title={tr('Inertial sensors')} icon="speed">
         <p className={cfg.sectionHint}>
-          {imuIds.length
-            ? `${imuIds.length} IMU${imuIds.length === 1 ? '' : 's'} reporting. `
-            : ''}
-          Live readings, asked for only while this page is open. On a still
-          bench the accelerometer should sit at about −9.8 m/s² on one axis
-          and near zero on the other two, and all three gyro traces should sit
-          on the line.
+          {tr('{v}Live readings, asked for only while this page is open. On a still bench the accelerometer should sit at about −9.8 m/s² on one axis and near zero on the other two, and all three gyro traces should sit on the line.', { v: imuIds.length
+            ? tr('{length} {length#IMU/IMUs} reporting. ', { length: imuIds.length })
+            : '' })}
         </p>
         {!live ? (
           <p className={s.waiting}>
             <Icon name="refresh" size={14} />
-            Asking the flight controller for live sensor readings…
+            {tr('Asking the flight controller for live sensor readings…')}
           </p>
         ) : (
           <>
-            <div className={s.tabs} role="tablist" aria-label="IMUs">
+            <div className={s.tabs} role="tablist" aria-label={tr('IMUs')}>
               {imuIds.map((i) => (
                 <button key={i} type="button" role="tab"
                   aria-selected={tab === i}
                   className={`${s.tab} ${tab === i ? s.tabOn : ''}`}
                   onClick={() => setTab(i)}>
-                  IMU {Number(i) + 1}
+                  {tr('IMU {v}', { v: Number(i) + 1 })}
                 </button>
               ))}
             </div>
             <ImuMeta form={form} index={Number(tab)} />
-            <SensorTrace label="Accelerometer" kind="acc" unit="m/s²"
+            <SensorTrace label={tr('Accelerometer')} kind="acc" unit="m/s²"
               history={h.acc || []} floor={1.5} />
-            <SensorTrace label="Gyroscope" kind="gyro" unit="rad/s"
+            <SensorTrace label={tr('Gyroscope')} kind="gyro" unit="rad/s"
               history={h.gyro || []} floor={0.12} />
           </>
         )}
@@ -204,24 +198,24 @@ function ImuMeta ({ form, index }) {
   return (
     <dl className={s.meta}>
       <div>
-        <dt>Used by the EKF</dt>
-        <dd>{use === null ? '—' : use ? 'yes' : <span className={s.off}>no</span>}</dd>
+        <dt>{tr('Used by the EKF')}</dt>
+        <dd>{use === null ? '—' : use ? tr('yes') : <span className={s.off}>{tr('no')}</span>}</dd>
       </div>
       <div>
-        <dt>Calibrated</dt>
+        <dt>{tr('Calibrated')}</dt>
         <dd>{!known ? '—' : offs.some((v) => v !== 0)
-          ? 'yes' : <span className={s.off}>not yet</span>}</dd>
+          ? tr('yes') : <span className={s.off}>{tr('not yet')}</span>}</dd>
       </div>
       <div>
-        <dt>At temperature</dt>
+        <dt>{tr('At temperature')}</dt>
         <dd>{calTemp === null || calTemp <= -300 ? '—' : `${calTemp.toFixed(0)} °C`}</dd>
       </div>
       <div>
-        <dt>Offsets</dt>
+        <dt>{tr('Offsets')}</dt>
         <dd className="mono">{known ? offs.map((v) => v.toFixed(2)).join('  ') : '—'}</dd>
       </div>
       <div>
-        <dt>Scale</dt>
+        <dt>{tr('Scale')}</dt>
         <dd className="mono">{scal.every((v) => v !== null)
           ? scal.map((v) => v.toFixed(3)).join('  ') : '—'}</dd>
       </div>
@@ -240,9 +234,9 @@ function CalProgress ({ cal, onConfirm }) {
       <div className={`${s.calBox} ${done ? s.calOk : failed ? s.calBad : ''}`}>
         <Icon name={done ? 'check' : failed ? 'warn' : 'refresh'} size={18} />
         <div>
-          <strong>{done ? 'Level calibration saved'
-            : failed ? 'Level calibration failed' : 'Levelling…'}</strong>
-          <p>{cal.message || 'Hold the drone still and level.'}</p>
+          <strong>{done ? tr('Level calibration saved')
+            : failed ? tr('Level calibration failed') : tr('Levelling…')}</strong>
+          <p>{trb(cal.message) || tr('Hold the drone still and level.')}</p>
         </div>
       </div>
     )
@@ -259,7 +253,7 @@ function CalProgress ({ cal, onConfirm }) {
           return (
             <li key={p} className={`${s.step} ${s[`step_${state}`]}`}>
               <span className={s.stepDot}>{state === 'done' ? '✓' : i + 1}</span>
-              <span>{POSE_TITLE[p]}</span>
+              <span>{tr(POSE_TITLE[p])}</span>
             </li>
           )
         })}
@@ -271,29 +265,27 @@ function CalProgress ({ cal, onConfirm }) {
           {done ? (
             <>
               <strong className={s.okText}>
-                <Icon name="check" size={16} /> Calibration saved
+                <Icon name="check" size={16} />{' '}{tr('Calibration saved')}
               </strong>
-              <p>{cal.message || 'All six positions accepted.'}</p>
+              <p>{trb(cal.message) || tr('All six positions accepted.')}</p>
             </>
           ) : failed ? (
             <>
               <strong className={s.badText}>
-                <Icon name="warn" size={16} /> Calibration failed
+                <Icon name="warn" size={16} />{' '}{tr('Calibration failed')}
               </strong>
-              <p>{cal.message || 'Start again, and keep the drone still in '
-                + 'each position until it has been accepted.'}</p>
+              <p>{trb(cal.message) || tr('Start again, and keep the drone still in each position until it has been accepted.')}</p>
             </>
           ) : (
             <>
-              <strong>{POSE_TITLE[step] || 'Waiting for the flight controller…'}</strong>
-              <p>{POSE_HOW[step] || 'The board will ask for the first position '
-                + 'in a moment.'}</p>
+              <strong>{tr(POSE_TITLE[step]) || tr('Waiting for the flight controller…')}</strong>
+              <p>{tr(POSE_HOW[step]) || tr('The board will ask for the first position in a moment.')}</p>
               <p className={s.hold}>
-                Hold it still, then confirm. Nothing is measured until you do.
+                {tr('Hold it still, then confirm. Nothing is measured until you do.')}
               </p>
               <Button variant="primary" icon="check" disabled={!step}
                 onClick={onConfirm}>
-                It is in position
+                {tr('It is in position')}
               </Button>
             </>
           )}
@@ -338,8 +330,7 @@ function OrientationWizard ({ form, notify, history, disabled, why }) {
   const apply = () => {
     if (!result?.best) return
     form.set('AHRS_ORIENTATION', String(result.best.value))
-    notify(`Board orientation staged as ${result.best.label}. Write it with `
-      + 'the bar at the bottom, then reboot.', 'ok', 10000)
+    notify(tr('Board orientation staged as {label}. Write it with the bar at the bottom, then reboot.', { label: rotName(result.best) }), 'ok', 10000)
     close()
   }
 
@@ -349,17 +340,15 @@ function OrientationWizard ({ form, notify, history, disabled, why }) {
         {/* a label of its own, as the dropdown beside it has: that is what
             puts the two controls on one line rather than a number of pixels */}
         <span className={cfg.labelRow}>
-          <span className={cfg.label}>Not sure which?</span>
+          <span className={cfg.label}>{tr('Not sure which?')}</span>
         </span>
         <Button icon="search" disabled={disabled} onClick={() => setOpen(true)}>
-          Measure it
+          {tr('Measure it')}
         </Button>
         <p className={cfg.hint}>
           {disabled
             ? why
-            : `Currently ${BY_VALUE.get(Number(current))?.label ?? current}. `
-              + 'Hold the drone in two or three attitudes and the readings '
-              + 'will say which one it is really in.'}
+            : tr('Currently {v}. Hold the drone in two or three attitudes and the readings will say which one it is really in.', { v: rotName(BY_VALUE.get(Number(current))) ?? current })}
         </p>
       </div>
     )
@@ -373,7 +362,7 @@ function OrientationWizard ({ form, notify, history, disabled, why }) {
           <li key={p.id} className={`${s.step} ${s[`step_${
             i < samples.length ? 'done' : i === at ? 'now' : 'todo'}`]}`}>
             <span className={s.stepDot}>{i < samples.length ? '✓' : i + 1}</span>
-            <span>{p.label}</span>
+            <span>{tr(p.label)}</span>
           </li>
         ))}
       </ol>
@@ -386,21 +375,21 @@ function OrientationWizard ({ form, notify, history, disabled, why }) {
               onMore={() => setResult(null)} onCancel={close} />
           ) : (
             <>
-              <strong>{pose.label}</strong>
-              <p>Hold the drone {pose.hint}, and keep it still.</p>
+              <strong>{tr(pose.label)}</strong>
+              <p>{tr('Hold the drone {hint}, and keep it still.', { hint: tr(pose.hint) })}</p>
               <p className={`${s.hold} ${steady?.still ? s.holdOk : ''}`}>
                 {!steady
-                  ? 'Waiting for readings…'
+                  ? tr('Waiting for readings…')
                   : steady.still
-                    ? 'Steady — take the reading.'
-                    : 'Still moving. Rest it on the bench if you can.'}
+                    ? tr('Steady — take the reading.')
+                    : tr('Still moving. Rest it on the bench if you can.')}
               </p>
               <div className={cfg.wizRow}>
                 <Button variant="primary" icon="check" disabled={!steady?.still}
                   onClick={take}>
-                  Take reading {samples.length + 1} of {POSES.length}
+                  {tr('Take reading {v} of {length}', { v: samples.length + 1, length: POSES.length })}
                 </Button>
-                <Button icon="x" onClick={close}>Cancel</Button>
+                <Button icon="x" onClick={close}>{tr('Cancel')}</Button>
               </div>
             </>
           )}
@@ -416,12 +405,12 @@ function OrientationResult ({ result, current, onApply, onMore, canRefine,
     return (
       <>
         <strong className={s.badText}>
-          <Icon name="warn" size={16} /> No orientation fits
+          <Icon name="warn" size={16} />{' '}{tr('No orientation fits')}
         </strong>
-        <p>{result?.why}</p>
+        <p>{tr(result?.why)}</p>
         <div className={cfg.wizRow}>
-          {canRefine && <Button icon="plus" onClick={onMore}>Another attitude</Button>}
-          <Button icon="x" onClick={onCancel}>Close</Button>
+          {canRefine && <Button icon="plus" onClick={onMore}>{tr('Another attitude')}</Button>}
+          <Button icon="x" onClick={onCancel}>{tr('Close')}</Button>
         </div>
       </>
     )
@@ -430,31 +419,28 @@ function OrientationResult ({ result, current, onApply, onMore, canRefine,
   return (
     <>
       <strong className={same ? s.okText : ''}>
-        {same ? <><Icon name="check" size={16} /> Already correct</> : 'Measured'}
+        {same ? <><Icon name="check" size={16} />{' '}{tr('Already correct')}</> : tr('Measured')}
       </strong>
-      <p className={s.bigAnswer}>{result.best.label}</p>
+      <p className={s.bigAnswer}>{rotName(result.best)}</p>
       <p>
-        {same
-          ? 'The readings match AHRS_ORIENTATION as it is set — nothing to change.'
-          : `AHRS_ORIENTATION says ${BY_VALUE.get(Number(current))?.label}; `
-            + 'the readings say otherwise.'}
-        {' '}Fits to within {result.fit.toFixed(1)}°.
+        {tr('{v} Fits to within {v2}°.', { v: same
+          ? tr('The readings match AHRS_ORIENTATION as it is set — nothing to change.')
+          : tr('AHRS_ORIENTATION says {v}; the readings say otherwise.', { v: rotName(BY_VALUE.get(Number(current))) }), v2: result.fit.toFixed(1) })}
       </p>
       {result.also?.length > 0 && (
         <p className={cfg.hint}>
-          {result.also.map((r) => r.label).join(' and ')}
-          {result.also.length === 1 ? ' measures' : ' measure'} the same: other
-          names for this rotation, or a tilt too small to tell apart by hand.
+          {tr('{names} {n#measures/measure} the same: other names for this rotation, or a tilt too small to tell apart by hand.',
+            { names: result.also.map(rotName).join(tr(' and ')), n: result.also.length })}
         </p>
       )}
       <div className={cfg.wizRow}>
         {!same && (
           <Button variant="primary" icon="check" onClick={onApply}>
-            Use {result.best.label}
+            {tr('Use {label}', { label: rotName(result.best) })}
           </Button>
         )}
-        {canRefine && <Button icon="plus" onClick={onMore}>Another attitude</Button>}
-        <Button icon="x" onClick={onCancel}>{same ? 'Close' : 'Leave it'}</Button>
+        {canRefine && <Button icon="plus" onClick={onMore}>{tr('Another attitude')}</Button>}
+        <Button icon="x" onClick={onCancel}>{same ? tr('Close') : tr('Leave it')}</Button>
       </div>
     </>
   )

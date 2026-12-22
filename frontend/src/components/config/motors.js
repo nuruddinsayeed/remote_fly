@@ -38,6 +38,9 @@ export function currentOutputs(form, max = MAX_OUTPUTS) {
  *
  * Doing that for every motor rewrites the mapping to match the wiring,
  * without anyone tracing a single wire.
+ *
+ * `problems` holds the texts for tr(), as [text, vars]: this file stays free
+ * of the interface, so testtools/ can load it in plain Node.
  */
 export function mappingFromRun(layout, outputs, observations) {
   const motorOfOrder = new Map((layout || []).map((m) => [m.order, m.m]))
@@ -48,11 +51,11 @@ export function mappingFromRun(layout, outputs, observations) {
     const spun = motorOfOrder.get(Number(seq))
     const out = outputs.get(spun)
     if (!spun || !out || !clicked) {
-      problems.push(`step ${seq} could not be used`)
+      problems.push(['step {seq} could not be used', { seq }])
       continue
     }
     if (used.has(clicked)) {
-      problems.push(`motor ${clicked} was picked twice`)
+      problems.push(['motor {clicked} was picked twice', { clicked }])
       continue
     }
     used.set(clicked, out)
@@ -62,7 +65,7 @@ export function mappingFromRun(layout, outputs, observations) {
   // claiming the same motor and one claiming none.
   const want = (layout || []).map((m) => m.m)
   const missing = want.filter((m) => !used.has(m))
-  if (missing.length) problems.push(`no output found for motor ${missing.join(', ')}`)
+  if (missing.length) problems.push(['no output found for motor {v}', { v: missing.join(', ') }])
   return { changes, problems, complete: problems.length === 0 }
 }
 

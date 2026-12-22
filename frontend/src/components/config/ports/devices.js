@@ -4,6 +4,7 @@
 // No React in here. Everything takes `form` (useParamForm), reads the staged
 // values through it, and returns a list of parameter changes for the page to
 // stage. Nothing in this file writes to the drone.
+import { tr } from '../../../i18n'
 
 // ── protocols and speeds ────────────────────────────────────────────────────
 
@@ -23,7 +24,7 @@ export const PROTOCOL_NAMES = {
   44: 'IRC Tramp', 45: 'DDS XRCE', 46: 'IMU data', 48: 'PPP',
   49: 'i-BUS telemetry', 50: 'IOMCU',
 }
-export const protocolName = (p) => PROTOCOL_NAMES[p] || `Protocol ${p}`
+export const protocolName = (p) => tr(PROTOCOL_NAMES[p]) || tr('Protocol {p}', { p })
 
 // SERIALn_BAUD is a short code, not the speed divided by a thousand: 57 is
 // 57600 and 1 is 1200. The codes the firmware does not list are thousands.
@@ -47,9 +48,9 @@ export function baudOptions (also) {
 export function protocolOptions (also) {
   const known = Object.entries(PROTOCOL_NAMES)
     .map(([v, l]) => [Number(v), l])
-  if (also != null && !(String(also) in PROTOCOL_NAMES)) known.push([also, 'unknown'])
+  if (also != null && !(String(also) in PROTOCOL_NAMES)) known.push([also, tr('unknown')])
   return known.sort((a, b) => a[0] - b[0])
-    .map(([v, l]) => ({ value: String(v), label: `${v}: ${l}` }))
+    .map(([v, l]) => ({ value: String(v), label: `${v}: ${tr(l)}` }))
 }
 
 // ── ports and MAVLink channels ──────────────────────────────────────────────
@@ -208,7 +209,7 @@ export function deviceOn (form, n, mavOptions, chosen) {
     form.changed(`SERIAL${n}_PROTOCOL`) || form.changed(`SERIAL${n}_BAUD`) }
   const as = (id, sure = true) => {
     const d = BY_ID.get(id)
-    return { ...on, id, sure, name: d.name, art: d.art }
+    return { ...on, id, sure, name: tr(d.name), art: d.art }
   }
   const other = (name, art = 'sensor') => ({ ...on, name, art })
 
@@ -218,7 +219,7 @@ export function deviceOn (form, n, mavOptions, chosen) {
 
   if (IS_MAV(protocol)) {
     const id = mavDevice(form, n, mavOptions)
-    return id ? as(id, false) : { ...other('MAVLink device'), sure: false }
+    return id ? as(id, false) : { ...other(tr('MAVLink device')), sure: false }
   }
   switch (protocol) {
     case 5: return as('gps')
@@ -226,12 +227,12 @@ export function deviceOn (form, n, mavOptions, chosen) {
     case 18: return as('flow')
     case 42: return as('djivtx')
     case 44: return as('tramp')
-    case 23: return other('RC receiver', 'receiver')
+    case 23: return other(tr('RC receiver'), 'receiver')
     case 29: case 37: return other(`${protocolName(protocol)}${protocol === 37 ? ' VTX' : ''}`, 'vtx')
     case 33: return other('DJI FPV', 'digital')
     case 32: {
       const id = sensorFor(form, 32)
-      return id ? as(id, false) : other('MSP device')
+      return id ? as(id, false) : other(tr('MSP device'))
     }
     default: return other(protocolName(protocol))
   }
@@ -356,27 +357,25 @@ export function notesFor (form, n, { id, protocol }) {
   if (id === 'elrs' && protocol === 23) {
     const twin = portsOf(form).find((p) => p !== n && protocolOf(form, p) === 23)
     if (twin) {
-      note(`SERIAL${twin} is RCIN already, and the firmware accepts only one. `
-        + `Remove the device on SERIAL${twin}, or this receiver is ignored.`)
+      note(tr('SERIAL{twin} is RCIN already, and the firmware accepts only one. Remove the device on SERIAL{twin}, or this receiver is ignored.', { twin }))
     }
-    note('The firmware sets the speed itself for CRSF, whatever the baud rate says.')
+    note(tr('The firmware sets the speed itself for CRSF, whatever the baud rate says.'))
   }
   if (id === 'elrs' && protocol === 2) {
-    note('The receiver and the transmitter have to be set to MAVLink as well, '
-      + 'in the ExpressLRS Lua script.')
+    note(tr('The receiver and the transmitter have to be set to MAVLink as well, in the ExpressLRS Lua script.'))
   }
   if (id === 'tramp') {
     if (form.has('VTX_ENABLE') && form.value('VTX_ENABLE', 0) !== 1) {
-      note('VTX_ENABLE is 0, so the flight controller does not talk to the VTX.',
+      note(tr('VTX_ENABLE is 0, so the flight controller does not talk to the VTX.'),
         { VTX_ENABLE: 1 })
     }
-    note('The firmware always talks to Tramp at 9600, whatever the baud rate says.')
+    note(tr('The firmware always talks to Tramp at 9600, whatever the baud rate says.'))
   }
   if (id === 'djivtx' && form.value('OSD_TYPE', 0) !== 5 && form.value('OSD_TYPE2', 0) !== 5) {
     // the second slot when the first is busy drawing on an analogue camera
     const slot = form.value('OSD_TYPE', 0) > 0 && form.has('OSD_TYPE2')
       ? 'OSD_TYPE2' : 'OSD_TYPE'
-    note('No OSD is set to DisplayPort, so the goggles show no flight data.',
+    note(tr('No OSD is set to DisplayPort, so the goggles show no flight data.'),
       { [slot]: 5 })
   }
   if (d.flow) {
@@ -386,9 +385,8 @@ export function notesFor (form, n, { id, protocol }) {
     // the sensor says which one it is
     if (type != null && (need ? type !== need : type !== 4 && type !== 8)) {
       note(need
-        ? `FLOW_TYPE is ${type}. It has to be ${need} for a flow sensor on ${protocolName(protocol)}.`
-        : `FLOW_TYPE is ${type}. On this protocol it has to be 4 (CXOF) or 8 (UPFLOW), `
-          + 'whichever the sensor is. Set it in Params.',
+        ? tr('FLOW_TYPE is {type}. It has to be {need} for a flow sensor on {v}.', { type, need, v: protocolName(protocol) })
+        : tr('FLOW_TYPE is {type}. On this protocol it has to be 4 (CXOF) or 8 (UPFLOW), whichever the sensor is. Set it in Params.', { type }),
       need ? { FLOW_TYPE: need } : null)
     }
   }
@@ -397,27 +395,25 @@ export function notesFor (form, n, { id, protocol }) {
     const need = RANGE_DRIVER[protocol]
     if (need ? !types.includes(need) : !types.some((t) => t !== 10 && t !== 32)) {
       note(need
-        ? `No rangefinder has type ${need}, which is the one for ${protocolName(protocol)}.`
-        : 'RNGFND1_TYPE has to match the sensor (20 for a TFmini, for example). '
-          + 'Set it in Params.',
+        ? tr('No rangefinder has type {need}, which is the one for {v}.', { need, v: protocolName(protocol) })
+        : tr('RNGFND1_TYPE has to match the sensor (20 for a TFmini, for example). Set it in Params.'),
       need && !types.length ? { RNGFND1_TYPE: need } : null)
     }
   }
   if (id === 'gps') {
     const twin = portsOf(form).filter((p) => p !== n && protocolOf(form, p) === 5)
     if (!twin.length && form.value('GPS1_TYPE', 1) === 0) {
-      note('GPS1_TYPE is 0, so the GPS is not read.', { GPS1_TYPE: 1 })
+      note(tr('GPS1_TYPE is 0, so the GPS is not read.'), { GPS1_TYPE: 1 })
     } else if (twin.length && form.value('GPS2_TYPE', 1) === 0) {
-      note(`SERIAL${twin[0]} is a GPS already, and GPS2_TYPE is 0, so only one of them is read.`,
+      note(tr('SERIAL{v} is a GPS already, and GPS2_TYPE is 0, so only one of them is read.', { v: twin[0] }),
         { GPS2_TYPE: 1 })
     }
   }
   if (id === 'vio') {
     if (!form.has('VISO_TYPE')) {
-      note('There is no VISO_TYPE on this drone: its firmware was built without '
-        + 'external vision, so positions sent to this port are ignored.')
+      note(tr('There is no VISO_TYPE on this drone: its firmware was built without external vision, so positions sent to this port are ignored.'))
     } else if (form.value('VISO_TYPE', 0) !== 1) {
-      note('VISO_TYPE has to be 1 (MAVLink) before external vision is used.',
+      note(tr('VISO_TYPE has to be 1 (MAVLink) before external vision is used.'),
         { VISO_TYPE: 1 })
     }
   }

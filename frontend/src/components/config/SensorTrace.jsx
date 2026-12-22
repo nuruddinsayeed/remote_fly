@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import styles from './Sensors.module.css'
+import { lang, tr } from '../../i18n'
 
 // A scrolling three-axis trace: accelerometer, gyroscope or magnetometer.
 //
@@ -92,9 +93,9 @@ export default function SensorTrace ({ history, kind, unit, floor,
     } else {
       g.fillStyle = dim
       g.textAlign = 'center'
-      g.fillText('waiting for readings…', padL + plotW / 2, padY + plotH / 2)
+      g.fillText(tr('waiting for readings…'), padL + plotW / 2, padY + plotH / 2)
     }
-  }, [history, floor, centre])
+  }, [history, floor, centre, lang()])
 
   const digits = useMemo(() => (kind === 'gyro' ? 3 : 2), [kind])
 
@@ -114,7 +115,7 @@ export default function SensorTrace ({ history, kind, unit, floor,
         </span>
       </div>
       <canvas ref={ref} style={{ height }} className={styles.traceCanvas}
-        aria-label={`${label} trace`} role="img" />
+        aria-label={tr('{label} trace', { label })} role="img" />
     </div>
   )
 }

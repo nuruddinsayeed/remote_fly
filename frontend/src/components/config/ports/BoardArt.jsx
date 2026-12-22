@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { tr } from '../../../i18n'
 import styles from './Ports.module.css'
 
 // The flight controller, drawn from above with a little depth: a board with an
@@ -165,7 +166,7 @@ export default function BoardArt ({ box, chip, sockets, holes, name }) {
 
       {!chip.hidden && (
         <ChipBlock cx={chip.cx} cy={chip.cy} size={chip.size}
-          lines={name ? [name, 'flight controller'] : ['Flight', 'controller']} />
+          lines={name ? [name, tr('flight controller')] : [tr('Flight|chip'), 'controller']} />
       )}
 
       {/* the small parts: gyro, barometer, crystal, capacitors, lights */}

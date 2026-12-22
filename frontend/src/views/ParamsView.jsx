@@ -11,7 +11,8 @@ import StaleBanner from '../components/params/StaleBanner'
 import { badEdits, fmtValue, stagedChanges } from '../components/params/paramlib'
 import { MISSION_ACTIVE } from '../lib/status'
 import styles from './Views.module.css'
-import { tr } from '../i18n'
+import { lang, tr } from '../i18n'
+import { trParam } from '../i18n/params'
 
 const CHANGED = '\u0000changed'
 
@@ -117,12 +118,12 @@ export default function ParamsView() {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     if (terms.length) {
       out = out.filter((p) => {
-        const hay = `${p.name} ${p.group} ${p.desc || ''}`.toLowerCase()
+        const hay = `${p.name} ${p.group} ${p.desc || ''} ${trParam(p.group)} ${trParam(p.desc) || ''}`.toLowerCase()
         return terms.every((t) => hay.includes(t))
       })
     }
     return out
-  }, [params, group, query, attention])
+  }, [params, group, query, attention, lang()])
 
   const read = async () => {
     try { await api.readParams() } catch (e) { notify(e.message, 'error', 9000) }

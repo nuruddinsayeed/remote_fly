@@ -11,6 +11,7 @@ const ok = (c, what, d = '') => {
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1680, height: 1080 }, deviceScaleFactor: 2 })
+  await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   const errs = []
   page.on('pageerror', (e) => errs.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })
@@ -159,6 +160,7 @@ const ok = (c, what, d = '') => {
 
   // narrow
   const phone = await browser.newPage({ viewport: { width: 414, height: 900 }, deviceScaleFactor: 2 })
+  await phone.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   await phone.goto(`${B}/#config`, { waitUntil: 'networkidle' })
   await phone.waitForTimeout(1500)
   await phone.screenshot({ path: `${OUT}/29-config-phone.png` })

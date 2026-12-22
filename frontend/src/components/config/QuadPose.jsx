@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { ATTITUDES, fromEuler, mul } from '../../lib/rotations'
 import styles from './QuadPose.module.css'
+import { tr } from '../../i18n'
 
 // A 3.5" FPV quad, drawn here, in each of the attitudes an accelerometer
 // calibration asks for.
@@ -271,7 +272,7 @@ export default function QuadPose ({ pose, size = 180, dim = false,
     <figure className={`${styles.wrap} ${dim ? styles.dim : ''}`}
       style={{ '--qp-size': `${size}px` }}>
       <svg viewBox={`0 0 ${VB} ${VB}`} className={styles.svg}
-        role="img" aria-label={POSE_TITLE[pose] || pose}>
+        role="img" aria-label={tr(POSE_TITLE[pose]) || pose}>
         <defs>
           <clipPath id={`qp-floor-${pose}`}><path d={path(floor)} /></clipPath>
         </defs>
@@ -290,7 +291,7 @@ export default function QuadPose ({ pose, size = 180, dim = false,
             : <path key={i} className={styles[part.cls]} d={path(part.screen)} />
         ))}
       </svg>
-      {label && <figcaption>{POSE_TITLE[pose] || pose}</figcaption>}
+      {label && <figcaption>{tr(POSE_TITLE[pose]) || pose}</figcaption>}
     </figure>
   )
 }

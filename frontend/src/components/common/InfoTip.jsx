@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import styles from './InfoTip.module.css'
 import { tr } from '../../i18n'
@@ -8,9 +8,18 @@ import { tr } from '../../i18n'
 export default function InfoTip({ children, label }) {
   const [hover, setHover] = useState(false)
   const [pinned, setPinned] = useState(false)
+  const [shift, setShift] = useState(0)
   const ref = useRef(null)
+  const pop = useRef(null)
   const id = useId()
   const open = hover || pinned
+
+  // a long label puts the (i) far to the right: move the tip back on screen
+  useLayoutEffect(() => {
+    if (!open) return
+    const over = pop.current.getBoundingClientRect().right - shift + 8 - document.documentElement.clientWidth
+    setShift(over > 0 ? -Math.ceil(over) : 0)
+  }, [open])
 
   useEffect(() => {
     if (!pinned) return undefined
@@ -30,7 +39,8 @@ export default function InfoTip({ children, label }) {
         onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
         <Icon name="info" size={14} strokeWidth={2} />
       </button>
-      {open && <span id={id} role="tooltip" className={styles.pop}>{children}</span>}
+      {open && <span ref={pop} id={id} role="tooltip" className={styles.pop}
+        style={{ '--shift': `${shift}px` }}>{children}</span>}
     </span>
   )
 }

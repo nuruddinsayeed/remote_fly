@@ -5,6 +5,8 @@ import Panel from '../../common/Panel'
 import StatusPill from '../../common/StatusPill'
 import ParamField from '../ParamField'
 import styles from '../Config.module.css'
+import { tr } from '../../../i18n'
+import { trx } from '../../../i18n/rich'
 
 const MODES = [
   [0, 'STABILIZE'], [1, 'ACRO'], [2, 'ALT_HOLD'], [3, 'AUTO'], [4, 'GUIDED'],
@@ -39,19 +41,18 @@ export default function RcSection({ form, telemetry }) {
 
   return (
     <>
-      <Panel title="RC channels" icon="radio"
+      <Panel title={tr('RC channels')} icon="radio"
         actions={
           <>
             {rc.rssi != null && <StatusPill tone="live" label="RSSI" value={`${rc.rssi}%`} />}
-            <StatusPill tone={fresh ? 'ok' : 'idle'} label="Input"
-              value={fresh ? 'LIVE' : 'NO DATA'} pulse={fresh} />
+            <StatusPill tone={fresh ? 'ok' : 'idle'} label={tr('Input')}
+              value={fresh ? tr('LIVE') : tr('NO DATA')} pulse={fresh} />
           </>
         }>
         {!fresh && (
           <p className={styles.note}>
             <Icon name="warn" size={14} />
-            No RC input. The transmitter has to be on and bound, and the
-            flight controller has to be sending RC_CHANNELS.
+            {tr('No RC input. The transmitter has to be on and bound, and the flight controller has to be sending RC_CHANNELS.')}
           </p>
         )}
         <div className={styles.rcGrid}>
@@ -60,7 +61,7 @@ export default function RcSection({ form, telemetry }) {
             const pct = Math.max(0, Math.min(100, (v - 988) / (2012 - 988) * 100))
             return (
               <div key={n} className={styles.rcRow}>
-                <span className={styles.rcName}>{NAMED[n] || `CH${n}`}</span>
+                <span className={styles.rcName}>{NAMED[n] ? tr(NAMED[n]) : `CH${n}`}</span>
                 <span className={styles.rcBar}><span style={{ width: `${pct}%` }} /></span>
                 <span className={`${styles.rcVal} mono`}>{v || '—'}</span>
               </div>
@@ -69,18 +70,18 @@ export default function RcSection({ form, telemetry }) {
         </div>
       </Panel>
 
-      <Panel title="Flight modes" icon="mission"
+      <Panel title={tr('Flight modes')} icon="mission"
         actions={<span className={`${styles.pname} mono`}>FLTMODE1-6, FLTMODE_CH</span>}>
         <div className={styles.grid}>
-          <ParamField form={form} name="FLTMODE_CH" label="Mode channel"
-            options={[5, 6, 7, 8].map((n) => ({ value: String(n), label: `Channel ${n}` }))}
-            hint={modePwm ? `now reading ${modePwm}` : undefined} />
+          <ParamField form={form} name="FLTMODE_CH" label={tr('Mode channel')}
+            options={[5, 6, 7, 8].map((n) => ({ value: String(n), label: tr('Channel {n}', { n }) }))}
+            hint={modePwm ? tr('now reading {modePwm}', { modePwm }) : undefined} />
         </div>
         <div className={styles.modeGrid}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className={`${styles.modeCard} ${activeSlot === i - 1 ? styles.modeOn : ''}`}>
               <span className={styles.modeHead}>
-                <span>Mode {i}</span><span className={`${styles.muted} mono`}>{BANDS[i - 1]}</span>
+                <span>{tr('Mode {i}', { i })}</span><span className={`${styles.muted} mono`}>{BANDS[i - 1]}</span>
               </span>
               <ParamField form={form} name={`FLTMODE${i}`} label=" " options={MODES} />
             </div>
@@ -88,12 +89,10 @@ export default function RcSection({ form, telemetry }) {
         </div>
       </Panel>
 
-      <Panel title="Channel functions" icon="setup"
+      <Panel title={tr('Channel functions')} icon="setup"
         actions={<span className={`${styles.pname} mono`}>RCn_OPTION</span>}>
         <p className={styles.sectionHint}>
-          What each auxiliary switch does. The full option list comes from the
-          firmware's own parameter definitions — press <em>Get descriptions</em>
-          on the Params tab if these are plain numbers.
+          {trx("What each auxiliary switch does. The full option list comes from the firmware's own parameter definitions — press <em>Get descriptions</em> on the Params tab if these are plain numbers.")}
         </p>
         <div className={styles.grid}>
           {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => (

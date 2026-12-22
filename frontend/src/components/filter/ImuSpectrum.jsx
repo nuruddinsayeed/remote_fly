@@ -3,6 +3,8 @@ import Panel from '../common/Panel'
 import { chainGain, toDb } from '../../lib/dsp'
 import { axes, band, css, fit, marker, series } from './plot'
 import styles from './Filter.module.css'
+import { lang, tr } from '../../i18n'
+import { trx } from '../../i18n/rich'
 
 const AXES = ['x', 'y', 'z']
 // The three traces are data, so they take the chart's own series tokens
@@ -102,8 +104,8 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
 
     const b = axes(ctx, w, h, {
       el, xMin, xMax, yMin: lo, yMax: hi, xLog: logX,
-      xLabel: rpm ? 'Frequency (RPM)' : 'Frequency (Hz)',
-      yLabel: db ? 'Amplitude (dB)' : 'Amplitude',
+      xLabel: rpm ? tr('Frequency (RPM)') : tr('Frequency (Hz)'),
+      yLabel: db ? tr('Amplitude (dB)') : tr('Amplitude'),
     })
     box.current = b
 
@@ -153,7 +155,7 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
         ctx.restore()
       }
     }
-  }, [spectra, traces, db, logX, rpm, model, hover, bands])
+  }, [spectra, traces, db, logX, rpm, model, hover, bands, lang()])
 
   // what sits under the cursor, in the units on screen
   const readout = useMemo(() => {
@@ -187,10 +189,10 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
     }
     const near = [...groups.values()].map((x) => (
       x.count > 1
-        ? `Notch ${x.n} harmonic ${x.h} — ${x.count} sources, ${x.lo.toFixed(0)}–${x.hi.toFixed(0)} Hz`
-        : `Notch ${x.n} harmonic ${x.h} @ ${x.lo.toFixed(1)} Hz`))
+        ? tr('Notch {n} harmonic {h} — {count} sources, {v}–{v2} Hz', { n: x.n, h: x.h, count: x.count, v: x.lo.toFixed(0), v2: x.hi.toFixed(0) })
+        : tr('Notch {n} harmonic {h} @ {v} Hz', { n: x.n, h: x.h, v: x.lo.toFixed(1) })))
     return { hz: spectra.freq[i], rpm: spectra.freq[i] * 60, rows, near }
-  }, [hover, spectra, traces, rpm, model])
+  }, [hover, spectra, traces, rpm, model, lang()])
 
   const toggle = (set, ax) =>
     setShow((s) => ({ ...s, [set]: { ...s[set], [ax]: !s[set][ax] } }))
@@ -218,10 +220,9 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
   }
 
   return (
-    <Panel title="IMU spectrum" icon="bolt"
+    <Panel title={tr('IMU spectrum')} icon="bolt"
       actions={<span className={styles.muted}>
-        {spectra?.pre?.x?.windows || 0} windows averaged
-        {spectra?.resolution ? ` · ${spectra.resolution.toFixed(2)} Hz per bin` : ''}
+        {tr('{v} windows averaged{v2}', { v: spectra?.pre?.x?.windows || 0, v2: spectra?.resolution ? tr(' · {v} Hz per bin', { v: spectra.resolution.toFixed(2) }) : '' })}
       </span>}>
       <div className={styles.setGrid}>
         {SETS.map(([set, label, colour]) => {
@@ -232,7 +233,7 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
             <div key={set} className={`${styles.setBox} ${off || estOff ? styles.setOff : ''}`}>
               <button type="button" className={styles.setName}
                 style={{ color: `var(${colour})` }} disabled={off || estOff}
-                onClick={() => setAll(set, on === 0)}>{label}</button>
+                onClick={() => setAll(set, on === 0)}>{tr(label)}</button>
               <div className={styles.axRow}>
                 {AXES.map((ax) => (
                   <label key={ax} className={styles.axBox}>
@@ -243,9 +244,9 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
                 ))}
               </div>
               {off && <small className={styles.muted}>
-                not in this log — set INS_LOG_BAT_OPT to 4 to record it
+                {tr('not in this log — set INS_LOG_BAT_OPT to 4 to record it')}
               </small>}
-              {estOff && <small className={styles.muted}>needs a filter configuration</small>}
+              {estOff && <small className={styles.muted}>{tr('needs a filter configuration')}</small>}
             </div>
           )
         })}
@@ -258,12 +259,12 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
           <div className={styles.tip} style={tipAt(hover, canvas.current)}>
             <strong className="mono">
               {readout.hz.toFixed(1)} Hz
-              <span className={styles.tipAlt}> · {Math.round(readout.rpm)} RPM</span>
+              <span className={styles.tipAlt}>{' '}{tr('· {v} RPM', { v: Math.round(readout.rpm) })}</span>
             </strong>
             {readout.rows.map((r) => (
               <span key={r.key} className={styles.tipRow}>
                 <i style={{ background: r.colour }} />
-                {LABEL[r.set]} {r.ax}
+                {tr(LABEL[r.set])} {r.ax}
                 <b className="mono">{r.db.toFixed(1)} dB</b>
               </span>
             ))}
@@ -279,20 +280,18 @@ export default function ImuSpectrum ({ log, gyro, spectra, model, centres }) {
           <input type="checkbox" checked={db} onChange={(e) => setDb(e.target.checked)} /> dB
         </label>
         <label className={styles.inline}>
-          <input type="checkbox" checked={logX} onChange={(e) => setLogX(e.target.checked)} /> log frequency
+          <input type="checkbox" checked={logX} onChange={(e) => setLogX(e.target.checked)} />{' '}{tr('log frequency')}
         </label>
         <label className={styles.inline}>
-          <input type="checkbox" checked={rpm} onChange={(e) => setRpm(e.target.checked)} /> show RPM
+          <input type="checkbox" checked={rpm} onChange={(e) => setRpm(e.target.checked)} />{' '}{tr('show RPM')}
         </label>
         <label className={styles.inline}>
-          <input type="checkbox" checked={bands} onChange={(e) => setBands(e.target.checked)} /> notch bands
+          <input type="checkbox" checked={bands} onChange={(e) => setBands(e.target.checked)} />{' '}{tr('notch bands')}
         </label>
       </div>
       {!hasPost && (
         <p className={styles.note}>
-          This log has no post-filter data, so only the pre-filter trace and
-          the estimate are available. <span className="mono">INS_LOG_BAT_OPT</span> = 4
-          records both on the next flight.
+          {trx('This log has no post-filter data, so only the pre-filter trace and the estimate are available. <mono>INS_LOG_BAT_OPT</mono> = 4 records both on the next flight.')}
         </p>
       )}
     </Panel>

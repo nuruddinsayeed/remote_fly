@@ -15,6 +15,7 @@ const ok = (c, what, d = '') => {
   const page = await browser.newPage({
     viewport: { width: 1680, height: 1180 }, deviceScaleFactor: 2,
   })
+  await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   const errs = []
   page.on('pageerror', (e) => errs.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })

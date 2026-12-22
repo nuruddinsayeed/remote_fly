@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { useDrone } from '../../context/DroneContext'
+import { tr } from '../../i18n'
 
 // The live IMU and compass readings, and the history behind the traces.
 //
@@ -27,7 +28,7 @@ export function useSensors (active, hz = 10) {
     if (!active) return undefined
     let gone = false
     api.sensorStream(true, hz).catch((e) => {
-      if (!gone) notify(`Sensor readings: ${e.message}`, 'warn', 7000)
+      if (!gone) notify(tr('Sensor readings: {message}', { message: e.message }), 'warn', 7000)
     })
     return () => {
       gone = true

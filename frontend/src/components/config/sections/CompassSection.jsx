@@ -8,6 +8,8 @@ import SensorTrace from '../SensorTrace'
 import { useCalibration, useSensors } from '../useSensors'
 import cfg from '../Config.module.css'
 import s from '../Sensors.module.css'
+import { tr } from '../../../i18n'
+import { trb } from '../../../i18n/backend'
 
 // Compass calibration.
 //
@@ -57,7 +59,7 @@ export default function CompassSection ({ form, telemetry, notify }) {
       await api.calibrateCompass({})
       setWatch(true)
     } catch (e) {
-      notify(`Compass calibration: ${e.message}`, 'error', 10000)
+      notify(tr('Compass calibration: {message}', { message: e.message }), 'error', 10000)
     } finally { setBusy(false) }
   }
   const stop = async () => {
@@ -68,24 +70,20 @@ export default function CompassSection ({ form, telemetry, notify }) {
   const accept = async () => {
     try {
       await api.acceptCompassCal()
-      notify('Offsets saved. Reboot the flight controller to use them.', 'ok', 10000)
+      notify(tr('Offsets saved. Reboot the flight controller to use them.'), 'ok', 10000)
     } catch (e) { notify(e.message, 'error', 8000) }
   }
 
   const h = history[tab] || {}
-  const why = !connected ? 'No link to the drone.'
-    : armed ? 'The drone is armed — disarm before calibrating.'
+  const why = !connected ? tr('No link to the drone.')
+    : armed ? tr('The drone is armed — disarm before calibrating.')
       : null
 
   return (
     <>
-      <Panel title="Calibrate compasses" icon="compass">
+      <Panel title={tr('Calibrate compasses')} icon="compass">
         <p className={cfg.sectionHint}>
-          Turn the drone through as much of a sphere as you can manage while
-          this runs: a full circle held level, then nose down, then on one
-          side, then upside down. Keep it clear of steel benches, speakers,
-          phones and the battery lead — the board is measuring the whole
-          magnetic field it sits in, wiring included.
+          {tr('Turn the drone through as much of a sphere as you can manage while this runs: a full circle held level, then nose down, then on one side, then upside down. Keep it clear of steel benches, speakers, phones and the battery lead — the board is measuring the whole magnetic field it sits in, wiring included.')}
         </p>
         {why && <p className={s.blocked}><Icon name="warn" size={14} />{why}</p>}
 
@@ -93,15 +91,15 @@ export default function CompassSection ({ form, telemetry, notify }) {
           {!running ? (
             <Button variant="primary" icon="refresh" disabled={!!why || busy}
               loading={busy} onClick={start}>
-              Start compass calibration
+              {tr('Start compass calibration')}
             </Button>
           ) : (
             <Button variant="danger" icon="stop" onClick={stop}>
-              Stop
+              {tr('Stop')}
             </Button>
           )}
           {cal?.kind === 'compass' && cal.state === 'done' && (
-            <Button icon="save" onClick={accept}>Save the offsets</Button>
+            <Button icon="save" onClick={accept}>{tr('Save the offsets')}</Button>
           )}
         </div>
 
@@ -110,51 +108,47 @@ export default function CompassSection ({ form, telemetry, notify }) {
         )}
       </Panel>
 
-      <Panel title="Compasses" icon="compass">
+      <Panel title={tr('Compasses')} icon="compass">
         <p className={cfg.sectionHint}>
-          {magIds.length
-            ? `${magIds.length} compass${magIds.length === 1 ? '' : 'es'} reporting. `
-            : ''}
-          Live field readings, asked for only while this page is open. Turning
-          the drone should move all three traces smoothly; a step or a spike
-          that happens when something near the drone is switched on is
-          interference, and no calibration will fix it.
+          {tr('{v}Live field readings, asked for only while this page is open. Turning the drone should move all three traces smoothly; a step or a spike that happens when something near the drone is switched on is interference, and no calibration will fix it.', { v: magIds.length
+            ? tr('{length} {length#compass/compasses} reporting. ', { length: magIds.length })
+            : '' })}
         </p>
         {!live ? (
           <p className={s.waiting}>
             <Icon name="refresh" size={14} />
-            Asking the flight controller for live compass readings…
+            {tr('Asking the flight controller for live compass readings…')}
           </p>
         ) : (
           <>
-            <div className={s.tabs} role="tablist" aria-label="Compasses">
+            <div className={s.tabs} role="tablist" aria-label={tr('Compasses')}>
               {magIds.map((i) => (
                 <button key={i} type="button" role="tab"
                   aria-selected={tab === i}
                   className={`${s.tab} ${tab === i ? s.tabOn : ''}`}
                   onClick={() => setTab(i)}>
-                  Compass {Number(i) + 1}
+                  {tr('Compass {v}', { v: Number(i) + 1 })}
                 </button>
               ))}
             </div>
             <MagMeta form={form} index={Number(tab)} history={h.mag || []} />
-            <SensorTrace label="Magnetic field" kind="mag" unit="mGauss"
+            <SensorTrace label={tr('Magnetic field')} kind="mag" unit="mGauss"
               history={h.mag || []} floor={200} />
           </>
         )}
       </Panel>
 
-      <Panel title="Compass settings" icon="sliders">
+      <Panel title={tr('Compass settings')} icon="sliders">
         <div className={cfg.grid}>
-          <ParamField form={form} name="COMPASS_USE" label="Use compass 1" />
-          <ParamField form={form} name="COMPASS_USE2" label="Use compass 2" />
-          <ParamField form={form} name="COMPASS_USE3" label="Use compass 3" />
+          <ParamField form={form} name="COMPASS_USE" label={tr('Use compass 1')} />
+          <ParamField form={form} name="COMPASS_USE2" label={tr('Use compass 2')} />
+          <ParamField form={form} name="COMPASS_USE3" label={tr('Use compass 3')} />
           <ParamField form={form} name="COMPASS_AUTO_ROT"
-            label="Auto-fix orientation"
-            hint="Lets a calibration correct an externally mounted compass that is rotated." />
-          <ParamField form={form} name="COMPASS_OFFS_MAX" label="Largest allowed offset"
-            hint="A calibration that needs offsets bigger than this is refused rather than saved." />
-          <ParamField form={form} name="COMPASS_LEARN" label="In-flight learning" />
+            label={tr('Auto-fix orientation')}
+            hint={tr('Lets a calibration correct an externally mounted compass that is rotated.')} />
+          <ParamField form={form} name="COMPASS_OFFS_MAX" label={tr('Largest allowed offset')}
+            hint={tr('A calibration that needs offsets bigger than this is refused rather than saved.')} />
+          <ParamField form={form} name="COMPASS_LEARN" label={tr('In-flight learning')} />
         </div>
       </Panel>
     </>
@@ -175,12 +169,12 @@ function CompassProgress ({ cal, rose }) {
         <Icon name={done ? 'check' : failed ? 'warn' : stopped ? 'stop' : 'refresh'}
           size={18} />
         <strong>
-          {done ? 'Calibration finished'
-            : failed ? 'Calibration failed'
-              : stopped ? 'Calibration stopped'
-                : `Calibrating — ${pct}%`}
+          {done ? tr('Calibration finished')
+            : failed ? tr('Calibration failed')
+              : stopped ? tr('Calibration stopped')
+                : tr('Calibrating — {pct}%', { pct })}
         </strong>
-        <span className={s.calMsg}>{cal.message}</span>
+        <span className={s.calMsg}>{trb(cal.message)}</span>
       </div>
 
       {!done && !failed && !stopped && (
@@ -192,8 +186,8 @@ function CompassProgress ({ cal, rose }) {
       {ids.length > 0 && (
         <table className={s.calTable}>
           <thead>
-            <tr><th>Compass</th><th>Progress</th><th>State</th><th>Fitness</th>
-              <th>Offsets</th></tr>
+            <tr><th>{tr('Compass')}</th><th>{tr('Progress')}</th><th>{tr('State')}</th><th>{tr('Fitness')}</th>
+              <th>{tr('Offsets')}</th></tr>
           </thead>
           <tbody>
             {ids.map((i) => {
@@ -202,13 +196,13 @@ function CompassProgress ({ cal, rose }) {
               const poor = c.fitness != null && c.fitness >= 30
               return (
                 <tr key={i}>
-                  <td>Compass {Number(i) + 1}</td>
+                  <td>{tr('Compass {v}', { v: Number(i) + 1 })}</td>
                   <td>
                     <div className={s.miniBar}>
                       <span style={{ width: `${c.pct || 0}%` }} />
                     </div>
                   </td>
-                  <td>{STATE[c.state] || c.state || '—'}</td>
+                  <td>{tr(STATE[c.state]) || c.state || '—'}</td>
                   <td className={`mono ${good ? s.okText : poor ? s.badText : ''}`}>
                     {c.fitness == null ? '—' : c.fitness.toFixed(1)}
                   </td>
@@ -223,9 +217,7 @@ function CompassProgress ({ cal, rose }) {
 
       {done && (
         <p className={cfg.hint}>
-          Fitness under about 15 is good; over 30 usually means something
-          magnetic or current-carrying is too close to the sensor, and no
-          amount of turning will fix that.
+          {tr('Fitness under about 15 is good; over 30 usually means something magnetic or current-carrying is too close to the sensor, and no amount of turning will fix that.')}
         </p>
       )}
 
@@ -234,7 +226,7 @@ function CompassProgress ({ cal, rose }) {
           {ROSE.map((r, i) => (
             <li key={r.id}>
               <span className={s.stepDot}>{i + 1}</span>
-              <span><b>{r.label}</b> — {r.hint}</span>
+              <span><b>{tr(r.label)}</b> — {tr(r.hint)}</span>
             </li>
           ))}
         </ol>
@@ -273,21 +265,21 @@ function MagMeta ({ form, index, history }) {
   return (
     <dl className={s.meta}>
       <div>
-        <dt>Used by the EKF</dt>
-        <dd>{use === null ? '—' : use ? 'yes' : <span className={s.off}>no</span>}</dd>
+        <dt>{tr('Used by the EKF')}</dt>
+        <dd>{use === null ? '—' : use ? tr('yes') : <span className={s.off}>{tr('no')}</span>}</dd>
       </div>
       <div>
-        <dt>Mounting</dt>
-        <dd>{extern === null ? '—' : extern ? 'external' : 'on the board'}</dd>
+        <dt>{tr('Mounting')}</dt>
+        <dd>{extern === null ? '—' : extern ? tr('external') : tr('on the board')}</dd>
       </div>
       <div>
-        <dt>Field strength</dt>
+        <dt>{tr('Field strength')}</dt>
         <dd className={`mono ${odd ? s.badText : ''}`}>
           {strength == null ? '—' : `${strength.toFixed(0)} mG`}
         </dd>
       </div>
       <div>
-        <dt>Offsets</dt>
+        <dt>{tr('Offsets')}</dt>
         <dd className="mono">{offs.every((v) => v !== null)
           ? offs.map((v) => v.toFixed(0)).join('  ') : '—'}</dd>
       </div>
