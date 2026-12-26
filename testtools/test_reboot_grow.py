@@ -74,6 +74,7 @@ env = dict(os.environ, DRONE_SIM="0", PYTHONPATH=str(ROOT / "backend"),
            DASHBOARD_SETTINGS=str(HERE / "_rg_settings.json"))
 logs = open(HERE / "_reboot_grow.log", "w")
 api = subprocess.Popen(
+    ["node", str(HERE / "engine_server.mjs"), str(PORT)] if os.environ.get("RF_ENGINE") == "js" else
     [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT),
      "--log-level", "warning"],
     cwd=str(ROOT / "backend"), env=env, stdout=logs, stderr=subprocess.STDOUT)

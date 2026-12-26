@@ -61,6 +61,7 @@ env = dict(os.environ, DRONE_SIM="0", RF_QUIET_AFTER_S="4",
            RF_MAVLINK_PORT="14550", PYTHONPATH=str(ROOT / "backend"))
 logs = open(HERE / "_quiet_live.log", "w")
 api = subprocess.Popen(
+    ["node", str(HERE / "engine_server.mjs"), str(PORT)] if os.environ.get("RF_ENGINE") == "js" else
     [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT),
      "--log-level", "warning"],
     cwd=str(ROOT / "backend"), env=env, stdout=logs, stderr=subprocess.STDOUT)

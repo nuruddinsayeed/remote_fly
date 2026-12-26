@@ -6,8 +6,8 @@ import styles from './MissionLog.module.css'
 import { tr } from '../../i18n'
 
 const FILTERS = [
-  ['all', 'All'], ['stack', 'Stack'], ['mission', 'Mission'], ['operator', 'Operator'],
-  ['planner', 'Planner'], ['safety', 'Safety'], ['fc', 'FC'],
+  ['all', 'All'], ...(__AUTOFLIGHT__ ? [['stack', 'Stack'], ['mission', 'Mission']] : []), ['operator', 'Operator'],
+  ...(__AUTOFLIGHT__ ? [['planner', 'Planner']] : []), ['safety', 'Safety'], ['fc', 'FC'],
 ]
 
 export default function MissionLog({ height }) {
@@ -46,7 +46,7 @@ export default function MissionLog({ height }) {
     const text = logs.map((l) => `${new Date(l.t * 1000).toISOString()} [${l.source}] ${l.level.toUpperCase()} ${l.text}`).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-    a.download = `mission-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`
+    a.download = `${__AUTOFLIGHT__ ? 'mission' : 'remotefly'}-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`
     a.click()
     URL.revokeObjectURL(a.href)
   }

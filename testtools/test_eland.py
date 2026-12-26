@@ -2,7 +2,7 @@
 Run with the backend up on 127.0.0.1:8011 (not simulator)."""
 import json, os, subprocess, sys, time, urllib.request, urllib.error
 
-B = "http://127.0.0.1:8011"
+B = os.environ.get("RF_BACKEND", "http://127.0.0.1:8011")
 # next to this file, wherever the tree has been checked out to
 FC = [sys.executable, "-I",
       os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_fc.py")]

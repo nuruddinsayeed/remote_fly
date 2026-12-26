@@ -97,6 +97,7 @@ def main() -> int:
     apilog = open(os.path.join(HERE, "_calibrate_api.log"), "w")
     fclog = open(os.path.join(HERE, "_calibrate_fc.log"), "w")
     api = subprocess.Popen(
+        ["node", os.path.join(HERE, "engine_server.mjs"), str(PORT)] if os.environ.get("RF_ENGINE") == "js" else
         [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT),
          "--log-level", "warning"],
         cwd=BACKEND, env=env, stdout=apilog, stderr=subprocess.STDOUT)

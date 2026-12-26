@@ -1,5 +1,5 @@
-"""Pretends to be ArduCopter behind an ELRS backpack: telemetry to UDP 14550,
-obeys mode changes, descends and disarms in LAND, and serves its parameter
+"""Pretends to be ArduCopter behind an ELRS backpack: telemetry to UDP 14550
+(or RF_UDP_PORT), obeys mode changes, descends and disarms in LAND, and serves its parameter
 table.
 
   python fake_fc.py [seconds] [--armed] [--mode GUIDED] [--alt 0.8] [--no-loiter]
@@ -33,7 +33,7 @@ ArduPilot does, 90 bytes per LOG_DATA, with the same chance to misbehave:
 It also answers MAV_CMD_DO_SEND_BANNER with a boot banner, so the board name
 and firmware version can be read the way the dashboard reads them.
 """
-import argparse, math, random, socket, time
+import argparse, math, os, random, socket, time
 from pymavlink import mavutil
 
 ap = argparse.ArgumentParser()
@@ -81,7 +81,7 @@ else:
     port = None
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("127.0.0.1", 0)); s.settimeout(0.05)
-    dst = ("127.0.0.1", 14550)
+    dst = ("127.0.0.1", int(os.environ.get("RF_UDP_PORT", "14550")))
 armed = a.armed
 mode = NUM[a.mode or ("GUIDED" if armed else "STABILIZE")]
 alt = a.alt if armed else 0.0

@@ -16,7 +16,7 @@ const when = (utc) => (utc
 // someone starts a 3 MB download and waits.
 function eta(size, rate) {
   const bps = rate > 0 ? rate : 1200
-  const s = size / bps
+  const s = __AUTOFLIGHT__ ? size / bps : Math.max(1, size / bps)
   if (s < 90) return tr('about {v} s', { v: Math.round(s) })
   if (s < 5400) return tr('about {v} min', { v: Math.round(s / 60) })
   return tr('about {v} hours', { v: (s / 3600).toFixed(1) })
@@ -31,6 +31,9 @@ export default function FcLogList({
   const blocked = missionActive || !gate?.ok
   const why = missionActive ? tr('A mission is flying on this link.') : trb(gate?.why)
   const rate = transfer?.rate_bps || 0
+  // A USB cable is far quicker, unless it goes to a radio, which reports a
+  // signal strength. The version with Auto-Flight reckons with the radio.
+  const wire = __AUTOFLIGHT__ ? 0 : telemetry?.link?.transport === 'browser' && telemetry.link.rssi == null ? 200000 : 0
 
   return (
     <Panel title={tr('Logs on the flight controller')} icon="log"
@@ -60,7 +63,7 @@ export default function FcLogList({
             {trx("These are the flight controller's own <mono>.bin</mono> logs — the IMU, estimator and vibration data the ground-station log does not carry, and what the analysis tools read.")}
           </p>
           <p className={styles.small}>
-            {tr('They come down the same radio the drone flies on, 90 bytes at a time. Expect {v} per megabyte: for a whole flight, the SD card is faster. Short logs are fine over the air.', { v: eta(1 << 20, rate) })}
+            {tr('They come down the same radio the drone flies on, 90 bytes at a time. Expect {v} per megabyte: for a whole flight, the SD card is faster. Short logs are fine over the air.', { v: eta(1 << 20, __AUTOFLIGHT__ ? rate : rate || wire) })}
           </p>
           {!state?.listed_at && !blocked && (
             <Button variant="primary" icon="refresh" onClick={onRefresh}
@@ -94,7 +97,7 @@ export default function FcLogList({
                       ? <span className={styles.live}>{transfer.pct}% · {transfer.received_text}</span>
                       : here
                         ? <span className={styles.have}><Icon name="check" size={13} />{' '}{tr('fetched')}</span>
-                        : <span className={styles.muted}>{eta(l.size, rate)}</span>}
+                        : <span className={styles.muted}>{eta(l.size, __AUTOFLIGHT__ ? rate : rate || wire)}</span>}
                   </span>
                   {/* stopping belongs on the row the operator started, not
                       only in the transfer panel they may have scrolled past */}

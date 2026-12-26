@@ -1,0 +1,26 @@
+# The radio helper runs on other people's computers, so it is tried on each
+# system it is meant for whenever it changes.
+name: Radio helper
+
+on:
+  push:
+    paths: [radio/**, testtools/test_radio_helper.py, .github/workflows/radio.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.x
+      - run: python -I testtools/test_radio_helper.py

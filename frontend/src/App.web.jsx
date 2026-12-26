@@ -1,0 +1,80 @@
+// App.jsx for the version without a backend: looking at a drone and setting it
+// up. Flight, Mission and Setup need the backend and are not here.
+import { useEffect, useState } from 'react'
+import BottomNav from './components/layout/BottomNav'
+import LandingBanner from './components/layout/LandingBanner'
+import ParamsLine from './components/layout/ParamsLine'
+import Toasts from './components/layout/Toasts'
+import TopBar from './components/layout/TopBar'
+import { DroneProvider, useDrone } from './context/DroneContext'
+import ConfigView from './views/ConfigView'
+import LogsView from './views/LogsView'
+import ParamsView from './views/ParamsView'
+import StatusView from './views/StatusView'
+import { tr, useLang } from './i18n'
+import { keepOffline } from './lib/offline'
+import { FROM_HERE } from './lib/system'
+import styles from './App.module.css'
+
+const VIEWS = { status: StatusView, config: ConfigView, params: ParamsView, logs: LogsView }
+
+const tabInAddress = () => {
+  const t = window.location.hash.replace('#', '').split('/')[0]
+  return t in VIEWS ? t : 'status'
+}
+
+/** The drone code runs in this page: closing it ends the connection. While
+    the drone is armed or a log is coming down, the browser asks first. */
+function AskBeforeLeaving () {
+  const { telemetry, logProgress } = useDrone()
+  const ask = !!telemetry?.armed || logProgress?.transfer?.status === 'running'
+  useEffect(() => {
+    if (!ask) return undefined
+    const stay = (e) => { e.preventDefault(); e.returnValue = true }
+    window.addEventListener('beforeunload', stay)
+    return () => window.removeEventListener('beforeunload', stay)
+  }, [ask])
+  return null
+}
+
+/** Inside another website's page: there, a click on something harmless could
+    be made to arm the drone. */
+function Framed () {
+  useLang()
+  return (
+    <p style={{ padding: 24, textAlign: 'center' }}>
+      <a href={window.location.href} target="_top">{tr('Open RemoteFly in a window of its own')}</a>
+    </p>
+  )
+}
+
+function Pages () {
+  const [tab, setTab] = useState(tabInAddress)
+  useEffect(() => {
+    const on = () => setTab(tabInAddress())
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const go = (t) => { window.location.hash = t; setTab(t) }
+  useEffect(keepOffline, [])
+  // a new language re-renders the whole tree (tr() is read while rendering)
+  useLang()
+  const View = VIEWS[tab]
+  return (
+    <DroneProvider>
+      <AskBeforeLeaving />
+      <div className={styles.app}>
+        <ParamsLine />
+        <TopBar tab={tab} onTab={go} />
+        <LandingBanner />
+        <main className={styles.main}>
+          <View />
+        </main>
+        <BottomNav tab={tab} onTab={go} />
+        <Toasts />
+      </div>
+    </DroneProvider>
+  )
+}
+
+export default !FROM_HERE && window.top !== window ? Framed : Pages

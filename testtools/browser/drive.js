@@ -2,7 +2,7 @@
 // things a screenshot alone would not show.
 const { chromium } = require('playwright')
 const OUT = process.env.OUT || '.'
-const B = 'http://127.0.0.1:8011'
+const B = process.env.RF || 'http://127.0.0.1:8011'
 
 const fail = []
 const ok = (cond, what, detail = '') => {

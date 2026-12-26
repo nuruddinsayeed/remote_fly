@@ -4,6 +4,28 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.3.1] - 2026-12-27
+
+Added
+
+- A second version of the app that needs no backend, for setting up a drone:
+  Status, Configure, Params and Logs, the arm switch and Emergency Land.
+  Everything happens in the browser (Chrome or Edge).
+- It is a website for anybody, on Windows, Mac and Linux:
+  <https://nuruddinsayeed.github.io/remote_fly/>. After the first visit it
+  opens without internet, and it can be installed like an app.
+- USB: the browser opens the flight controller's port itself, and connects
+  again when the board restarts or the cable is plugged in again.
+- Radio: a small Python program (`radio/remotefly_radio.py`), which the page
+  offers, passes the ELRS backpack's data on to it.
+- This version starts in German if the browser is set to German, otherwise in
+  English. The flag at the top right switches.
+
+Changed
+
+- `./start.sh` starts the new version. The one with Flight, Mission and Setup
+  starts with `./start.sh --with-auto-flight`, and is the same as in 1.2.1.
+
 ## [1.2.1] - 2026-12-22
 
 Changed

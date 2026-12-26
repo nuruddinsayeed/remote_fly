@@ -102,7 +102,8 @@ export default function StatusView () {
         <Attitude t={t} />
         <SensorGrid t={t} />
       </div>
-      <div className={`${styles.stCol} ${styles.stSide}`}>
+      {/* in a low window the column grows, instead of the log covering what is above it */}
+      <div className={`${styles.stCol} ${styles.stSide}`} {...(__AUTOFLIGHT__ ? {} : { style: { minHeight: 'max-content' } })}>
         <div className={styles.elandBig}><EmergencyLandButton /></div>
         <VehicleInfo t={t} wsUp={wsUp} />
         <div className={styles.stLog}><MissionLog /></div>

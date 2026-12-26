@@ -1,0 +1,16 @@
+/* What differs from TopBar.module.css: with four tabs and no mission pill the
+   bar has room for the flight mode on every screen but a phone.
+   testtools/browser/web.js looks for anything that gets cut off. */
+.status { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; overflow: hidden; }
+.fc { flex: none; }
+.mode { display: flex; flex: none; }
+
+@media (max-width: 1760px) {
+  .fc { display: none; }             /* board and firmware: they are on the Status tab */
+}
+@media (max-width: 800px) {
+  .mode { display: none; }
+}
+@media (max-width: 520px) {
+  .status { display: none; }         /* the colour of the connection button says it too */
+}

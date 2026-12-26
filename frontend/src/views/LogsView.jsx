@@ -95,7 +95,7 @@ export default function LogsView() {
         <>
           <div className={`${styles.pCol} ${styles.pSide}`}>
             <LogTransfer transfer={transfer} onCancel={cancel} busy={busy === 'cancel'} />
-            <SavedLogs files={state?.files || []} dir={state?.dir} />
+            <SavedLogs files={state?.files || []} dir={state?.dir} {...(__AUTOFLIGHT__ ? {} : { onChange: load })} />
           </div>
           <div className={styles.pCol}>
             <FcLogList state={state} transfer={transfer} running={running} busy={busy}

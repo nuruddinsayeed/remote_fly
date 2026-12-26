@@ -1,0 +1,47 @@
+#!/bin/bash
+# The version without a backend: build it, then run every part of web.js, each
+# with a page server and a pretend board of its own, web_radio.js and
+# web_site.js. About a minute.
+#
+#   bash browser/run_web.sh              all parts, side by side
+#   bash browser/run_web.sh cable        just one
+#
+# PYTHON and OUT say which Python has pymavlink and where screenshots go.
+cd "$(dirname "$0")" || exit 1
+PYTHON=${PYTHON:-python3}
+export OUT=${OUT:-$(mktemp -d)}
+(cd ../../frontend && npx vite build --mode web --logLevel error) || exit 1
+
+part() {                    # part <number> <fake_fc.py arguments>
+  local n=$1 name=$2 fc=$3; shift 3
+  export RF_UDP_PORT=$((14600 + n)) RF=http://127.0.0.1:$((8060 + n))
+  env "$@" node web_server.mjs $((8060 + n)) > "$OUT/web-$name.log" 2>&1 & local a=$!
+  $PYTHON -I ../fake_fc.py 90 --burst 100 $fc > "$OUT/fc-$name.log" 2>&1 & local b=$!
+  sleep 1
+  node web.js "$name" > "$OUT/$name.txt" 2>&1; local rc=$?
+  kill $a $b; wait $a $b 2>/dev/null
+  echo "══════ $name: $(grep -c PASS "$OUT/$name.txt") passed"
+  grep -E "FAIL" "$OUT/$name.txt"
+  grep -v "the version without" "$OUT/web-$name.log" | head -5
+  return $rc
+}
+
+pids=() ; rc=0
+run() { if [ -z "$ONLY" ] || [ "$ONLY" = "$2" ]; then part "$@" & pids+=($!); fi; }
+ONLY=$1
+run 1 pages    "--drop 9 --logs 41:120000,42:36000 --log-drop 20 --log-rate 20"
+run 2 air      "--armed --alt 3"
+run 3 cable    "--reboot-s 2"            RF_BOOT_S=1.2
+run 4 twoports ""                        RF_PORTS=2
+run 5 relay    "--reboot-s 2"            RF_BOOT_S=1.2 RF_RELAY=1
+run 6 layout   "--mode GUIDED_NOGPS"     RF_PLUGGED=1
+for name in radio site; do        # these two start their own of everything
+  if [ -n "$ONLY" ] && [ "$ONLY" != $name ]; then continue; fi
+  (PYTHON=$PYTHON node web_$name.js > "$OUT/$name.txt" 2>&1; rc=$?
+   echo "══════ $name: $(grep -c PASS "$OUT/$name.txt") passed"
+   grep -E "FAIL|left out" "$OUT/$name.txt"
+   exit $rc) & pids+=($!)
+done
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
+echo "screenshots and logs: $OUT"
+exit $rc

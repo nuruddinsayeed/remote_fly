@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '../../api/client'
+import { useDrone } from '../../context/DroneContext'
+import { webSerialUnavailable } from '../../lib/webSerial'
+import Icon from '../common/Icon'
+import styles from './ConnectButton.module.css'
+import RadioHelper from './RadioHelper'
+import helper from './RadioHelper.module.css'
+import { tr } from '../../i18n'
+
+const BAUDS = [57600, 115200, 230400, 460800, 921600]
+const LATE_MS = 6000            // the right port has said something long before this
+
+/**
+ * ConnectButton.jsx for the version without a backend. The flight controller
+ * is on a USB cable at this computer, and the browser opens the port itself,
+ * or it is on the radio, whose data a helper program passes on (both in
+ * src/api/client.web.js). Whatever goes away by itself, the board, the cable
+ * or the helper, is connected again as soon as it is back.
+ */
+export default function ConnectButton () {
+  const { telemetry: t, notify } = useDrone()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [baud, setBaud] = useState(115200)
+  const [opened, setOpened] = useState(0)      // counts the connections made so far
+  const [late, setLate] = useState(false)      // nothing was heard on this one
+  const [howTo, setHowTo] = useState(false)    // the way to the radio is being explained
+  const box = useRef(null)
+
+  const link = t?.link
+  const usb = link?.transport === 'browser'
+  const radio = link?.transport === 'udp'
+  const connected = !!t?.connected
+  const armed = !!t?.armed
+  const away = link?.away ?? null              // null | 'reboot' | 'unplugged' | 'helper'
+  const why = webSerialUnavailable()
+
+  useEffect(() => {
+    if (!open) return undefined
+    const outside = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', esc) }
+  }, [open])
+
+  useEffect(() => {
+    if (away === 'unplugged') notify(tr('The USB cable was unplugged. Plug it in again and the connection comes back by itself.'), 'warn', 8000)
+    if (away === 'helper') notify(tr('The radio helper has stopped. Start it again and the connection comes back by itself.'), 'error', 12000)
+  }, [away, notify])
+
+  // The wrong one of a board's two ports opens like the right one, and stays
+  // silent, and so does the radio of a Wi-Fi this computer is not in. Only the
+  // first silence means that: later ones have other reasons.
+  const heard = useRef(false)
+  useEffect(() => { heard.current = false }, [opened])
+  const silent = (usb || radio) && !connected && !away
+  useEffect(() => {
+    setLate(false)
+    if (connected) heard.current = true
+    if (!silent || heard.current) return undefined
+    const id = setTimeout(() => {
+      setLate(true)
+      notify(radio ? tr('Nothing arrives from the drone. Click RADIO at the top for help.')
+        : tr('Nothing arrives on this USB port. Click USB at the top for help.'), 'warn', 9000)
+    }, LATE_MS)
+    return () => clearTimeout(id)
+  }, [silent, radio, connected, opened, notify])
+
+  const run = async (fn) => {
+    setBusy(true); setError(null)
+    try {
+      await fn()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const choose = () => run(async () => {
+    await api.connectUsb(baud)
+    setOpened((n) => n + 1)
+    setOpen(false)
+  })
+  const disconnect = () => run(async () => {
+    await api.linkDisconnect()
+    setOpen(false)
+  })
+
+  const connectRadio = useCallback(async () => {
+    await api.connectRadio()
+    setOpened((n) => n + 1)
+    setHowTo(false)
+    setOpen(false)
+  }, [])
+  // Without the helper, or before the browser has been asked to let the page
+  // reach it, there is something to explain first.
+  const chooseRadio = () => run(async () => {
+    if (await api.helperAccess() !== 'granted') { setHowTo(true); return }
+    try {
+      await connectRadio()
+    } catch (e) {
+      if (!api.aboutHelper(e)) throw e
+      setHowTo(true)
+    }
+  })
+
+  const [label, sub, tone] = busy ? [tr('CONNECTING'), tr('please wait'), 'busy']
+    : radio ? [tr('RADIO'), away ? tr('helper stopped') : connected ? tr('connected') : tr('waiting for drone'), connected && !away ? 'on' : 'wait']
+      : usb ? ['USB', connected ? tr('connected') : tr('waiting for board'), connected ? 'on' : 'wait']
+        : [tr('CONNECT'), tr('not connected'), 'off']
+
+  const onRadio = () => (away ? tr('The radio helper has stopped. Start it again and the connection comes back by itself.')
+    : connected ? tr('ELRS module at {at}.', { at: link.drone_addr })
+      : link.drone_addr ? tr('The ELRS module answers, but nothing comes from the drone. Is it switched on?')
+        : late ? tr('Nothing arrives from the ELRS module.')
+          : tr('Listening for the ELRS module, nothing has arrived yet.'))
+  const onUsb = () => (connected ? tr('USB cable on this computer ({device}).', { device: link.device })
+    : away === 'reboot' ? tr('The flight controller is restarting. If it does not come back, choose the port again.')
+      : away ? tr('The USB cable was unplugged. Plug it in again, or choose another port.')
+        : late ? tr('Nothing arrives on this port. Many flight controllers show two: choose the other one. On a USB-to-serial adapter, check the baud rate.')
+          : tr('The port is open ({device}), nothing has arrived yet.', { device: link.device }))
+  const where = radio ? onRadio() : usb ? onUsb() : tr('Not connected.')
+
+  return (
+    <div className={styles.wrap} ref={box}>
+      <button type="button" className={`${styles.btn} ${styles[tone]}`}
+        onClick={() => { setError(null); setHowTo(false); setOpen((v) => !v) }}
+        aria-haspopup="dialog" aria-expanded={open} title={tr('Connect the drone by USB or radio')}>
+        <Icon name={usb ? 'usb' : radio ? 'radio' : 'link'} size={16} strokeWidth={2.2} />
+        <span className={styles.text}>
+          <strong>{label}</strong>
+          <small>{sub}</small>
+        </span>
+      </button>
+
+      {open && howTo && (
+        <div className={`${styles.pop} ${helper.pop} ${helper.wide}`} role="dialog" aria-label={tr('Connection')}>
+          <RadioHelper connect={connectRadio} onBack={() => setHowTo(false)} />
+        </div>
+      )}
+      {open && !howTo && (
+        <div className={`${styles.pop} ${helper.pop}`} role="dialog" aria-label={tr('Connection')}>
+          <p className={styles.where}>
+            <span className={`${styles.dot} ${connected ? styles.dotOn : ''}`} />{where}
+          </p>
+          {radio && late && !link.drone_addr && (
+            <ul className={helper.checks}>
+              <li>{tr('Is this computer in its Wi-Fi? “ExpressLRS TX Backpack …”, password “expresslrs”.')}</li>
+              <li>{tr('Is Link Mode set to MAVLink in the ELRS Lua script, and Backpack → Telemetry to WiFi?')}</li>
+              <li>{tr('Does the firewall let Python through?')}</li>
+            </ul>
+          )}
+          {armed && <p className={styles.note}>{tr('The drone is armed. Disarm before changing the link.')}</p>}
+
+          <button type="button" className={styles.opt} onClick={chooseRadio} disabled={armed || busy || radio}>
+            <Icon name="radio" size={18} />
+            <span><strong>{tr('Radio (ELRS over Wi-Fi)')}</strong>
+              <small>{radio ? tr('In use. ') : ''}{tr('Through a small helper program on this computer.')}</small></span>
+          </button>
+
+          <div className={`${styles.opt} ${styles.usb} ${armed || busy || why ? styles.optOff : ''}`}>
+            <Icon name="usb" size={18} />
+            <span><strong>{tr('USB cable on this computer')}</strong>
+              <small>{why || tr('The flight controller, or an external ELRS module (460800 baud). Your browser asks which port.')}</small>
+              {!why && (
+                <span className={styles.usbRow}>
+                  <select value={baud} onChange={(e) => setBaud(Number(e.target.value))} disabled={armed || busy}
+                    aria-label={tr('Baud rate')} title={tr("Only matters on a USB-to-serial adapter; the flight controller's own USB port ignores it.")}>
+                    {BAUDS.map((b) => <option key={b} value={b}>{b} baud</option>)}
+                  </select>
+                  <button type="button" className={styles.go} onClick={choose} disabled={armed || busy}>
+                    {busy ? tr('Choose a port…') : usb ? tr('Change port') : tr('Choose port')}
+                  </button>
+                </span>
+              )}
+            </span>
+          </div>
+
+          {(usb || radio) && (
+            <button type="button" className={`${styles.opt} ${styles.off}`} onClick={disconnect} disabled={armed || busy}>
+              <Icon name="x" size={18} />
+              <span><strong>{tr('Disconnect')}</strong>
+                <small>{tr('Stop talking to the drone until you connect again.')}</small></span>
+            </button>
+          )}
+
+          {error && <p className={styles.err}>{error}</p>}
+        </div>
+      )}
+    </div>
+  )
+}

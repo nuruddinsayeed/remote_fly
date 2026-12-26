@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.2.1-2D89CC)
+![version](https://img.shields.io/badge/version-1.3.1-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 
 A web dashboard for flying and setting up an ArduPilot drone with the
@@ -17,6 +17,16 @@ watch the flight with live FPV video, telemetry and logs.
 | Mission | Plan review | Configure | Params | Light theme |
 |---|---|---|---|---|
 | ![](docs/mission.png) | ![](docs/plan-review.png) | ![](docs/configure.png) | ![](docs/params.png) | ![](docs/flight-light.png) |
+
+## Two versions
+
+| | Start it with | What it has | What it needs |
+|---|---|---|---|
+| **Set up a drone** | [the website](https://nuruddinsayeed.github.io/remote_fly/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
+| **With Auto-Flight** | `./start.sh --with-auto-flight` | All of that, and Flight, Mission and Setup. | also Python 3.10+, `drone_agent` and an LLM server |
+
+Both can run at the same time, on different ports, but only one of them can
+have the radio.
 
 ## What it's for
 
@@ -53,7 +63,48 @@ the parameter it writes.
 | ![Guided motor mapping and reversal](docs/motor-setup.png) | ![Filter review](docs/filter-review.png) |
 | Spin each motor, click the one that turned, and the correct motor outputs are worked out. Reverse motors over DShot without rewiring. | Load a flight log to see the gyro spectrum before and after filtering, tune the notch filters, and write the settings straight to the board. |
 
-## Install
+## Set up a drone
+
+Open **<https://nuruddinsayeed.github.io/remote_fly/>** in Chrome or Edge, on
+Windows, Mac or Linux. There is nothing to install. After the first visit it
+also opens without internet, and the browser's *Install* button makes an app
+of it. Your parameters and logs stay in your browser. It starts in German if
+your browser is set to German, otherwise in English; the flag at the top right
+switches.
+
+Close QGroundControl / Mission Planner, since only one program can use the
+link, and press **Connect** (top right):
+
+- **USB:** plug in the flight controller and press **Choose port**. Many
+  flight controllers show two ports: if nothing arrives on one, choose the
+  other. An external ELRS module on a USB cable works the same way, at
+  460800 baud.
+- **Radio:** join the ELRS backpack's Wi-Fi ("ExpressLRS TX Backpack …",
+  password "expresslrs") and choose **Radio**. In the ELRS Lua script, *Link
+  Mode* has to be MAVLink and *Backpack → Telemetry* WiFi.
+
+A board that restarts, or a cable that is plugged in again, is connected again
+by itself. The parameter backups and the fetched logs are kept in your
+browser, for this address only: save what you want to keep as a file.
+
+A web page cannot receive the radio's UDP data. A small program,
+[remotefly_radio.py](radio/remotefly_radio.py), passes it on. The page gives
+it to you, with instructions, when you choose **Radio** for the first time. It
+needs nothing but Python 3.8+, and takes orders only from the website it was
+downloaded from and from pages that are served by the same computer.
+
+To run it all from this repository instead, with Node 18+ and without a
+website:
+
+```bash
+git clone git@github.com:nuruddinsayeed/remote_fly.git
+cd remote_fly
+./start.sh                  # builds the web app on first run, and runs the radio helper
+```
+
+Then open <http://localhost:8080>.
+
+## Auto-Flight
 
 Requirements: **Python 3.10+**, **Node 18+**, and for real flights the
 `drone_agent` stack and an LLM server (e.g. [Ollama](https://ollama.com)).
@@ -67,7 +118,7 @@ pip install -r backend/requirements.txt   # use the same Python env as drone_age
 ### Try it without a drone
 
 ```bash
-DRONE_SIM=1 ./start.sh      # builds the web app on first run
+DRONE_SIM=1 ./start.sh --with-auto-flight      # builds the web app on first run
 ```
 
 Open <http://localhost:8000>. The simulator provides a test video feed,
@@ -77,7 +128,7 @@ telemetry and an example plan, and nothing is sent to a real drone.
 
 ```bash
 ollama serve                # with gpt-oss:20b (or another model) pulled
-./start.sh
+./start.sh --with-auto-flight
 ```
 
 1. Join the ELRS backpack's WiFi (MAVLink on UDP 14550). The dashboard
@@ -92,6 +143,8 @@ needs Chrome or Edge, and the page must be on `https` or `localhost`.
 **Setup → Connection** still lists the backend machine's own serial ports.
 
 ## How to use
+
+Setup, Flight and Mission are in the version with Auto-Flight only.
 
 1. **Setup.** Point *drone_agent folder* at your stack, pick your drone,
    press **Check** for the stack's Python, test the LLM, and **Probe** to
@@ -120,19 +173,27 @@ needs Chrome or Edge, and the page must be on `https` or `localhost`.
    the aircraft. Writes are refused while armed.
 
 > ⚠️ There is no login. `start.sh` listens on `127.0.0.1` only. Use
-> `HOST=0.0.0.0 ./start.sh` only on a network you trust. Your radio remains
-> the primary safety device.
+> `HOST=0.0.0.0 ./start.sh --with-auto-flight` only on a network you trust.
+> Your radio remains the primary safety device.
 
 ## Development
 
 ```bash
 cd backend  && uvicorn app.main:app --reload       # API on :8000
 cd frontend && npm install && npm run dev          # UI on :5173
+cd frontend && npm install && npm run dev:web      # the version without the backend
 ```
 
 Frontend: React 18 + Vite. Backend: FastAPI + pymavlink + OpenCV. The API
 reference and a map of the backend code are in
 [backend/README.md](backend/README.md).
+
+Both versions are built from the same pages. In the one without the backend, a
+file `X.web.jsx` or `X.web.js` takes the place of `X`, what it says differently
+is in [i18n/web.js](frontend/src/i18n/web.js), and the drone code is
+[frontend/src/engine](frontend/src/engine), which runs in the browser. That
+code is the counterpart of `backend/app`: a change to how the drone is spoken
+to belongs in both, and [testtools](testtools/README.md) compares them.
 
 ## Versioning
 
@@ -149,3 +210,18 @@ git push && git push origin v1.0.1
 
 The script bumps the version, adds the commits since the last release to
 [`CHANGELOG.md`](CHANGELOG.md), commits, and creates a `vX.Y.Z` git tag.
+
+## The website
+
+GitHub builds and publishes the version without a backend
+([website.yml](.github/workflows/website.yml)) when a push to `main` changes
+`VERSION`. Any other push leaves the website as it is. To publish without a new
+version: *Actions → Website → Run workflow*.
+
+To be set once: *Settings → Pages → Source: GitHub Actions*.
+
+A domain of its own is entered in *Settings → Pages → Custom domain*. Nothing
+in the code changes, and visitors of the old address are sent to the new one.
+But parameter backups and logs that they have kept in their browser belong to
+the old address and stay behind, and they have to download the radio helper
+again.

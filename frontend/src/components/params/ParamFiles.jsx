@@ -73,7 +73,10 @@ export default function ParamFiles({ count, meta, onStage, onReload, refreshKey,
     <Panel title={tr('Parameter files')} icon="log">
       <div className={styles.fileRow}>
         <Button icon="download" disabled={!count}
-          onClick={() => { window.location.href = api.paramExportUrl }}>{tr('Save all to a file')}</Button>
+          onClick={() => {
+            if (__AUTOFLIGHT__) window.location.href = api.paramExportUrl
+            else api.saveParams().catch((e) => notify(e.message, 'error', 9000))
+          }}>{tr('Save all to a file')}</Button>
         <Button icon="upload" disabled={!count} loading={busy}
           onClick={() => picker.current?.click()}>{tr('Compare a file…')}</Button>
         <input ref={picker} type="file" accept=".param,.parm,.txt,text/plain"

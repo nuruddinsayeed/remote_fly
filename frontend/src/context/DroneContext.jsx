@@ -7,7 +7,8 @@ import { trb } from '../i18n/backend'
 // One WebSocket carries everything live: telemetry (5 Hz), attitude as it
 // arrives (up to 50 Hz, kept out of React state: see lib/liveAttitude.js),
 // camera status, mission state, detections and log lines. REST is used for
-// actions.
+// actions. In the version without a backend, api.socket() stands in for the
+// WebSocket and brings the same messages from the drone code in this browser.
 
 const DroneContext = createContext(null)
 const MAX_LOG = 500
@@ -40,7 +41,7 @@ export function DroneProvider({ children }) {
     let retry = null
     const connect = () => {
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
-      const ws = new WebSocket(`${proto}://${window.location.host}/ws`)
+      const ws = __AUTOFLIGHT__ ? new WebSocket(`${proto}://${window.location.host}/ws`) : api.socket()
       wsRef.current = ws
       ws.onopen = () => setWsUp(true)
       ws.onclose = () => {

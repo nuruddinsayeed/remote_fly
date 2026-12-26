@@ -36,6 +36,35 @@ These start and stop their own backend and flight controller:
     python3 -I test_serial.py            # 32  the wire: switching to it, back,
                                          #     and a cable pulled mid-session
 
+## The version without a backend
+
+Its drone code (`frontend/src/engine`) is the counterpart of `backend/app` in
+JavaScript, so it is held against the Python original wherever it can be:
+
+    python3 -I gen_engine.py --check     #     the message and parameter tables
+                                         #     it takes from pymavlink and the
+                                         #     backend (without --check: write them)
+    python3 -I test_engine_frames.py     #     its MAVLink against pymavlink
+    python3 -I test_engine_same.py       # 70  the same questions to both, with a
+                                         #     fake board each: same answers,
+                                         #     same log lines
+    node test_usb_port.mjs               # 20  the USB cable, against a pretend
+                                         #     port: restarts, damaged bytes, two
+                                         #     ports, another drone beside it
+    python3 -I test_radio_helper.py      # 60  the radio helper that people run on
+                                         #     their computer (radio/), against
+                                         #     pretend radios and pages
+
+`engine_server.mjs` gives that code the backend's addresses, so the suites
+above run against it unchanged:
+
+    node engine_server.mjs 8011          # instead of uvicorn, in terminal 1
+    RF_ENGINE=js python3 -I test_calibrate.py     # and test_reboot_grow.py,
+                                                  # test_quiet_live.py
+
+`RF_UDP_PORT` moves the fake flight controller and the engine to another port
+than 14550, and `RF_BACKEND` points `test_eland.py` at another address.
+
 ## The planner and the camera's class list, with no model and no camera
 
     python3 -I test_open_vocab.py ../drone_agent_spine_0.42.0 ../drone_agent_spine_0.41.5
@@ -124,8 +153,9 @@ up / nose down drawing was failing.
 `browser/run_all.sh` runs every drive, each against a freshly booted backend
 and fake board. That matters: the drives write parameters for real, so one run
 leaves the board in a state the next would read as a failure.
-The app starts in German; the drives switch it to English, because that is the
-text they look for.
+The app starts in German, the version without a backend only if the browser is
+set to German; the drives switch it to English, because that is the text they
+look for.
 
     bash browser/run_all.sh              # all of the below, in order
     bash browser/run_all.sh filter.js    # or just one
@@ -146,6 +176,36 @@ it. `filter.js` reads the generated fixtures from `../_binlogs` unless
 says otherwise. `browser/quietbanner.js` needs its own backend with
 `RF_QUIET_AFTER_S=4` and a `--mute` flight controller; see the comment at the
 top of it.
+
+The version without a backend has a drive of its own, and the ones above run
+against it as well:
+
+    bash browser/run_web.sh              # 140 connecting, the pages, a cable
+                                         #     that is pulled, two ports, a
+                                         #     landing, the radio, the website
+                                         #     (a minute)
+    bash browser/run_web.sh cable        #     or one part of it
+
+    RF_PLUGGED=1 node browser/web_server.mjs 8011     # and fake_fc.py, then
+    node browser/config.js                            # any of them
+
+`browser/web_server.mjs` serves the built page with a pretend Web Serial
+(`web_serial.js`) in place of the browser's, and `fake_fc.py` at the other end
+of it. It needs the `ws` package beside playwright.
+
+Two parts start their own of everything, with what they share in `bench.js`:
+
+- `web_radio.js` runs the real radio helper beside a page that this computer
+  serves. There can be only one helper on a computer, so it is left out while
+  another one is running.
+- `web_site.js` serves the published files over https the way GitHub does, in
+  a folder and with its cache and redirects. It comes with browsers in several
+  languages, goes offline on the first visit, publishes new versions, half of one too, lets the network hang, moves
+  to another address and puts the page into a frame. It needs `openssl` for the
+  certificate.
+
+GitHub also runs `test_radio_helper.py` on Windows, Mac and Linux whenever the
+helper changes (`.github/workflows/radio.yml`).
 
 Two drives want a setup of their own rather than the shared one, so they are
 not in `run_all.sh`:

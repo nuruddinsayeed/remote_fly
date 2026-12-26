@@ -1,5 +1,6 @@
 node_modules/
 frontend/dist/
+frontend/dist-web/
 backend/settings.json
 backend/logs/
 backend/param_backups/

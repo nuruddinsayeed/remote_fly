@@ -1,4 +1,6 @@
-// The interface's language: German unless the operator picks English.
+// The interface's language: German unless the operator picks English. The
+// version without a backend is a website for anybody, so there a browser that is
+// not set to German starts in English.
 //
 // Text is written in English in the components and passed through tr(); the
 // German for it is looked up in de.js, keyed by the English. Anything missing
@@ -9,16 +11,20 @@
 //
 // A count picks its word: '{n} {n#change/changes}' gives "1 change", "3 changes".
 //
+// The version of the app without a backend says some things differently; those
+// sentences are in web.js, for both languages.
+//
 // Like the theme (lib/theme.js), the choice lives on <html lang> and in
 // localStorage, and is set before the first render. App re-renders everything
 // when it changes (useLang), so tr() must be called while rendering, never
 // once at import time.
 import { useEffect, useState } from 'react'
 import de from './de'
+import web from './web'
 
 const KEY = 'rf.lang'
 export const LANGS = ['de', 'en']
-export const DEFAULT_LANG = 'de'
+export const DEFAULT_LANG = __AUTOFLIGHT__ || /^de\b/i.test(navigator.language) ? 'de' : 'en'
 
 let current = DEFAULT_LANG
 
@@ -55,7 +61,8 @@ const fill = (s, vars) => (vars
  * carries its sense after a bar, which English never shows: tr('Plan|verb'). */
 export function tr (text, vars) {
   if (text === undefined || text === null) return text
-  let s = current === 'de' ? de[text] : undefined
+  let s = __AUTOFLIGHT__ ? (current === 'de' ? de[text] : undefined)
+    : web[text]?.[current] ?? (current === 'de' ? de[text] : undefined)
   if (s === undefined) {
     const bar = text.indexOf('|')
     s = bar > 0 ? text.slice(0, bar) : text

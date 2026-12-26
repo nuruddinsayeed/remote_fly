@@ -120,7 +120,7 @@ export default function FilterReview () {
   const openSaved = async (name) => {
     try {
       setBusy({ pct: 0, what: tr('Fetching the log') })
-      const r = await fetch(api.savedLogUrl(name))
+      const r = __AUTOFLIGHT__ ? await fetch(api.savedLogUrl(name)) : await api.savedLog(name)
       if (!r.ok) throw new Error(`${r.status}`)
       const buf = await r.arrayBuffer()
       loadBuffer(buf, name, buf.byteLength)

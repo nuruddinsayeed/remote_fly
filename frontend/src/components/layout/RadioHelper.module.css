@@ -1,0 +1,60 @@
+/* What the connect panel around it needs beyond ConnectButton.module.css. The
+   doubled class wins over the width set there whichever stylesheet comes first. */
+.pop svg { flex: none; }
+.checks { margin: -4px 0 0; padding: 0 0 0 34px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.checks li + li { margin-top: 4px; }
+@media (min-width: 521px) {
+  .wide.wide { width: 440px; }
+}
+.wide.wide { max-height: calc(100vh - 84px); overflow-y: auto; }
+
+.panel { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.panel p { margin: 0; }
+.panel small { font-size: 12px; line-height: 1.4; color: var(--text-3); }
+
+.head { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.head strong { font-size: 14.5px; font-weight: 650; }
+.back {
+  display: inline-flex; padding: 5px; margin-left: -4px; border: 0; border-radius: 8px;
+  background: none; color: var(--text-2); cursor: pointer;
+}
+.back svg { transform: rotate(180deg); }
+.back:hover { background: var(--panel-3); color: var(--text); }
+
+.systems { display: flex; padding: 3px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg-2); }
+.systems button {
+  flex: 1; height: 28px; border: 0; border-radius: 7px; background: none;
+  color: var(--text-3); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.systems button:hover { color: var(--text); }
+.systems .on { background: var(--panel-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 12px; }
+.steps li {
+  counter-increment: step; position: relative; padding-left: 32px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0;
+}
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -1px;
+  width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700;
+}
+.steps strong { font-size: 13.5px; font-weight: 650; color: var(--text); }
+
+.command {
+  align-self: stretch; display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 3px 3px 3px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-2);
+}
+.command code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+
+.why { padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--danger-text, var(--danger)); background: var(--danger-soft); }
+.ask { display: flex; align-items: center; gap: 12px; }
+.ask button { flex: none; }
+.wait { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); }
+.spinner {
+  flex: none; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--line-2); border-top-color: var(--accent); animation: turn 0.9s linear infinite;
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.foot { padding-top: 8px; border-top: 1px solid var(--line-2); }

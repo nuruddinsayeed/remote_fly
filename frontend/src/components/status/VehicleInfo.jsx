@@ -58,7 +58,7 @@ export default function VehicleInfo ({ t, wsUp }) {
           {t?.rc?.rssi != null && <Row k={tr('Receiver RSSI')} v={`${t.rc.rssi}%`} />}
           <Row k={tr('Packets')} v={`${fmt(link.rx_packets_s, 1)}/s`} />
           <Row k={tr('Heartbeat')} v={!wsUp ? tr('backend off') : hb != null ? tr('{s} s ago', { s: fmt(hb, 1) }) : t?.connected ? tr('live') : tr('none yet')} />
-          <Row k={tr('Via')} v={link.transport === 'serial' ? tr('wire {device}', { device: link.device || '' }) : link.drone_addr || link.transport || '—'} />
+          <Row k={tr('Via')} v={link.transport === 'serial' ? tr('wire {device}', { device: link.device || '' }) : link.drone_addr || (__AUTOFLIGHT__ ? link.transport : link.device) || '—'} />
         </Group>
 
         <Group icon="gps" title="GPS" tone={gps.fix_type >= 3 ? 'ok' : gps.fix_type != null ? 'warn' : null} aside={old(t?.ages?.gps)}>
