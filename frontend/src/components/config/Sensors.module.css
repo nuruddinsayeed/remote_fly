@@ -82,6 +82,9 @@
 .step_done .stepDot { background: var(--ok-soft); color: var(--ok); }
 
 .wizMain { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.pose { flex: none; width: min(300px, 100%); aspect-ratio: 1; }
+.pose > * { display: block; width: 100%; height: 100%; }
+.poseDim { opacity: 0.45; filter: saturate(0.3); }
 .wizSide { flex: 1 1 280px; min-width: 260px; }
 .wizSide strong {
   display: flex; gap: 7px; align-items: center; font-size: 16px;

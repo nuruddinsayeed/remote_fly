@@ -259,8 +259,7 @@ function CalProgress ({ cal, onConfirm }) {
         })}
       </ol>
       <div className={s.wizMain}>
-        <QuadPose pose={done || failed ? 'level' : (step || 'level')} size={240}
-          dim={done || failed} />
+        <QuadPose pose={done || failed ? 'level' : (step || 'level')} dim={done || failed} />
         <div className={s.wizSide}>
           {done ? (
             <>
@@ -283,10 +282,12 @@ function CalProgress ({ cal, onConfirm }) {
               <p className={s.hold}>
                 {tr('Hold it still, then confirm. Nothing is measured until you do.')}
               </p>
-              <Button variant="primary" icon="check" disabled={!step}
-                onClick={onConfirm}>
-                {tr('It is in position')}
-              </Button>
+              <div className={cfg.wizRow}>
+                <Button variant="primary" icon="check" disabled={!step}
+                  onClick={onConfirm}>
+                  {tr('It is in position')}
+                </Button>
+              </div>
             </>
           )}
         </div>
@@ -367,7 +368,7 @@ function OrientationWizard ({ form, notify, history, disabled, why }) {
         ))}
       </ol>
       <div className={s.wizMain}>
-        <QuadPose pose={pose.id} size={230} dim={!!showing} />
+        <QuadPose pose={pose.id} dim={!!showing} />
         <div className={s.wizSide}>
           {showing ? (
             <OrientationResult result={result} current={current} onApply={apply}

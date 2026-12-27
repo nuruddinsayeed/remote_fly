@@ -1,7 +1,8 @@
 // lib/rotations.js, checked against matrices derived from ArduPilot's own
 // Vector3::rotate() (rot_expected.json, made by gen_rotations.py), and the
 // orientation detection checked by simulating a board in every one of the 44
-// orientations and seeing whether the right one comes back.
+// orientations and seeing whether the right one comes back. Then which way the
+// two pictures of the Status tab turn: the drone and the horizon.
 //
 // Run: node test_rotations.mjs
 import { readFileSync } from 'node:fs'
@@ -13,8 +14,10 @@ const SRC = new URL(`${ROOT}/frontend/src/lib/rotations.js`, import.meta.url).hr
 
 const {
   ROTATIONS, BY_VALUE, POSES, ATTITUDES, ATTITUDE_ORDER, fromEuler, mul,
-  transpose, norm, detectOrientation, angleBetween, TIE_DEG,
+  transpose, norm, detectOrientation, angleBetween, TIE_DEG, bodyAxes,
 } = await import(SRC)
+const { horizonLine, heading, number } = await import(
+  new URL(`${ROOT}/frontend/src/components/status/horizon.js`, import.meta.url).href)
 
 const expected = JSON.parse(readFileSync(
   new URL('rot_expected.json', import.meta.url), 'utf8'))
@@ -262,6 +265,50 @@ check('level reads -1 g on z, as ArduPilot logs it', (() => {
 })())
 check('fromEuler(0,0,0) is the identity',
   fromEuler(0, 0, 0).every((row, i) => row.every((c, j) => Math.abs(c - (i === j ? 1 : 0)) < 1e-12)))
+
+// ───────── the Status tab
+// The picture has x to the right, y up and z towards the viewer. Seen from
+// behind, a level drone has its right side on the right and its tail in front.
+console.log('\nthe pictures of the Status tab')
+const near = (v, want) => v.every((x, i) => Math.abs(x - want[i]) < 1e-9)
+const [right, top, tail] = bodyAxes(0, 0, 0)
+check('level and facing north, the nose points away from the viewer',
+  near(right, [1, 0, 0]) && near(top, [0, 1, 0]) && near(tail, [0, 0, 1]))
+check('roll right drops its right side', bodyAxes(30, 0, 0)[0][1] < -0.49 && Math.abs(bodyAxes(30, 0, 0)[2][1]) < 1e-9)
+check('pitch up lifts the nose and drops the tail', bodyAxes(0, 30, 0)[2][1] < -0.49 && Math.abs(bodyAxes(0, 30, 0)[0][1]) < 1e-9)
+check('facing east, the nose points to the right', near(bodyAxes(0, 0, 90)[2], [-1, 0, 0]))
+check('it is never mirrored: right x top is the tail', (() => {
+  for (let r = -180; r < 180; r += 45) {
+    for (let p = -90; p <= 90; p += 30) {
+      for (let y = 0; y < 360; y += 60) {
+        const [a, b, c] = bodyAxes(r, p, y)
+        const x = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+        if (!near(x, c)) return false
+      }
+    }
+  }
+  return true
+})())
+
+// a display of 320 x 400 with its middle at 184, and 6 pixels to a degree
+const line = (roll, pitch) => horizonLine(roll, pitch, 6, 160, 184, 216)
+const ends = ({ angle, edge }) => [-160, 160].map((x) => (edge + x * Math.sin(angle)) / Math.cos(angle))     // its height at both sides, down
+check('nose up, the horizon sinks; nose down, it climbs', line(0, 10).edge === 60 && line(0, -10).edge === -60)
+check('roll right, its right end is the higher one', ends(line(20, 0))[1] < -50 && ends(line(20, 0))[0] > 50)
+check('there is always some of the sky and some of the ground', (() => {
+  for (let r = -180; r <= 180; r += 5) {
+    for (let p = -90; p <= 90; p += 5) {
+      // sky and ground at the corners, by which side of the line they are on
+      const { angle, edge } = line(r, p)
+      const below = [[-160, -184], [160, -184], [-160, 216], [160, 216]].map(([x, y]) => -x * Math.sin(angle) + y * Math.cos(angle) > edge)
+      if (below.every(Boolean) || !below.some(Boolean)) return false
+    }
+  }
+  return true
+})())
+check('numbers: a real minus, no "−0", a dash for what is not known',
+  number(-3.26, 1) === '−3.3' && number(-0.04, 1) === '0.0' && number(12, 0) === '12' && number(null, 1) === '—')
+check('a heading is always 0 to 359', heading(-0.4) === 0 && heading(359.7) === 0 && heading(-90) === 270 && heading(725) === 5)
 
 console.log(`\n${ok} ok, ${fail} failed`)
 process.exit(fail ? 1 : 0)

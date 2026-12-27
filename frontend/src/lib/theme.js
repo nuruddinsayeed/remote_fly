@@ -11,6 +11,8 @@
 // So the choice is the operator's and it outlives the session; the machine's
 // own preference only decides what they get before they have made one.
 
+import { useEffect, useState } from 'react'
+
 const KEY = 'rf.theme'
 export const THEMES = ['dark', 'light']
 
@@ -30,6 +32,17 @@ function stored () {
 
 export function currentTheme () {
   return document.documentElement.getAttribute('data-theme') || 'dark'
+}
+
+/** The current theme; re-renders the caller when it changes. */
+export function useTheme () {
+  const [theme, setTheme] = useState(currentTheme)
+  useEffect(() => {
+    const on = () => setTheme(currentTheme())
+    window.addEventListener('rf-theme', on)
+    return () => window.removeEventListener('rf-theme', on)
+  }, [])
+  return theme
 }
 
 export function applyTheme (name) {

@@ -7,6 +7,9 @@ table.
 --armed      start in the air (default: disarmed on the ground)
 --no-loiter  refuse LOITER/POSHOLD like a copter without a position estimate
 --prearm-fail TEXT  refuse arming with this STATUSTEXT (e.g. "PreArm: Throttle too high")
+--pose=R,P,Y,V,C  sit or fly like this all the time: roll, pitch and yaw in
+             degrees, ground speed and climb in m/s (default: nearly level,
+             turning slowly)
 Arming obeys MAV_CMD_COMPONENT_ARM_DISARM like ArduCopter: not in LAND/RTL,
 no disarm while flying, auto-disarm after 10 s armed on the ground.
 
@@ -43,6 +46,7 @@ ap.add_argument("--mode", default=None)
 ap.add_argument("--alt", type=float, default=0.8)
 ap.add_argument("--no-loiter", action="store_true")
 ap.add_argument("--prearm-fail", default="")
+ap.add_argument("--pose", default="")
 ap.add_argument("--params", type=int, default=420)
 ap.add_argument("--drop", type=int, default=7)
 ap.add_argument("--drop-fill", action="store_true")
@@ -67,6 +71,7 @@ ap.add_argument("--reboot-s", type=float, default=4.0)
 # ignored because there is no UART behind it to configure.
 ap.add_argument("--serial", default="")
 a = ap.parse_args()
+pose = [float(v) for v in a.pose.split(",")] if a.pose else None
 
 ml = mavutil.mavlink
 NUM = {v: k for k, v in mavutil.mode_mapping_acm.items()}
@@ -380,8 +385,9 @@ while time.time() - t0 < a.seconds:
         base = ml.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED | (ml.MAV_MODE_FLAG_SAFETY_ARMED if armed else 0)
         send(mav.heartbeat_encode(ml.MAV_TYPE_QUADROTOR, ml.MAV_AUTOPILOT_ARDUPILOTMEGA, base, mode,
                                   ml.MAV_STATE_ACTIVE if armed else ml.MAV_STATE_STANDBY))
-    send(mav.attitude_encode(int(t * 1000), 0.01, -0.02, math.radians(30 + t), 0, 0, 0))
-    send(mav.vfr_hud_encode(0, 0.0, int(30 + t) % 360, 40 if armed else 0, alt, 0.0))
+    roll, pitch, yaw, speed, climb = pose or (0.57, -1.15, 30 + t, 0.0, 0.0)
+    send(mav.attitude_encode(int(t * 1000), *map(math.radians, (roll, pitch, yaw)), 0, 0, 0))
+    send(mav.vfr_hud_encode(0, speed, int(yaw) % 360, 40 if armed else 0, alt, climb))
     send(mav.distance_sensor_encode(int(t * 1000), 2, 700, max(2, int(alt * 100)), 10, 1,
                                     ml.MAV_SENSOR_ROTATION_PITCH_270, 0))
     send(mav.sys_status_encode(0, 0, 0, 500, 15800, 950, 72, 0, 0, 0, 0, 0, 0))

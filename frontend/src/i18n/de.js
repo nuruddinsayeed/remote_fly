@@ -404,6 +404,7 @@ export default {
   "{n} of {asked} written. {bad} not written; each row says why.": "{n} von {asked} geschrieben. {bad} nicht geschrieben; jede Zeile nennt den Grund.",
   // ── status: sensors
   "Drone attitude: roll {r}°, pitch {p}°, heading {h}°": "Fluglage der Drohne: Roll {r}°, Nick {p}°, Kurs {h}°",
+  "Flight display: roll {r}°, pitch {p}°, heading {h}°, speed {v} m/s, height {a} m, climb {c} m/s": "Fluganzeige: Roll {r}°, Nick {p}°, Kurs {h}°, Geschwindigkeit {v} m/s, Höhe {a} m, Steigen {c} m/s",
   "No attitude from the drone yet": "Noch keine Fluglage von der Drohne",
   "Gyro": "Gyroskop",
   "Barometer": "Barometer",

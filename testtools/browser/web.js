@@ -2,9 +2,10 @@
 // port, look around, change parameters, fetch logs, arm, land, pull the cable.
 // run_web.sh starts what each part needs and runs them side by side.
 //
-//   node web.js pages|air|cable|twoports|relay|layout
+//   node web.js pages|air|cable|twoports|relay|layout|status
 const { readFileSync } = require('fs')
 const { chromium } = require('playwright')
+const { seen } = require('./picture')
 const OUT = process.env.OUT || '.'
 const B = process.env.RF || 'http://127.0.0.1:8011'
 const PART = process.argv[2] || 'pages'
@@ -54,6 +55,9 @@ const readTable = async () => {
   await page.locator('main').getByRole('button', { name: /^(Read|Re-read)$/ }).first().click()
   return until(async () => /TABLE\s*READ\b(?!ING)/i.test(await main()), 25)
 }
+
+const DRONE = 'main [role="img"] canvas'
+const DISPLAY = 'main canvas[role="img"]'
 
 const PARTS = {
   // a board on the bench, and every page once
@@ -264,6 +268,73 @@ const PARTS = {
     await link().click()
     await button(/^Disconnect/).click()
     ok(await until(async () => await mine() === 'false', 4), 'the port is let go')
+  },
+
+  // the drone in 3D and the flight display, for one that is armed, rolled 20
+  // degrees right, 10 nose down, faces east, and sinks from 2 m
+  async status () {
+    const told = 'Flight display: roll 20.0°, pitch −10.0°, heading 90°, speed 3.2 m/s, height 2.0 m, climb −0.6 m/s'
+    const label = () => page.locator(DISPLAY).getAttribute('aria-label')
+    ok(await until(async () => await label() === told, 6), 'the flight display has what the drone reports', await label())
+    ok(await page.locator(DRONE).waitFor({ timeout: 5000 }).then(() => true, () => false), 'the drone is there in 3D')
+    await page.waitForTimeout(1500)                       // until everything has arrived
+    const h = await seen(page, DISPLAY)
+    ok(h.brown.y > h.blue.y && h.brown.share > h.blue.share, 'nose down, there is more ground than sky, and it is below', JSON.stringify(h))
+    ok(h.blue.tilt < -0.03 && h.blue.x < 0.47, 'rolled right, the horizon is higher on the right', JSON.stringify(h.blue))
+    let d = await seen(page, DRONE)
+    ok(d.blue.x > d.red.x + 0.15, 'facing east, its nose points to the right', JSON.stringify(d))
+    await page.screenshot({ path: `${OUT}/75-web-status.png` })
+
+    await button(/^Reset front$/).click()
+    ok(await until(async () => /front 90°/.test(await main()), 2), 'the front is where the nose points')
+    await page.waitForTimeout(1200)
+    d = await seen(page, DRONE)
+    ok(Math.abs(d.blue.x - d.red.x) < 0.08 && d.blue.y < d.red.y - 0.05, 'and now it points away from the viewer', JSON.stringify(d))
+    ok(d.blue.tilt > 0.1, 'with its right side down', JSON.stringify(d.blue))
+
+    await page.evaluate((selector) => {
+      const lose = document.querySelector(selector).getContext('webgl2').getExtension('WEBGL_lose_context')
+      lose.loseContext()
+      setTimeout(() => lose.restoreContext(), 300)
+    }, DRONE)
+    await page.waitForTimeout(1500)
+    const back = await seen(page, DRONE)
+    ok(Math.abs(back.light - d.light) < 4 && Math.abs(back.body.share - d.body.share) < 0.01, 'it is back after the graphics card was gone', JSON.stringify([d, back]))
+
+    await page.locator('header button[aria-label^="Switch to"]').click()
+    await page.waitForTimeout(600)
+    const other = await seen(page, DRONE)
+    ok(Math.abs(other.light - d.light) > 15, 'the other theme has other colours', JSON.stringify([d.light, other.light]))
+    for (let i = 0; i < 20; i++) { await tab(i % 2 ? 'Status' : 'Logs'); await page.waitForTimeout(60) }
+    await page.waitForTimeout(400)
+    const again = await seen(page, DRONE)
+    ok(await page.locator('main canvas').count() === 2 && Math.abs(again.light - other.light) < 4, 'and stays the same however often the tab is opened', JSON.stringify([other.light, again.light]))
+
+    const cut = []
+    for (const [w, tall] of [[360, 740], [768, 1024], [1100, 700], [1500, 1000], [2560, 1300]]) {
+      await page.setViewportSize({ width: w, height: tall })
+      await page.waitForTimeout(250)
+      const bad = await page.evaluate((selectors) => {
+        const boxes = selectors.map((x) => document.querySelector(x).getBoundingClientRect())
+        const apart = boxes[0].right <= boxes[1].left + 1 || boxes[0].bottom <= boxes[1].top + 17
+        return document.documentElement.scrollWidth > window.innerWidth || !apart || boxes.some((b) => b.width < 230 || b.height < 230)
+      }, [DRONE, DISPLAY])
+      if (bad) cut.push(w)
+    }
+    ok(!cut.length, 'both have their room, from a phone to a big monitor', cut.join(' '))
+
+    const plain = await page.context().newPage()          // a computer that cannot draw in 3D
+    await plain.addInitScript(() => {
+      localStorage.setItem('rf.lang', 'de')
+      const real = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest) }
+    })
+    await plain.goto(B, { waitUntil: 'load' })
+    ok(await plain.locator('main [role="img"][aria-label="Fluglage der Drohne: Roll 20°, Nick -10°, Kurs 90°"] svg').waitFor({ timeout: 6000 }).then(() => true, () => false),
+      'without a graphics card there is a simpler drawing')
+    ok(/^Fluganzeige: Roll 20\.0°, Nick −10\.0°, Kurs 90°/.test(await plain.locator(DISPLAY).getAttribute('aria-label')), 'and the flight display, in German here')
+    await plain.screenshot({ path: `${OUT}/76-web-status-plain.png` })
+    await plain.close()
   },
 
   // the top bar, for the longest flight mode, in both languages

@@ -117,8 +117,9 @@ the link is refused mid-flight, and pulls the cable to check the fall-back.
     python3 -I gen_binlog.py _binlogs/twoimu.bin --gyros 2
     python3 -I gen_binlog.py _binlogs/postonly.bin --gyros 2 --bat-opt 2
     node test_binlog.mjs ..              # 56  reading a .bin
-    node test_rotations.mjs ..           # 41  board orientation, and the six
-                                         #     calibration attitudes
+    node test_rotations.mjs ..           # 51  board orientation, the six
+                                         #     calibration attitudes, and which
+                                         #     way the Status tab's pictures turn
     python3 -I test_quiet.py ..          # 26  which option bits silence the FC
 
 `gen_binlog.py` writes a dataflash log whose batch IMU samples are named sine
@@ -165,7 +166,7 @@ look for.
     motortest.js                         # 20  motor test and ports
     direction.js                         # 21  motor direction, and the MAVLink
                                          #     option bits as plain settings
-    calibrate.js                         # 30  accelerometer and compass
+    calibrate.js                         # 32  accelerometer and compass
     theme.js                             # 14  dark/daylight, and a contrast sweep
     filter.js                            # 40  the filter review end to end
     reallog.js                           # 22  a real flight log
@@ -176,14 +177,18 @@ it. `filter.js` reads the generated fixtures from `../_binlogs` unless
 says otherwise. `browser/quietbanner.js` needs its own backend with
 `RF_QUIET_AFTER_S=4` and a `--mute` flight controller; see the comment at the
 top of it.
+`calibrate.js` also reads from the pictures whether the drone lies the way the
+text says; `RF_PLAIN=1` does that for the simple drawing, which a computer
+without a graphics card gets.
 
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 140 connecting, the pages, a cable
+    bash browser/run_web.sh              # 155 connecting, the pages, a cable
                                          #     that is pulled, two ports, a
-                                         #     landing, the radio, the website
-                                         #     (a minute)
+                                         #     landing, the drone in 3D and the
+                                         #     flight display, the radio, the
+                                         #     website (a minute)
     bash browser/run_web.sh cable        #     or one part of it
 
     RF_PLUGGED=1 node browser/web_server.mjs 8011     # and fake_fc.py, then

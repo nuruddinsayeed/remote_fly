@@ -121,6 +121,17 @@ export const mul = (m, v) => [
   m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
 ]
 
+/** Where a drone in this attitude points its right side, its top and its tail,
+    in a picture with x to the right, y up and z towards the viewer, who looks
+    north. */
+export function bodyAxes (rollDeg, pitchDeg, yawDeg) {
+  const R = fromEuler(rollDeg, pitchDeg, yawDeg)
+  return [[0, 1, 0], [0, 0, -1], [-1, 0, 0]].map((v) => {
+    const [n, e, d] = mul(R, v)
+    return [e, -d, -n]
+  })
+}
+
 /** Transpose, which for a rotation is the inverse. */
 export const transpose = (m) => [
   [m[0][0], m[1][0], m[2][0]],

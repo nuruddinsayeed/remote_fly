@@ -1,13 +1,31 @@
 // Drive the Accelerometer and Compass pages against the fake flight
 // controller: the orientation wizard, the six-position accelerometer
 // conversation, and a compass run from start to saved offsets.
+//
+//   RF_PLAIN=1 node calibrate.js     in a browser without a graphics card
 const { chromium } = require('playwright')
+const { drawn, seen } = require('./picture')
 const OUT = process.env.OUT || '.'
 const B = process.env.RF || 'http://127.0.0.1:8011'
+const PLAIN = process.env.RF_PLAIN === '1'
 const fail = []
 const ok = (c, what, d = '') => {
   console.log(`  ${c ? 'PASS' : 'FAIL'}  ${what}${c ? '' : '  <- ' + d}`)
   if (!c) fail.push(what)
+}
+
+// How the drone has to lie in the picture, which is drawn from behind it: where
+// its nose is (blue) and its tail (red), and to which side its top faces, by
+// what is on it (white). The pictures of the two sides were once swapped, and
+// the ones of nose up and nose down as well.
+const across = (p) => p.white.x - p.body.x - (PLAIN ? 0 : 0.08)     // the 3D one has it on its tail, which is to the right
+const LIES = {
+  'Level, right way up': (p) => p.blue.y < p.red.y - 0.05 && p.blue.x < p.red.x - 0.1 && p.white.y < p.body.y,
+  'On its left side': (p) => across(p) < -0.02 && p.blue.x < p.red.x - 0.1,
+  'On its right side': (p) => across(p) > 0.02 && p.blue.x < p.red.x - 0.1,
+  'Nose down': (p) => p.blue.y > p.red.y + 0.2,
+  'Nose up': (p) => p.blue.y < p.red.y - 0.2,
+  'Upside down, on its back': (p) => p.blue.y < p.red.y - 0.05 && p.blue.x < p.red.x - 0.1 && p.white.y > p.body.y,
 }
 
 ;(async () => {
@@ -16,6 +34,25 @@ const ok = (c, what, d = '') => {
     viewport: { width: 1680, height: 1180 }, deviceScaleFactor: 2,
   })
   await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
+  if (PLAIN) {
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest) }
+    })
+  }
+  const PICTURE = `main [role="img"] ${PLAIN ? 'svg' : 'canvas'}`
+  const look = () => (PLAIN ? drawn : seen)(page, PICTURE)
+  /** The picture of the drone, once it has stopped turning. */
+  const settled = async () => {
+    let now = await look()
+    for (let i = 0; i < 20; i++) {
+      const before = now
+      await page.waitForTimeout(300)
+      now = await look()
+      if (JSON.stringify(now) === JSON.stringify(before)) break
+    }
+    return now
+  }
   const errs = []
   page.on('pageerror', (e) => errs.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })
@@ -69,8 +106,8 @@ const ok = (c, what, d = '') => {
   await page.getByRole('button', { name: /Measure it/ }).click()
   await page.waitForTimeout(1200)
   ok(/Level/.test(await main.innerText()), 'the wizard asks for the first attitude')
-  ok(await page.locator('svg[aria-label*="Level"]').count() >= 1,
-    'and draws the drone in it')
+  ok(await page.locator('[role="img"][aria-label*="Level"]').count() === 1
+    && await page.locator(PICTURE).count() === 1, 'and draws the drone in it')
   await page.screenshot({ path: `${OUT}/41-orientation.png` })
 
   // The fake board can be picked up: outside a calibration it takes an
@@ -137,18 +174,22 @@ const ok = (c, what, d = '') => {
     'the board asks for a position and waits')
   await page.screenshot({ path: `${OUT}/43-accel-cal.png` })
 
-  const seen = []
+  const asked = []
+  const wrong = []
   for (let i = 0; i < 6; i++) {
     const btn = page.getByRole('button', { name: /It is in position/ })
     if (!await btn.count()) break
-    const label = await page.locator('[class*="wizSide"] strong').first().innerText()
-    seen.push(label.trim())
+    const label = (await page.locator('[class*="wizSide"] strong').first().innerText()).trim()
+    asked.push(label)
+    const p = await settled()
+    if (!LIES[label]?.(p)) wrong.push(`${label}: ${JSON.stringify(p)}`)
     await btn.click()
     await page.waitForTimeout(2600)
   }
-  ok(seen.length === 6, 'all six positions are asked for', seen.join(' → '))
-  ok(/left side/i.test(seen.join(' ')) && /nose up/i.test(seen.join(' ')),
-    'including the side and nose attitudes', seen.join(' → '))
+  ok(asked.length === 6, 'all six positions are asked for', asked.join(' → '))
+  ok(/left side/i.test(asked.join(' ')) && /nose up/i.test(asked.join(' ')),
+    'including the side and nose attitudes', asked.join(' → '))
+  ok(!wrong.length, 'and the drone in the picture lies the same way', wrong.join(' | '))
   await page.waitForTimeout(2500)
   ok(/Calibration saved/.test(await main.innerText()),
     'and the run finishes', (await main.innerText()).slice(0, 300))

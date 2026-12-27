@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.3.1-2D89CC)
+![version](https://img.shields.io/badge/version-1.3.2-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 
 A web dashboard for flying and setting up an ArduPilot drone with the
@@ -37,8 +37,9 @@ have the radio.
 - **Missions with camera.** Find a person, a drone, a chair and more, and land
   1.5 m away. Ready-made plans, no LLM; you approve them like any plan.
 - **The drone at a glance.** A live 3D view of how the drone is sitting or
-  flying, which of its sensors are fitted and healthy, battery, radio link,
-  GPS and the log, on one screen.
+  flying, a flight display with horizon, speed, height and heading, which of
+  its sensors are fitted and healthy, battery, radio link, GPS and the log, on
+  one screen.
 - **Safety first.** An **Emergency Land** button is on every screen, plus an
   arm/disarm switch and a reboot button for the flight controller.
 - **Set up the flight controller.** Frame type, motor test and direction,
@@ -184,8 +185,8 @@ cd frontend && npm install && npm run dev          # UI on :5173
 cd frontend && npm install && npm run dev:web      # the version without the backend
 ```
 
-Frontend: React 18 + Vite. Backend: FastAPI + pymavlink + OpenCV. The API
-reference and a map of the backend code are in
+Frontend: React 18 + Vite, and three.js for the 3D drone. Backend: FastAPI +
+pymavlink + OpenCV. The API reference and a map of the backend code are in
 [backend/README.md](backend/README.md).
 
 Both versions are built from the same pages. In the one without the backend, a

@@ -4,6 +4,27 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.3.2] - 2026-12-27
+
+Added
+
+- **Status** tab: a flight display beside the drone, with the horizon, roll,
+  pitch, heading, ground speed, height and climb.
+
+Changed
+
+- A new 3D drone, in both versions. In the **Status** tab it moves like the
+  real one. In the accelerometer calibration and the board orientation it
+  shows how to lay the drone down, and turns to the next position. Its front
+  is blue, its back is red and has two thick white antennas, so that they are
+  easy to tell apart. A computer without a graphics card gets a simple
+  drawing.
+
+Fixed
+
+- Accelerometer calibration and board orientation: the pictures for the left
+  and the right side were swapped. The text was right.
+
 ## [1.3.1] - 2026-12-27
 
 Added
