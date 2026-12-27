@@ -23,7 +23,8 @@ function systemTheme () {
   } catch { return 'dark' }
 }
 
-function stored () {
+/** What the operator has chosen, or null. */
+export function stored () {
   try {
     const v = window.localStorage.getItem(KEY)
     return THEMES.includes(v) ? v : null

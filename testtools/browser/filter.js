@@ -122,11 +122,12 @@ const val = async (name) => {
   `${await sg.locator('select').count()} selects`)
   await sg.screenshot({ path: `${OUT}/62-spectrogram.png` })
 
-  // ── write the result to the flight controller
-  const before = await val('INS_HNTCH_BW')
-  ok(before === 40, 'the flight controller starts at BW 40', String(before))
+  // ── write the result to the flight controller, once its parameters are here
   const write = cfgPanel.getByRole('button', { name: /Write to the flight controller/ })
   ok(await write.count() === 1, 'there is a write button')
+  for (let i = 0; i < 150 && !await write.isEnabled(); i++) await page.waitForTimeout(100)
+  const before = await val('INS_HNTCH_BW')
+  ok(before === 40, 'the flight controller starts at BW 40', String(before))
   await write.click()
   await page.waitForTimeout(3500)
   const after = await val('INS_HNTCH_BW')

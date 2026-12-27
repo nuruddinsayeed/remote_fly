@@ -1,0 +1,23 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.1'
+    }
+}
+
+apply from: 'variables.gradle'
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        // the USB library is published here, and nothing else is taken from it
+        maven {
+            url = 'https://jitpack.io'
+            content { includeGroup 'com.github.mik3y' }
+        }
+    }
+}

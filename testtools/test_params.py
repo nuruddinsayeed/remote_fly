@@ -61,7 +61,7 @@ def wait_read(timeout=90):
     while time.time() < end:
         t = call("GET", "/api/params")[1]
         last = t["progress"]
-        if last["status"] != "reading":
+        if last["status"] not in ("idle", "reading", "stale"):
             return t
         time.sleep(0.5)
     print("  (read never finished)")
@@ -94,9 +94,7 @@ def main() -> int:
     try:
         print("1. reading the table over a lossy link")
         t0 = time.time()
-        st, res = call("POST", "/api/params/read")
-        ok(st == 200, "the read starts", res)
-        table = wait_read()
+        table = wait_read()              # it starts by itself
         p = table["progress"]
         print(f"     {p['status']}: {p['received']} of {p['count']} in "
               f"{time.time() - t0:.1f} s")

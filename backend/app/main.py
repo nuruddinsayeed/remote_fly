@@ -367,7 +367,8 @@ def _params_need_idle_link() -> None:
 @app.get("/api/params")
 def params_table() -> Dict[str, Any]:
     """The table as last heard from the aircraft, with each parameter's group,
-    description, unit, range and options. Empty until a read is asked for."""
+    description, unit, range and options. It is read by itself when a drone
+    connects, and again after a reboot."""
     return HUB.params.snapshot()
 
 

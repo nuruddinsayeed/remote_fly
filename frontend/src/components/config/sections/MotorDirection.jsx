@@ -228,7 +228,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
         )}
         {!form.has('SERVO_BLH_AUTO') && !form.has('SERVO_BLH_MASK') && (
           <p className={styles.note}><Icon name="warn" size={14} />
-            {trx('No <mono>SERVO_BLH_*</mono> parameters in the table. Read the parameters first; if they are still missing, this firmware was built without BLHeli passthrough.')}
+            {trx('No <mono>SERVO_BLH_*</mono> parameters in the table. If it is complete, this firmware was built without BLHeli passthrough.')}
           </p>
         )}
       </Panel>

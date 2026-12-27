@@ -20,7 +20,7 @@ export default function DevicePicker ({
 }) {
   const [pick, setPick] = useState(() => (on?.id ? startChoice(form, n, on.id, on) : null))
   useEffect(() => {
-    const key = (e) => { if (e.key === 'Escape') onClose() }
+    const key = (e) => { if (e.key === 'Escape') { onClose(); e.preventDefault() } }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
@@ -148,7 +148,7 @@ export default function DevicePicker ({
             <p className={styles.later}>
               <Icon name="refresh" size={14} />
               <span>
-                {trx('<b>After the reboot:</b> {v}. These do not exist until the flight controller has restarted with this port as MAVLink. Read the parameters again then, and this port will offer to finish.', { v: plan.later.map((c) => `${c.name} = ${c.value}`).join(', ') })}
+                {trx('<b>After the reboot:</b> {v}. These do not exist until the flight controller has restarted with this port as MAVLink. The parameters are loaded again then, and this port will offer to finish.', { v: plan.later.map((c) => `${c.name} = ${c.value}`).join(', ') })}
               </span>
             </p>
           )}

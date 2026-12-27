@@ -3,6 +3,11 @@
 .pop svg { flex: none; }
 .checks { margin: -4px 0 0; padding: 0 0 0 34px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 .checks li + li { margin-top: 4px; }
+.wifi {
+  display: block; margin: 6px 0 2px; padding: 7px 12px; border-radius: 8px;
+  border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text);
+  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
 @media (min-width: 521px) {
   .wide.wide { width: 440px; }
 }

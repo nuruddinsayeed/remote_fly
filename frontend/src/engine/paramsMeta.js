@@ -90,7 +90,7 @@ const DIR = { ArduCopter: 'ArduCopter', ArduPlane: 'ArduPlane', ArduRover: 'Rove
 export async function fetchDefinitions (vehicle) {
   const url = `https://autotest.ardupilot.org/Parameters/${DIR[vehicle] || 'ArduCopter'}/apm.pdef.json`
   const failed = (why) => ({ ok: false, url, why,
-    error: 'could not download the parameter definitions. This computer needs to reach ardupilot.org.' })
+    error: 'could not download the parameter definitions. This device needs to reach ardupilot.org.' })
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(45000) })
     if (!res.ok) return failed(`HTTP ${res.status}`)

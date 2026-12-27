@@ -68,7 +68,7 @@ export default function PortsSection({ form, telemetry, notify }) {
         </p>
         {!ports.length && (
           <p className={styles.note}><Icon name="warn" size={14} />
-            {tr('No SERIALn parameters in the table. Read the parameters first.')}
+            {tr('No SERIALn parameters in the table. Read the parameters again.')}
           </p>
         )}
         <div className={styles.portGrid}>
@@ -101,7 +101,7 @@ export default function PortsSection({ form, telemetry, notify }) {
                 </div>
                 {isMav && hasMavOptions && mavName && !form.has(mavName) && (
                   <p className={styles.muted}>
-                    {trx('<mono>{mavName}</mono> is not in the table — read the parameters again after changing the protocol.', { mavName })}
+                    {trx('<mono>{mavName}</mono> is not there until the flight controller has restarted with this protocol.', { mavName })}
                   </p>
                 )}
               </div>

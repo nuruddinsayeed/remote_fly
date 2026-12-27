@@ -8,6 +8,7 @@ import { Select } from '../common/Field'
 import { HarmonicNotch, centresAt, readNotch } from '../../lib/notch'
 import { lowPassCoeffs } from '../../lib/dsp'
 import { steadiestWindow } from '../../lib/hover'
+import { shell } from '../../lib/shell'
 import FlightData from './FlightData'
 import ImuSpectrum from './ImuSpectrum'
 import FilterConfig from './FilterConfig'
@@ -231,7 +232,7 @@ export default function FilterReview () {
             </Button>
           : null}>
         <p className={styles.hint}>
-          {tr("Work out the notch filters on the ground. A log holds the gyro as the sensor saw it; this applies ArduPilot's own filter arithmetic to those samples, so you can change a setting and see what it would have done on that flight — then write the result to the aircraft. Nothing is uploaded: the log is read here, in this browser.")}
+          {tr("Work out the notch filters on the ground. A log holds the gyro as the sensor saw it; this applies ArduPilot's own filter arithmetic to those samples, so you can change a setting and see what it would have done on that flight — then write the result to the aircraft. Nothing is uploaded: the log is read here.")}
         </p>
         <p className={styles.credit}>
           <Icon name="external" size={13} />
@@ -249,7 +250,7 @@ export default function FilterReview () {
             <p>{tr('or choose one — logs are on the SD card, or pull one over the radio on the Flight controller logs page.')}</p>
           </div>
           <label className={styles.pick}>
-            <input type="file" accept=".bin,.BIN" hidden
+            <input type="file" accept={shell ? undefined : '.bin,.BIN'} hidden
               onChange={(e) => openFile(e.target.files?.[0])} />
             <span className={styles.pickBtn}><Icon name="upload" size={15} />{' '}{tr('Choose a file')}</span>
           </label>

@@ -34,7 +34,7 @@ export default function RebootButton () {
     if (!connected) dropped.current = true
     const over = () => {
       setPhase(null)
-      if (connected) notify(tr('The flight controller is back up. Read the parameters again.'), 'ok', 9000)
+      if (connected) notify(tr('The flight controller is back up. Its parameters are being loaded again.'), 'ok', 9000)
       else if (radio) notify(tr('No heartbeat {s} s after the reboot. Check power and the radio.', { s: BACK_BY_S }), 'error', 12000)
       else notify(tr('No heartbeat {s} s after the reboot. Check the USB cable, or choose the port again.', { s: BACK_BY_S }), 'error', 12000)
     }

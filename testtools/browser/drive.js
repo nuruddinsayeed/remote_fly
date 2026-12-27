@@ -19,7 +19,8 @@ const ok = (cond, what, detail = '') => {
   page.on('pageerror', (e) => errors.push(String(e)))
 
   await page.goto(`${B}/#params`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(1500)
+  await page.locator('[class*="rowWrap"]').first().waitFor()        // the parameters are loaded by themselves
+  await page.waitForTimeout(500)
 
   // the tab is there and selected
   ok(await page.locator('header button', { hasText: 'Params' }).count() > 0, 'the Params tab is in the top bar')
@@ -212,7 +213,8 @@ const ok = (cond, what, detail = '') => {
   const phone = await browser.newPage({ viewport: { width: 414, height: 900 }, deviceScaleFactor: 2 })
   await phone.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   await phone.goto(`${B}/#params`, { waitUntil: 'networkidle' })
-  await phone.waitForTimeout(1200)
+  await phone.locator('[class*="rowWrap"]').first().waitFor()
+  await phone.waitForTimeout(500)
   await phone.locator('[class*="search"] input').fill('ATC_RAT_PIT_P')
   await phone.waitForTimeout(500)
   ok(await phone.locator('[class*="rowWrap"]').count() >= 1, 'the table is reachable on a phone')

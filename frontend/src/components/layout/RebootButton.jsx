@@ -42,7 +42,7 @@ export default function RebootButton() {
     if (phase !== 'waiting') return undefined
     if (connected && Date.now() - since.current > 2500) {
       setPhase(null)
-      notify(tr('The flight controller is back up. Read the parameters again.'), 'ok', 9000)
+      notify(tr('The flight controller is back up. Its parameters are being loaded again.'), 'ok', 9000)
       return undefined
     }
     const id = setTimeout(() => {

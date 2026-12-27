@@ -40,7 +40,7 @@ async function run (context) {
   let d = drone('--params', '420', '--drop', '9', '--reboot-s', '5')
   ok(await up(), 'which is there as soon as it sends', JSON.stringify(await link()))
   ok(/^127\.0\.0\.1:\d+$/.test((await link()).drone_addr) && await until(() => v.shows('connected'), 3), 'and shown', await v.bar())
-  ok(await v.readTable(), 'the parameters are read, with losses on the way')
+  ok(await v.tableLoaded(), 'the parameters are loaded, with losses on the way')
 
   const second = await visit(context, AT, { expected })
   await second.radio()

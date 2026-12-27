@@ -1,6 +1,8 @@
 node_modules/
 frontend/dist/
 frontend/dist-web/
+mobile/www/
+mobile/*.apk
 backend/settings.json
 backend/logs/
 backend/param_backups/

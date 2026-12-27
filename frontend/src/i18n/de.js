@@ -88,9 +88,12 @@ export default {
   "Hide this message": "Meldung ausblenden",
   "Hide (the flight controller stays in LAND)": "Ausblenden (der Flugcontroller bleibt in LAND)",
   // ── layout: params line
-  "Reading parameters": "Parameter werden gelesen",
+  "Loading parameters": "Parameter werden geladen",
+  "{n} parameters loaded": "{n} Parameter geladen",
+  "{have} of {n} parameters loaded": "{have} von {n} Parametern geladen",
+  "The parameters could not be loaded": "Die Parameter ließen sich nicht laden",
   // ── layout: reboot
-  "The flight controller is back up. Read the parameters again.": "Der Flugcontroller ist wieder da. Parameter erneut lesen.",
+  "The flight controller is back up. Its parameters are being loaded again.": "Der Flugcontroller ist wieder da. Seine Parameter werden neu geladen.",
   "Rebooting. The link drops for a few seconds.": "Neustart. Die Verbindung bricht für einige Sekunden ab.",
   "REBOOTING": "NEUSTART…",
   "CONFIRM": "BESTÄTIGEN",
@@ -160,6 +163,7 @@ export default {
   "Stopping: the stack is landing": "Stoppe: der Stack landet",
   "EMERGENCY LANDING": "NOTLANDUNG",
   "Checking that the stack's Python can load the detector": "Prüfe, ob das Python des Stacks den Detektor laden kann",
+  "Waiting until the parameters have arrived": "Warte, bis die Parameter angekommen sind",
   "Taking off": "Hebe ab",
   "Airborne": "In der Luft",
   "Landing": "Landet",
@@ -174,6 +178,7 @@ export default {
   "Emergency landing: mission stopped": "Notlandung: Mission gestoppt",
   "Mission complete": "Mission abgeschlossen",
   "Stopped by the operator; the stack landed": "Vom Bediener gestoppt; der Stack ist gelandet",
+  "Stopped by the operator before the start": "Vom Bediener vor dem Start gestoppt",
   "Mission complete (simulator)": "Mission abgeschlossen (Simulator)",
   "Emergency landing (simulator)": "Notlandung (Simulator)",
   "Stopped (simulator)": "Gestoppt (Simulator)",
@@ -393,8 +398,6 @@ export default {
   "{n} of {asked} written. {bad} not written: {list}": "{n} von {asked} geschrieben. {bad} nicht geschrieben: {list}",
   "Configure sections": "Bereiche der Konfiguration",
   "Configure flight controller": "Flugcontroller konfigurieren",
-  "This tab configures the flight controller by changing its parameters, so it needs the parameter table first. Reading it takes a while over this radio.": "Dieser Tab konfiguriert den Flugcontroller über seine Parameter und braucht daher zuerst die Parametertabelle. Das Lesen dauert über diese Funkverbindung eine Weile.",
-  "Read from the drone": "Von der Drohne lesen",
   "Last write: {n} written": "Letztes Schreiben: {n} geschrieben",
   ", {n} refused": ", {n} abgelehnt",
   // ── params: page
@@ -926,18 +929,24 @@ export default {
   ' · read at {v}': ' · gelesen um {v}',
   ' · some never arrived; read again to fill them in':
     ' · einige kamen nie an; erneut lesen, um sie zu ergänzen',
-  'Nothing has been read yet. The whole table comes down the telemetry link, which takes a while on this radio.':
-    'Noch nichts gelesen. Die ganze Tabelle kommt über die Telemetrieverbindung; das dauert über diesen Funk eine Weile.',
   'A mission is flying on this link. Parameters are read and written between flights.':
     'Eine Mission fliegt über diese Verbindung. Parameter werden zwischen den Flügen gelesen und geschrieben.',
+
+  // ── params/NoTable
+  'The parameters are loaded by themselves as soon as a drone is connected.':
+    'Die Parameter werden von selbst geladen, sobald eine Drohne verbunden ist.',
+  'The parameters are being loaded from the drone.': 'Die Parameter werden von der Drohne geladen.',
+  'The drone is armed. Its parameters are loaded as soon as it is disarmed.':
+    'Die Drohne ist scharf. Ihre Parameter werden geladen, sobald sie unscharf ist.',
+  'The parameters could not be loaded: {why}': 'Die Parameter ließen sich nicht laden: {why}',
+  'The parameters have not been loaded.': 'Die Parameter wurden nicht geladen.',
+  'Read from the drone': 'Von der Drohne lesen',
 
   // ── params/ParamTable
   'Parameters': 'Parameter',
   'name or description': 'Name oder Beschreibung',
   'Search parameters': 'Parameter durchsuchen',
   'Clear the search': 'Suche leeren',
-  'The flight controller\'s parameters are not here yet. Reading them asks for the whole table over the telemetry link; it takes a while on this radio and can be stopped at any time.':
-    'Die Parameter des Flugcontrollers sind noch nicht da. Beim Lesen wird die ganze Tabelle über die Telemetrieverbindung angefordert; das dauert über diesen Funk eine Weile und lässt sich jederzeit abbrechen.',
   '{total} parameters': '{total} Parameter',
   '{length} of {total}': '{length} von {total}',
   ' · showing {length}, narrow the search': ' · {length} angezeigt, Suche eingrenzen',
@@ -957,8 +966,13 @@ export default {
 
   // ── params/StaleBanner
   'The parameter list is out of date.': 'Die Parameterliste ist veraltet.',
-  '{v} Read it again so the values and the list of parameters both match the flight controller.':
-    '{v} Erneut lesen, damit Werte und Liste wieder zum Flugcontroller passen.',
+  'Read it again so the values and the list of parameters both match the flight controller.':
+    'Erneut lesen, damit Werte und Liste wieder zum Flugcontroller passen.',
+  'The list is loaded again as soon as the drone is connected.':
+    'Die Liste wird neu geladen, sobald die Drohne verbunden ist.',
+  'The list is loaded again as soon as the drone is disarmed.':
+    'Die Liste wird neu geladen, sobald die Drohne unscharf ist.',
+  'The list is being loaded again.': 'Die Liste wird neu geladen.',
   'The aircraft has a different set of parameters than the one on screen.':
     'Das Fluggerät hat andere Parameter als die auf dem Bildschirm.',
 
@@ -1252,8 +1266,8 @@ export default {
   'Passthrough channels': 'Passthrough-Kanäle',
   'Specific output channels, for when the automatic switch above is not what you want.':
     'Bestimmte Ausgangskanäle, wenn der automatische Schalter oben nicht passt.',
-  'No <mono>SERVO_BLH_*</mono> parameters in the table. Read the parameters first; if they are still missing, this firmware was built without BLHeli passthrough.':
-    'Keine <mono>SERVO_BLH_*</mono>-Parameter in der Tabelle. Zuerst die Parameter lesen; fehlen sie dann noch, wurde diese Firmware ohne BLHeli-Passthrough gebaut.',
+  'No <mono>SERVO_BLH_*</mono> parameters in the table. If it is complete, this firmware was built without BLHeli passthrough.':
+    'Keine <mono>SERVO_BLH_*</mono>-Parameter in der Tabelle. Ist sie vollständig, wurde diese Firmware ohne BLHeli-Passthrough gebaut.',
 
   // ── config/sections/MotorsSection
   '0: Disabled': '0: Deaktiviert',
@@ -1318,15 +1332,15 @@ export default {
     ' Diese Firmware hat MAVn_OPTIONS, die MAVLink-Einstellungen stehen also dort statt in den Port-Optionen.',
   ' SERIAL0 is the USB console and is MAVLink, so it takes MAV1 — which is why the first MAVLink port below is MAV2.':
     ' SERIAL0 ist die USB-Konsole und spricht MAVLink, belegt also MAV1 – deshalb ist der erste MAVLink-Port unten MAV2.',
-  'No SERIALn parameters in the table. Read the parameters first.':
-    'Keine SERIALn-Parameter in der Tabelle. Zuerst die Parameter lesen.',
+  'No SERIALn parameters in the table. Read the parameters again.':
+    'Keine SERIALn-Parameter in der Tabelle. Die Parameter erneut lesen.',
   'Protocol': 'Protokoll',
   'Port options': 'Port-Optionen',
   'MAVLink options': 'MAVLink-Optionen',
   'Only on this MAVLink channel. On 4.7 and later these moved out of the port options.':
     'Nur auf diesem MAVLink-Kanal. Ab 4.7 stehen diese nicht mehr in den Port-Optionen.',
-  '<mono>{mavName}</mono> is not in the table — read the parameters again after changing the protocol.':
-    '<mono>{mavName}</mono> steht nicht in der Tabelle – nach dem Ändern des Protokolls die Parameter erneut lesen.',
+  '<mono>{mavName}</mono> is not there until the flight controller has restarted with this protocol.':
+    '<mono>{mavName}</mono> gibt es erst, wenn der Flugcontroller mit diesem Protokoll neu gestartet ist.',
 
   // ── config/sections/RcSection
   'Yaw': 'Gier',
@@ -1401,8 +1415,8 @@ export default {
   'MAVLink ports are numbered in order, so {v}. Their settings move with them.':
     'MAVLink-Ports werden der Reihe nach nummeriert: {v}. Ihre Einstellungen ziehen mit um.',
   'SERIAL{port} becomes MAV{to} (was MAV{from})': 'SERIAL{port} wird MAV{to} (war MAV{from})',
-  '<b>After the reboot:</b> {v}. These do not exist until the flight controller has restarted with this port as MAVLink. Read the parameters again then, and this port will offer to finish.':
-    '<b>Nach dem Neustart:</b> {v}. Diese gibt es erst, wenn der Flugcontroller mit diesem Port als MAVLink neu gestartet ist. Dann die Parameter erneut lesen, und dieser Port bietet an, die Einrichtung abzuschließen.',
+  '<b>After the reboot:</b> {v}. These do not exist until the flight controller has restarted with this port as MAVLink. The parameters are loaded again then, and this port will offer to finish.':
+    '<b>Nach dem Neustart:</b> {v}. Diese gibt es erst, wenn der Flugcontroller mit diesem Port als MAVLink neu gestartet ist. Dann werden die Parameter neu geladen, und dieser Port bietet an, die Einrichtung abzuschließen.',
   'Already set up': 'Bereits eingerichtet',
   'Show it as {name}': 'Als {name} anzeigen',
   'Update SERIAL{n}': 'SERIAL{n} aktualisieren',
@@ -1769,8 +1783,8 @@ export default {
     'Die Drohne ist scharf. Vor dem Schreiben der Filterparameter entschärfen.',
   'Writes {length} parameters to the connected flight controller, each read back and checked. They take effect after a <b>reboot</b>.':
     'Schreibt {length} Parameter auf den verbundenen Flugcontroller, jeder wird zurückgelesen und geprüft. Sie wirken erst nach einem <b>Neustart</b>.',
-  'The parameter table has not been read, so this writes every one of them and the flight controller refuses any it does not have. Read the parameters first to avoid that.':
-    'Die Parametertabelle wurde nicht gelesen; daher werden alle geschrieben, und der Flugcontroller lehnt ab, was er nicht hat. Um das zu vermeiden, zuerst die Parameter lesen.',
+  'The parameters of this drone are not loaded, so this writes every one of them and the flight controller refuses any it does not have.':
+    'Die Parameter dieser Drohne sind nicht geladen; daher werden alle geschrieben, und der Flugcontroller lehnt ab, was er nicht hat.',
   'This flight controller has no': 'Dieser Flugcontroller hat nicht:',
   '{length} of them': '{length} davon',
   ', so {v} left out.': ', daher {v} weggelassen.',
@@ -1793,8 +1807,8 @@ export default {
   'Transforming': 'Transformiere',
   'Graphs recalculated for the new filter settings.':
     'Grafiken für die neuen Filtereinstellungen neu berechnet.',
-  'Work out the notch filters on the ground. A log holds the gyro as the sensor saw it; this applies ArduPilot\'s own filter arithmetic to those samples, so you can change a setting and see what it would have done on that flight — then write the result to the aircraft. Nothing is uploaded: the log is read here, in this browser.':
-    'Die Notch-Filter am Boden auslegen. Ein Log enthält das Gyroskop, wie der Sensor es sah; hier wird ArduPilots eigene Filterrechnung auf diese Werte angewendet. So lässt sich eine Einstellung ändern und sehen, was sie bei diesem Flug bewirkt hätte – und das Ergebnis dann auf das Fluggerät schreiben. Nichts wird hochgeladen: Das Log wird hier im Browser gelesen.',
+  'Work out the notch filters on the ground. A log holds the gyro as the sensor saw it; this applies ArduPilot\'s own filter arithmetic to those samples, so you can change a setting and see what it would have done on that flight — then write the result to the aircraft. Nothing is uploaded: the log is read here.':
+    'Die Notch-Filter am Boden auslegen. Ein Log enthält das Gyroskop, wie der Sensor es sah; hier wird ArduPilots eigene Filterrechnung auf diese Werte angewendet. So lässt sich eine Einstellung ändern und sehen, was sie bei diesem Flug bewirkt hätte – und das Ergebnis dann auf das Fluggerät schreiben. Nichts wird hochgeladen: Das Log wird hier gelesen.',
   'Inspired by ArduPilot\'s own': 'Angelehnt an ArduPilots eigenes Werkzeug',
   ' tool. The filter model here is built from the firmware\'s algorithms (':
     '. Das Filtermodell hier folgt den Algorithmen der Firmware (',
@@ -1923,8 +1937,8 @@ export default {
     '{bad#enthält einen Wert, den der Parameter nicht annimmt/enthalten Werte, die der Parameter nicht annimmt}. Vor dem Schreiben korrigieren oder zurücksetzen.',
   '{bad#holds/hold} something this parameter cannot take. Fix or revert {bad#it/them} before writing the other {n}.':
     '{bad#enthält einen Wert, den der Parameter nicht annimmt/enthalten Werte, die der Parameter nicht annimmt}. Erst korrigieren oder zurücksetzen, dann {n} weitere {n#Änderung/Änderungen} schreiben.',
-  ' {n} {n#setting/settings} can only be set after the reboot: restart, read the parameters again, and the port it belongs to will offer to finish.':
-    ' {n} {n#Einstellung geht/Einstellungen gehen} erst nach dem Neustart: neu starten, Parameter erneut lesen, dann bietet der zugehörige Port an, die Einrichtung abzuschließen.',
+  ' {n} {n#setting/settings} can only be set after the reboot: restart, and the port it belongs to will offer to finish.':
+    ' {n} {n#Einstellung geht/Einstellungen gehen} erst nach dem Neustart: neu starten, dann bietet der zugehörige Port an, die Einrichtung abzuschließen.',
   '{name} on SERIAL{port}: {n} {n#change/changes} ready. Write them with the bar at the bottom, then reboot.':
     '{name} an SERIAL{port}: {n} {n#Änderung/Änderungen} bereit. Mit der Leiste unten schreiben, dann neu starten.',
   'READ': 'GELESEN',
@@ -2056,6 +2070,7 @@ export default {
     'frage den Flugcontroller nach seiner Parameterliste',
   'the link changed': 'Die Verbindung hat gewechselt.',
   'the flight controller is rebooting': 'Der Flugcontroller startet neu.',
+  'the flight controller has restarted': 'Der Flugcontroller hat neu gestartet.',
   'the flight controller did not answer the parameter request. Is it connected and out of a mission?':
     'Der Flugcontroller hat auf die Parameteranfrage nicht geantwortet. Ist er verbunden und nicht in einer Mission?',
   'no parameters arrived': 'es kamen keine Parameter an',

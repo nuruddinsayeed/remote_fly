@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.3.2-2D89CC)
+![version](https://img.shields.io/badge/version-1.4.0-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 
 A web dashboard for flying and setting up an ArduPilot drone with the
@@ -23,6 +23,7 @@ watch the flight with live FPV video, telemetry and logs.
 | | Start it with | What it has | What it needs |
 |---|---|---|---|
 | **Set up a drone** | [the website](https://nuruddinsayeed.github.io/remote_fly/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
+| | [the Android app](#on-an-android-phone-or-tablet) | The same. | an Android phone or tablet, nothing else |
 | **With Auto-Flight** | `./start.sh --with-auto-flight` | All of that, and Flight, Mission and Setup. | also Python 3.10+, `drone_agent` and an LLM server |
 
 Both can run at the same time, on different ports, but only one of them can
@@ -44,8 +45,9 @@ have the radio.
   arm/disarm switch and a reboot button for the flight controller.
 - **Set up the flight controller.** Frame type, motor test and direction,
   calibrations, RC, ports, EKF, failsafes and a starting tune.
-- **Parameters and logs.** Read, search, edit and back up every parameter;
-  download dataflash logs and tune notch filters from them.
+- **Parameters and logs.** Every parameter is loaded as soon as a drone
+  connects: search, edit and back them up. Download dataflash logs and tune
+  notch filters from them.
 - **Works over ELRS radio or a USB cable**, in dark or light theme, on a
   desktop, tablet or phone.
 
@@ -104,6 +106,35 @@ cd remote_fly
 ```
 
 Then open <http://localhost:8080>.
+
+### On an Android phone or tablet
+
+The same pages as an app, with the USB cable and the radio, and without the
+Python program. It needs Android 8 or later. Build it with Node 24+,
+[Java 21+](https://adoptium.net) and
+[Android Studio](https://developer.android.com/studio) (start it once, it
+installs what is needed):
+
+```bash
+./build_android.sh             # makes mobile/RemoteFly-<version>.apk
+./build_android.sh --install   # and puts it on the phone on the USB cable
+```
+
+`--install` needs *USB debugging* in the phone's developer options. Or send the
+`.apk` file to the phone and open it there; Android asks once whether you allow
+apps from that source.
+
+- **USB:** plug the flight controller into the phone. Android offers to open
+  RemoteFly: choose *Always*, and it also connects again by itself when the
+  board restarts. If nothing happens, switch on *OTG* in the phone's settings:
+  OnePlus, Oppo, realme and some Xiaomi phones have such a switch, and it goes
+  off again after 10 minutes.
+- **Radio:** join the ELRS backpack's Wi-Fi, stay in it when Android says that
+  it has no internet, and choose **Radio**. Android 17 asks whether the app may
+  use nearby devices: that is the radio.
+
+Keep the app open while the drone is armed. In the background, or with the
+screen off, Android stops the connection after a few seconds.
 
 ## Auto-Flight
 
@@ -171,7 +202,8 @@ Setup, Flight and Mission are in the version with Auto-Flight only.
    would have ended too close for example, is listed with its reason. Use **Stop mission** to land through the stack, or
    **Emergency Land** to command LAND directly.
 5. **Configure / Params / Logs.** Use these on the ground to set up and tune
-   the aircraft. Writes are refused while armed.
+   the aircraft. The parameters are loaded by themselves when a drone
+   connects, or when it is disarmed. Writes are refused while armed.
 
 > ⚠️ There is no login. `start.sh` listens on `127.0.0.1` only. Use
 > `HOST=0.0.0.0 ./start.sh --with-auto-flight` only on a network you trust.
@@ -195,6 +227,13 @@ is in [i18n/web.js](frontend/src/i18n/web.js), and the drone code is
 [frontend/src/engine](frontend/src/engine), which runs in the browser. That
 code is the counterpart of `backend/app`: a change to how the drone is spoken
 to belongs in both, and [testtools](testtools/README.md) compares them.
+
+The Android app is a thin shell ([mobile](mobile), made with
+[Capacitor](https://capacitorjs.com)) around the pages of the version without
+the backend. It only adds what a page cannot do on a phone:
+[shell.web.js](frontend/src/lib/shell.web.js) is the pages' side of it, and
+what they say differently there is in
+[i18n/shell.js](frontend/src/i18n/shell.js).
 
 ## Versioning
 

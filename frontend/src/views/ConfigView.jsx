@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import { useDrone } from '../context/DroneContext'
-import Button from '../components/common/Button'
 import Icon from '../components/common/Icon'
 import Panel from '../components/common/Panel'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
+import NoTable from '../components/params/NoTable'
 import PendingBar from '../components/params/PendingBar'
 import StaleBanner from '../components/params/StaleBanner'
 import { badEdits, fmtValue, stagedChanges } from '../components/params/paramlib'
+import { useParamTable } from '../components/params/useParamTable'
 import { useParamForm } from '../components/config/useParamForm'
 import FrameSection from '../components/config/sections/FrameSection'
 import MotorsSection from '../components/config/sections/MotorsSection'
@@ -41,15 +42,15 @@ const SECTIONS = [
 
 // Configure Flight Controller.
 //
-// Every page here is a view onto the parameter table the Params tab reads.
+// Every page here is a view onto the parameter table that the Params tab shows.
 // Nothing writes on its own: a control stages a change, and the bar at the
 // bottom writes them through exactly the same path as the Params tab —
 // backed up first, confirmed by the flight controller's own echo, refused
 // while armed. So this tab is a friendlier way to reach the same parameters,
 // not a second way to change them.
 export default function ConfigView() {
-  const { telemetry, mission, paramRead, notify } = useDrone()
-  const [table, setTable] = useState(null)
+  const { telemetry, mission, notify } = useDrone()
+  const { params, reading, load } = useParamTable()
   const [edits, setEdits] = useState({})
   const [results, setResults] = useState({})
   const [section, setSection] = useState('frame')
@@ -57,19 +58,6 @@ export default function ConfigView() {
   const [writing, setWriting] = useState(false)
 
   const missionActive = MISSION_ACTIVE.has(mission?.status)
-  const reading = paramRead?.status === 'reading'
-  const params = table?.params || []
-
-  const load = useCallback(async () => {
-    try { setTable(await api.params()) } catch (e) { notify(tr('Parameters: {why}', { why: e.message }), 'error', 8000) }
-  }, [notify])
-  useEffect(() => { load() }, [load])
-
-  const wasReading = useRef(reading)
-  useEffect(() => {
-    if (wasReading.current && !reading) load()
-    wasReading.current = reading
-  }, [reading, load])
 
   const onEdit = useCallback((name, text) => {
     setEdits((e) => ({ ...e, [name]: text }))
@@ -145,7 +133,7 @@ export default function ConfigView() {
         {SECTIONS.map((s) => (
           <button key={s.id} type="button"
             className={`${cfg.navItem} ${section === s.id ? cfg.navOn : ''}`}
-            onClick={() => setSection(s.id)}>
+            onClick={() => setSection(s.id)} aria-label={tr(s.label)}>
             <Icon name={s.icon} size={17} />
             <span>{tr(s.label)}</span>
           </button>
@@ -155,18 +143,7 @@ export default function ConfigView() {
 
       <div className={styles.pCol}>
         {!params.length ? (
-          <Panel title={tr('Configure flight controller')} icon="setup">
-            <div className={cfg.empty}>
-              <Icon name="sliders" size={28} />
-              <p>
-                {tr('This tab configures the flight controller by changing its parameters, so it needs the parameter table first. Reading it takes a while over this radio.')}
-              </p>
-              <Button variant="primary" icon="refresh" loading={reading}
-                onClick={async () => {
-                  try { await api.readParams() } catch (e) { notify(e.message, 'error', 9000) }
-                }}>{tr('Read from the drone')}</Button>
-            </div>
-          </Panel>
+          <Panel title={tr('Configure flight controller')} icon="setup"><NoTable /></Panel>
         ) : (
           <>
             <StaleBanner />

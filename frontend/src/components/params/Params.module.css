@@ -138,9 +138,8 @@
 }
 .info:hover { color: var(--live); border-color: var(--live); }
 .isOpen .info { color: var(--live); border-color: var(--live); background: var(--live-soft); }
-.name {
-  font-size: 13.5px; color: var(--text); overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap;
+.name {                              /* never cut off: it is what tells one from the other */
+  flex: none; font-size: 13.5px; color: var(--text); white-space: nowrap;
 }
 .human {
   font-size: 12.5px; color: var(--text-3); min-width: 0;
@@ -292,6 +291,9 @@
 .stale p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .stale button { flex: none; }
 
+@media (max-width: 520px) {
+  .human { display: none; }          /* the line below says it too */
+}
 @media (max-width: 680px) {
   .stale { flex-wrap: wrap; }
   .stale button { margin-left: auto; }

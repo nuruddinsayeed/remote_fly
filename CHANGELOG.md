@@ -4,6 +4,36 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.4.0] - 2026-12-27
+
+Added
+
+- An Android app for phones and tablets, with the same pages as the website.
+  It uses the USB cable and the ELRS radio by itself, without the Python
+  program. Plugging in a flight controller opens the app and connects it.
+  `./build_android.sh` makes the `.apk` file to install.
+- The parameters are loaded by themselves as soon as a drone connects, in both
+  versions: over USB or the radio, after a reboot, and when another drone is
+  connected. An armed drone is left alone until it is disarmed, a short radio
+  dropout does not start it again, and what you have stopped stays stopped.
+
+Changed
+
+- The line that shows the loading is now directly below the top bar. When it
+  is done, it says for a moment how many parameters were loaded.
+- A mission that is started while the parameters are still loading waits until
+  they have arrived, because the stack needs the radio link to itself.
+- Filter review: the button that writes to the flight controller is off while
+  the parameters are still loading.
+
+Fixed
+
+- **Stop mission** or **Emergency Land** pressed in the first seconds of a
+  camera mission, while the detector was still being checked, was forgotten
+  and the mission started all the same. Now it does not start.
+- **Params** on a phone, on a tablet or in a narrow window: the names of the
+  parameters were cut off, so that some looked the same.
+
 ## [1.3.2] - 2026-12-27
 
 Added

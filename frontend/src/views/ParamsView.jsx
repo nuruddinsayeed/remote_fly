@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import { useDrone } from '../context/DroneContext'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
@@ -9,6 +9,7 @@ import ParamsStatus from '../components/params/ParamsStatus'
 import PendingBar from '../components/params/PendingBar'
 import StaleBanner from '../components/params/StaleBanner'
 import { badEdits, fmtValue, stagedChanges } from '../components/params/paramlib'
+import { useParamTable } from '../components/params/useParamTable'
 import { MISSION_ACTIVE } from '../lib/status'
 import styles from './Views.module.css'
 import { lang, tr } from '../i18n'
@@ -16,8 +17,8 @@ import { trParam } from '../i18n/params'
 
 const CHANGED = '\u0000changed'
 
-// The flight controller's own parameters: read the table, change values, and
-// write them back.
+// The flight controller's own parameters: look at the table, change values,
+// and write them back. It is loaded by itself when a drone connects.
 //
 // Everything typed here stays in the browser until it is confirmed. The view
 // holds the edits, the table holds what the aircraft last reported, and the
@@ -26,7 +27,7 @@ const CHANGED = '\u0000changed'
 // different because it travelled as a 32-bit number is not one either.
 export default function ParamsView() {
   const { telemetry, mission, paramRead, notify } = useDrone()
-  const [table, setTable] = useState(null)
+  const { table, params, reading, load } = useParamTable()
   const [edits, setEdits] = useState({})
   const [results, setResults] = useState({})
   const [open, setOpen] = useState(() => new Set())
@@ -37,21 +38,6 @@ export default function ParamsView() {
   const [backupKey, setBackupKey] = useState(0)
 
   const missionActive = MISSION_ACTIVE.has(mission?.status)
-  const reading = paramRead?.status === 'reading'
-  const params = table?.params || []
-
-  const load = useCallback(async () => {
-    try { setTable(await api.params()) } catch (e) { notify(tr('Parameters: {why}', { why: e.message }), 'error', 8000) }
-  }, [notify])
-  useEffect(() => { load() }, [load])
-
-  // a read fills the table in the backend; fetch it once the read is over,
-  // whether it finished, failed or was stopped half way
-  const wasReading = useRef(reading)
-  useEffect(() => {
-    if (wasReading.current && !reading) load()
-    wasReading.current = reading
-  }, [reading, load])
 
   // ── edits. These callbacks never change, which is what lets the table
   // re-render one row per keystroke instead of all of them.
@@ -192,7 +178,7 @@ export default function ParamsView() {
         <StaleBanner />
         <ParamTable rows={rows} total={params.length} group={group} query={query} onQuery={setQuery}
           edits={edits} results={results} open={open} onEdit={onEdit} onRevert={onRevert}
-          onToggle={onToggle} reading={reading} onRead={read} metaNote={table?.meta?.source} />
+          onToggle={onToggle} metaNote={table?.meta?.source} />
         <PendingBar changes={staged} bad={bad} writable={writable} writing={writing}
           confirm={confirm} onReview={() => setConfirm(true)} onWrite={write} onDiscard={discard} />
       </div>

@@ -28,11 +28,11 @@ for d in $DRIVES; do
     > "$B/fc.log" 2>&1 &
   sleep 3
 
-  curl -s -X POST http://127.0.0.1:8011/api/params/read -o /dev/null
+  # the table is read by itself
   for i in $(seq 60); do
     st=$(curl -s http://127.0.0.1:8011/api/params \
          | python3 -c "import json,sys; print(json.load(sys.stdin)['progress']['status'])")
-    [ "$st" != "reading" ] && break
+    [ "$st" = "ready" ] && break
     sleep 1
   done
 

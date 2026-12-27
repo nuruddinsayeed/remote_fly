@@ -24,7 +24,7 @@ export default function InfoTip({ children, label }) {
   useEffect(() => {
     if (!pinned) return undefined
     const away = (e) => { if (!ref.current?.contains(e.target)) setPinned(false) }
-    const esc = (e) => { if (e.key === 'Escape') setPinned(false) }
+    const esc = (e) => { if (e.key === 'Escape') { setPinned(false); setHover(false); e.preventDefault() } }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc) }

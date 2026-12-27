@@ -83,7 +83,7 @@ export default function LogsView() {
         {PAGES.map((p) => (
           <button key={p.id} type="button"
             className={`${cfg.navItem} ${page === p.id ? cfg.navOn : ''}`}
-            onClick={() => setPage(p.id)}>
+            onClick={() => setPage(p.id)} aria-label={tr(p.label)}>
             <Icon name={p.icon} size={17} />
             <span>{tr(p.label)}</span>
           </button>

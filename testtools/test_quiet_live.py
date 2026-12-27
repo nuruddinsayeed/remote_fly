@@ -3,8 +3,8 @@
 A fake flight controller that behaves exactly like a board on a private link:
 heartbeats, telemetry and command acks all work, and not one STATUSTEXT ever
 leaves it. The dashboard should notice, go and read the option parameters by
-name, and name MAV2_OPTIONS as the reason -- without a full parameter read
-having been asked for.
+name, and name MAV2_OPTIONS as the reason -- without the full table, which is
+not read while the drone is armed, as this one is when it connects.
 
 Run:  python3 -I test_quiet_live.py
 """
@@ -58,7 +58,8 @@ def post(path, body=None, timeout=12):
 
 
 env = dict(os.environ, DRONE_SIM="0", RF_QUIET_AFTER_S="4",
-           RF_MAVLINK_PORT="14550", PYTHONPATH=str(ROOT / "backend"))
+           RF_MAVLINK_PORT="14550", PYTHONPATH=str(ROOT / "backend"),
+           DASHBOARD_SETTINGS=str(HERE / "_quiet_settings.json"))
 logs = open(HERE / "_quiet_live.log", "w")
 api = subprocess.Popen(
     ["node", str(HERE / "engine_server.mjs"), str(PORT)] if os.environ.get("RF_ENGINE") == "js" else
@@ -78,7 +79,8 @@ try:
 
     # a board that says nothing, with the private bit set on MAV2
     fc = subprocess.Popen(
-        [sys.executable, "fake_fc.py", "70", "--mute", "--params", "420"],
+        [sys.executable, "fake_fc.py", "70", "--mute", "--armed", "--params", "420",
+         "--drop", "0", "--burst", "60"],
         cwd=str(HERE), stdout=open(HERE / "_quiet_fc.log", "w"),
         stderr=subprocess.STDOUT)
 
@@ -122,6 +124,17 @@ try:
     # ── nothing blew up on the way
     txt = (HERE / "_quiet_live.log").read_text()
     ok("the backend did not raise", "Traceback" not in txt, txt[-500:])
+
+    # ── on the ground the rest of the table follows
+    post("/api/emergency/land")
+    table = None
+    for _ in range(40):
+        table = get("/api/params")
+        if table["progress"]["status"] == "ready":
+            break
+        time.sleep(0.5)
+    ok("after the landing the whole table is read", len(table["params"]) >= 420,
+       table["progress"])
 
     # ── a refused arming still explains itself, with no STATUSTEXT to quote
     code, res = post("/api/arm")

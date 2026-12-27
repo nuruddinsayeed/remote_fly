@@ -20,7 +20,8 @@ const ok = (c, what, d = '') => {
   page.on('pageerror', (e) => errs.push(String(e)))
 
   await page.goto(`${B}/#config`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(1500)
+  await page.locator('[class*="frameCard"]').first().waitFor()      // the parameters are loaded by themselves
+  await page.waitForTimeout(500)
   await page.getByRole('button', { name: /^Motors$/ }).click()
   await page.waitForTimeout(600)
   await page.getByRole('checkbox', { name: /Propellers are off/ }).check()

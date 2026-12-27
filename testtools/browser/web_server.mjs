@@ -7,9 +7,9 @@
 //
 //   RF_DIST       the built page (../../frontend/dist-web)
 //   RF_UDP_PORT   where fake_fc.py sends to (14550)
-//   RF_PLUGGED=1  connected and its parameters read as soon as a page is open,
-//                 and several pages may share the port: for the drives that
-//                 were written for the backend
+//   RF_PLUGGED=1  connected as soon as a page is open, and several pages may
+//                 share the port: for the drives that were written for the
+//                 backend
 //   RF_PORTS=2    the board has two ports, and the first one is silent
 //   RF_BOOT_S     how long the ports are away after a reboot command (1.5)
 //   RF_RELAY=1    there is no Web Serial in workers: the page opens the port
@@ -95,7 +95,6 @@ function onWorker (ws) {
   if (!PLUGGED) return
   const tell = (call, args) => ws.send(JSON.stringify({ id: 'plugged', call, args }))
   tell('openUsb', [{ index: PORTS - 1, ids: '1209:5740', baud: 115200, label: 'USB 1209:5740' }])
-  setTimeout(() => tell('readParams', []), 300)
 }
 
 // ───────────── the page

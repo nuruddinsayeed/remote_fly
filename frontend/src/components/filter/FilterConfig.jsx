@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { api } from '../../api/client'
 import Button from '../common/Button'
 import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import { Input, Select } from '../common/Field'
+import { useParamTable } from '../params/useParamTable'
 import { MODE, OPT, centresAt, compositeNotches, harmonicList, notchPrefix } from '../../lib/notch'
 import styles from './Filter.module.css'
 import { tr } from '../../i18n'
@@ -49,14 +50,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
   // how a float lands in an integer parameter -- but as a wall of red for
   // something nobody asked for. So the write set is narrowed to what the
   // aircraft reported, and anything left out is named plainly instead.
-  const [have, setHave] = useState(null)
-  useEffect(() => {
-    let gone = false
-    api.params()
-      .then((r) => { if (!gone) setHave(new Set((r.params || []).map((p) => p.name))) })
-      .catch(() => { if (!gone) setHave(null) })
-    return () => { gone = true }
-  }, [telemetry?.connected])
+  const { params, coming } = useParamTable()
 
   const set = (n, key, value) => onChange({
     ...cfg,
@@ -79,9 +73,9 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
     out.push(['INS_GYRO_FILTER', cfg.gyroFilter])
     return out.map(([name, value]) => ({ name, value: Number(value) }))
   }, [cfg])
-  // An empty table means nobody has read the parameters yet, not that the
+  // An empty table means that the parameters are not there yet, not that the
   // aircraft has none -- narrowing against it would write nothing at all.
-  const known = have && have.size ? have : null
+  const known = useMemo(() => (params.length ? new Set(params.map((p) => p.name)) : null), [params])
   const changes = useMemo(
     () => (known ? all.filter((c) => known.has(c.name)) : all), [all, known])
   const absent = useMemo(
@@ -271,10 +265,11 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
           <span>
             {armed
               ? tr('The drone is armed. Disarm before writing filter parameters.')
+              : connected && coming ? tr('The parameters are being loaded from the drone.')
               : connected
                 ? <>{trx('Writes {length} parameters to the connected flight controller, each read back and checked. They take effect after a <b>reboot</b>.', { length: changes.length })}
                   {!known && (
-                    <>{' '}{tr('The parameter table has not been read, so this writes every one of them and the flight controller refuses any it does not have. Read the parameters first to avoid that.')}</>
+                    <>{' '}{tr('The parameters of this drone are not loaded, so this writes every one of them and the flight controller refuses any it does not have.')}</>
                   )}
                   {absent.length > 0 && (
                     <>{' '}{tr('This flight controller has no')}{' '}{absent.length > 3
@@ -288,7 +283,7 @@ export default function FilterConfig ({ cfg, onChange, dirty, onRecalculate,
           </span>
         </div>
         <Button variant="danger" icon="save" loading={writing}
-          disabled={!connected || armed}
+          disabled={!connected || armed || coming}
           onClick={write}>{tr('Write to the flight controller')}</Button>
       </div>
 

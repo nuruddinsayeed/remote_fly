@@ -1,0 +1,13 @@
+{
+  "name": "remotefly-mobile",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The Android app: a thin shell around the pages in ../frontend",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

@@ -5,12 +5,16 @@
 // here.
 //
 // The worker opens the USB port itself. Where a browser does not let it, the
-// page opens the port and passes the bytes on (relay below).
+// page opens the port and passes the bytes on (relay below). So it does on a
+// phone or a tablet, where the app around the page has the USB cable and the
+// radio (lib/shell.web.js).
 import radioHelper from '../../../radio/remotefly_radio.py?raw'
 import { HELPER, NO_HELPER, OTHER_SITE, TOO_OLD } from '../engine/radioPort'
 import { UsbPort, usbIds } from '../engine/usbPort'
 import { tr } from '../i18n'
 import { trb } from '../i18n/backend'
+import { saveFile } from '../lib/saveFile'
+import { shell } from '../lib/shell'
 import { FROM_HERE, SYSTEM } from '../lib/system'
 import { webSerialUnavailable } from '../lib/webSerial'
 
@@ -21,7 +25,7 @@ let worker = null
 let last = 0                     // the last number given to a call or a port
 const waiting = new Map()        // the calls not answered yet: number -> { resolve, reject }
 const sockets = new Set()
-let own = null                   // a port this page had to open: { key, port }
+let own = null                   // the port this page passes on: { key, port }
 
 function start () {
   if (worker) return worker
@@ -33,7 +37,7 @@ function start () {
     else if (data.event) sockets.forEach((s) => s.hear(data.event))
     else if (data.hello) sockets.forEach((s) => s.open(data.hello))
     else if (data.write && own?.key === data.key) own.port.write(data.write)
-    else if (data.closeUsb && own?.key === data.closeUsb) letGo()
+    else if (data.close && own?.key === data.close) letGo()
   }
   w.onerror = () => {
     if (up) return               // a mistake in one place does not end the worker
@@ -91,33 +95,47 @@ class EngineSocket {
   close () { if (sockets.delete(this)) this.onclose?.() }
 }
 
-// ───────────── the USB cable
+// ───────────── a port this page passes on
 const letGo = async () => {
   const port = own?.port
   own = null
   await port?.close()
 }
 
-/** The page opens the port and passes on what it says. */
-async function relay (port, about) {
-  await call('linkSwitchable')
+/** Have the worker use a port that has just been opened. The one before it is
+    given up once that has worked. */
+async function passOn (port, name, about) {
   const before = own
-  await letGo()                  // it may be the same port
+  own = { key: about.key, port }
+  try {
+    const res = await call(name, about)
+    before?.port.close()
+    return res
+  } catch (e) {
+    own = before
+    port.close()
+    throw e
+  }
+}
+
+// ───────────── the USB cable
+async function relay (serial, port, about) {
+  await call('linkSwitchable')
+  const cable = own?.port instanceof UsbPort
+  if (cable) await letGo()       // it may be the same port
   const key = ++last
-  const usb = new UsbPort({ serial: navigator.serial, baud: about.baud,
+  const usb = new UsbPort({ serial, baud: about.baud,
     onBytes: (bytes) => start().postMessage({ bytes, key }), onState: (state) => start().postMessage({ usb: state, key }) })
-  own = { key, port: usb }
   try {
     await usb.open(port)
   } catch (e) {
-    own = null
-    if (before) await call('linkDisconnect')
+    if (cable) await call('linkDisconnect')
     const why = tr('Could not open the port: {message}. Is another program (QGroundControl, Mission Planner) using it?',
       { message: trb(e.message.replace(/\.$/, '')) })
-    throw new Error(SYSTEM === 'linux'
+    throw new Error(SYSTEM === 'linux' && !shell
       ? `${why} ${tr('On Linux your account also needs the right to use serial ports: run “sudo usermod -aG dialout $USER”, then log in again.')}` : why)
   }
-  return call('relayUsb', { ...about, key })
+  return passOn(usb, 'relayUsb', { ...about, key })
 }
 
 /** The backups and logs are worth keeping when the disk gets full. */
@@ -138,12 +156,50 @@ async function connectUsb (baud) {
   const about = { ids, baud, label: ids ? `USB ${ids}` : 'USB' }
   const index = (await navigator.serial.getPorts()).indexOf(port)
   let res = await call('openUsb', { ...about, index })
-  if (!res.here) res = await relay(port, about)
+  if (!res.here) res = await relay(navigator.serial, port, about)
+  onRadio(false)
+  return res
+}
+
+/** The same in the app, where the operator has chosen one of shell.ports(). */
+async function connectPort (port, baud) {
+  if (!await shell.allow(port)) throw new Error(tr('Android did not get your permission to use this port.'))
+  keepStorage()
+  const res = await relay(shell.serial, port, { baud, label: port.at.name || `USB ${usbIds(port)}` })
   onRadio(false)
   return res
 }
 
 // ───────────── the radio
+const RADIO_PORT = 14550         // where a radio expects the ground station
+const NO_RADIO = {
+  TAKEN: 'Another app is using the radio, for example QGroundControl. Close it.',
+  DENIED: 'Android keeps the radio from this app. Allow “Nearby devices” in the settings of the app.',
+}
+
+/** The app receives the radio itself. */
+async function throughApp () {
+  await call('linkSwitchable')
+  const key = ++last
+  const tell = (what) => start().postMessage({ ...what, key })
+  let from = null                // the radio may be there before the worker knows about it
+  let port
+  try {
+    port = await shell.openRadio(RADIO_PORT, {
+      onBytes: (bytes) => tell({ bytes }),
+      onRadio: (radio) => { from = radio; tell({ radio }) },
+      onEnd: () => { if (own?.key === key) call('linkDisconnect') },
+    })
+  } catch (e) {
+    throw NO_RADIO[e.code] ? failure(NO_RADIO[e.code]) : e
+  }
+  const using = passOn(port, 'relayRadio', { key, port: RADIO_PORT })
+  if (from) tell({ radio: from })
+  const res = await using
+  onRadio(true)
+  return res
+}
+
 const BLOCKED = 'The browser blocks the way to the helper. Click the icon left of the address and switch on “Apps on device”.'
 
 /** Whether the browser lets this page reach a program on this computer:
@@ -176,7 +232,7 @@ async function throughHelper () {
   return res
 }
 let coming = null                // one attempt at a time, whoever asks
-const connectRadio = () => (coming ??= throughHelper().finally(() => { coming = null }))
+const connectRadio = () => (coming ??= (shell ? throughApp() : throughHelper()).finally(() => { coming = null }))
 
 /** Whether an attempt failed for a reason the instructions for the helper
     can do something about. */
@@ -204,14 +260,6 @@ function saveRadioHelper () {
 }
 
 // ───────────── files for the operator
-function saveFile (name, content) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([content]))
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
-}
-
 const minute = () => {
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
   return d.toISOString().slice(0, 16).replace('T', '_').replace(':', '')
@@ -228,6 +276,7 @@ export const api = {
   ...Object.fromEntries(CALLS.map((name) => [name, (...args) => call(name, ...args)])),
   socket: () => new EngineSocket(),
   connectUsb,
+  connectPort,
   connectRadio,
   helperAccess,
   helperMayBeBlocked,

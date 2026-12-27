@@ -29,7 +29,8 @@ const val = async (name) => {
   page.on('pageerror', (e) => errs.push(String(e)))
 
   await page.goto(`${B}/#config`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(1500)
+  await page.locator('[class*="frameCard"]').first().waitFor()      // the parameters are loaded by themselves
+  await page.waitForTimeout(500)
 
   // ───────────── Motor direction
   await page.getByRole('button', { name: /^Motors$/ }).click()

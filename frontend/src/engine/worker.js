@@ -11,11 +11,12 @@
 //                         with { id, result } or { id, error }
 //   { hello }             answered with { hello }, what a new page needs
 //   { bytes, key }        what arrived on a port the page had to open itself
-//   { usb, key }          and that it went away ('gone') or came 'back'
+//   { usb, key }          that a USB port went away ('gone') or came 'back'
+//   { radio, key }        the address the radio's messages come from
 //
 // and is sent every event as { event }. Events and hello are JSON text, as
 // they would be from the backend's WebSocket. For a port of its own the page
-// also gets { write, key } and { closeUsb: key }.
+// also gets { write, key } and { close: key }.
 import { mono } from './bus.js'
 import { createEngine } from './engine.js'
 import { RadioPort } from './radioPort.js'
@@ -28,11 +29,11 @@ const engine = createEngine({ store: new BrowserStore(), version: __APP_VERSION_
 const { api, bus, hub } = engine
 
 /** A port opened by the page, because this worker may not. The key tells it
-    from the one before, whose last messages may still be on their way. */
+    from the one before, whose last messages may still be on their way. For the
+    radio, `port` and `radio` are those of a RadioPort. */
 class PagePort {
-  constructor (key) {
-    this.key = key
-    this.isOpen = true
+  constructor (key, port = null) {
+    Object.assign(this, { key, port, radio: null, isOpen: true })
   }
 
   write (bytes) {
@@ -42,7 +43,7 @@ class PagePort {
 
   async close () {
     this.isOpen = false
-    postMessage({ closeUsb: this.key })
+    postMessage({ close: this.key })
   }
 }
 
@@ -153,6 +154,11 @@ const LINKS = {
     await radio.open()
     return use(next, radio, `listening for MAVLink on UDP port ${radio.port}`)
   },
+  /** The same where the page receives the radio, in the app (lib/shell.web.js). */
+  relayRadio ({ key, port }) {
+    api.linkSwitchable()
+    return use(radioLink(), new PagePort(key, port), `listening for MAVLink on UDP port ${port}`)
+  },
 }
 
 const reply = (id, answer, move = []) => postMessage({ id, ...answer }, move)
@@ -177,5 +183,8 @@ self.onmessage = ({ data }) => {
   else if (data.usb) {
     wire.isOpen = data.usb === 'back'
     link.onState(data.usb)
+  } else if (data.radio) {
+    wire.radio = data.radio
+    link.onRadio(data.radio)
   }
 }

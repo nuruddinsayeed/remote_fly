@@ -1,0 +1,9 @@
+{
+  "appId": "com.remotefly.missioncontrol",
+  "appName": "RemoteFly",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "android": {
+    "minWebViewVersion": 108
+  }
+}

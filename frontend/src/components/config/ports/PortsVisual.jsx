@@ -126,7 +126,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
       { block: 'nearest', behavior: 'smooth' }))
   }
   const rebootPart = (plan) => (plan.later.length
-    ? tr(' {n} {n#setting/settings} can only be set after the reboot: restart, read the parameters again, and the port it belongs to will offer to finish.', { n: plan.later.length })
+    ? tr(' {n} {n#setting/settings} can only be set after the reboot: restart, and the port it belongs to will offer to finish.', { n: plan.later.length })
     : '')
 
   const connect = (n, choice) => {

@@ -1,6 +1,6 @@
-import Button from '../common/Button'
 import Icon from '../common/Icon'
 import Panel from '../common/Panel'
+import NoTable from './NoTable'
 import ParamRow from './ParamRow'
 import styles from './Params.module.css'
 import { tr } from '../../i18n'
@@ -14,7 +14,7 @@ const CAP = 400
 
 export default function ParamTable({
   rows, total, group, query, onQuery, edits, results, open,
-  onEdit, onRevert, onToggle, reading, onRead, metaNote,
+  onEdit, onRevert, onToggle, metaNote,
 }) {
   const shown = rows.slice(0, CAP)
   const title = group === '\u0000changed' ? tr('Changed, not written') : trParam(group) || tr('All parameters')
@@ -33,17 +33,7 @@ export default function ParamTable({
           )}
         </div>
       }>
-      {!total ? (
-        <div className={styles.empty}>
-          <Icon name="sliders" size={28} />
-          <p>
-            {tr("The flight controller's parameters are not here yet. Reading them asks for the whole table over the telemetry link; it takes a while on this radio and can be stopped at any time.")}
-          </p>
-          <Button variant="primary" icon="refresh" onClick={onRead} loading={reading}>
-            {tr('Read from the drone')}
-          </Button>
-        </div>
-      ) : (
+      {!total ? <NoTable /> : (
         <>
           <div className={styles.tableHead}>
             <span>{title}</span>

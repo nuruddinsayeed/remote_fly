@@ -181,7 +181,8 @@ def main():
     check("both see it", wait_both("/api/telemetry", lambda t: t["connected"] and t["fc"]["board"], 20))
     same("telemetry", "GET", "/api/telemetry", forgive=forgive_live)
 
-    both("POST", "/api/params/read")
+    check("both read its parameters by themselves",
+          wait_both("/api/params", lambda p: p["progress"]["status"] == "reading", 10))
     same("a second read is refused", "POST", "/api/params/read")
     check("both tables complete", wait_both("/api/params", lambda p: p["progress"]["status"] == "ready", 40))
     table = same("every parameter and what is said about it", "GET", "/api/params", forgive=forgive_page)
@@ -271,9 +272,11 @@ def main():
     for p in fcs:
         p.send_signal(signal.SIGTERM)
         p.wait(5)
-    time.sleep(2.2)
+    time.sleep(5.2)                      # long enough to be taken for another one
     boards("--prearm-fail", "PreArm: Throttle too high", "--mode", "RTL", "--params", "40")
     wait_both("/api/telemetry", lambda t: t["state_known"] and t["mode"] == "RTL", 10)
+    check("both read the new board's table", wait_both("/api/params", lambda p: p["progress"]["status"] == "ready"
+                                                       and len(p["params"]) == 41, 20))
     same("arm: refused, with the board's reason", "POST", "/api/arm")
 
     # what was written down on the way, in order, without what the board says

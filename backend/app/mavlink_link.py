@@ -163,6 +163,14 @@ OPTION_PARAMS = ([f"MAV{i}_OPTIONS" for i in range(1, 6)]
 QUIET_AFTER_S = float(os.environ.get("RF_QUIET_AFTER_S", "25"))
 
 
+# When the parameters are read by themselves; see _load_params().
+BOOTING_S = 10.0        # how long a board that is still starting is waited for
+NAME_S = 3.0            # and how long for what the board is
+REBOOT_S = 4.0          # over the radio, what comes this early after a reboot
+                        # command was sent before the restart
+SILENT_S = 3.0          # see _check_clock()
+
+
 def statustext_suspects(value_of: Callable[[str], Optional[float]]
                         ) -> List[Dict[str, Any]]:
     """The option parameters whose bits would stop status messages reaching
@@ -568,6 +576,11 @@ class MavlinkHub:
         # parameter bits are stopping them (see STATUSTEXT_BITS)
         self._st: Dict[str, Any] = {"count": 0, "last": None}
         self._link_up_at: Optional[float] = None
+        # the board's own clock (s since its start), and when it was heard
+        self._clock: Optional[Tuple[float, float]] = None
+        self._load_from = 0.0     # no parameters by themselves before this
+        # is a mission starting or flying? (set by mission.py)
+        self.mission_active: Callable[[], bool] = lambda: False
         self._quiet = {"asked": 0.0, "tries": 0}
         self._quiet_result: Dict[str, Any] = {"checked": False, "suspects": []}
         # when each group last arrived: during a mission run_mission.py mutes
@@ -592,6 +605,7 @@ class MavlinkHub:
     def start(self) -> None:
         if SIM:
             threading.Thread(target=self._sim_loop, daemon=True).start()
+            self.params.start_read()       # its drone is there from the start
             return
         host, port = SETTINGS.get()["link"]["listen"].rsplit(":", 1)
         try:
@@ -705,6 +719,7 @@ class MavlinkHub:
         self._seen.clear()
         self._last_hb = 0.0      # the file's way of saying "none yet"
         self._link_up_at = None
+        self._clock = None
         # The parser is deliberately left alone. Half a frame from the old
         # link does get glued to the first bytes off the new one, and robust
         # parsing spends a message resyncing on the next start byte -- but the
@@ -712,10 +727,18 @@ class MavlinkHub:
         # from here, which is the API thread, corrupts a parse already in
         # flight. One lost message against a race is not a trade worth making,
         # and the heartbeat that follows is a second behind.
-        try:
-            self.params.invalidate("the link changed")
-        except Exception:                                      # noqa: BLE001
-            pass
+        self.params.forget("the link changed")
+
+    def _link_up(self, now: float) -> None:
+        """A drone is there that was not a moment ago, or that has restarted:
+        start the counts again, and ask afresh for its telemetry and what it
+        is. Called with the lock held."""
+        self._link_up_at = now
+        self._st = {"count": 0, "last": None}
+        self._quiet = {"asked": 0.0, "tries": 0}
+        self._quiet_result = {"checked": False, "suspects": []}
+        self._banner = {"after_os": False, "asked": 0.0, "tries": 0}
+        self._last_stream_req = 0.0
 
     # ───────────── relay to the mission process
     def attach_mission(self, port: int) -> None:
@@ -783,21 +806,21 @@ class MavlinkHub:
         if t == "LOG_ENTRY":
             self.logs.on_log_entry(m)
             return
+        if t == "ATTITUDE":
+            self._check_clock(m.time_boot_ms / 1000, now)
         fresh = lambda k: now - self._seen.get(k, -1e9) < 2.0
+        back = False
         with self._lock:
             T = self._t
             if t == "HEARTBEAT":
                 if m.get_srcComponent() != 1 or m.type == ml.MAV_TYPE_GCS:
                     return
                 # a link coming up from nothing, or back after a gap long
-                # enough that the board may have rebooted: start the counts
-                # again, and let the banner be asked for afresh
+                # enough that the board may have rebooted (_check_clock tells
+                # whether it has)
                 if not self._last_hb or now - self._last_hb > 5.0:
-                    self._link_up_at = now
-                    self._st = {"count": 0, "last": None}
-                    self._quiet = {"asked": 0.0, "tries": 0}
-                    self._quiet_result = {"checked": False, "suspects": []}
-                    self._banner = {"after_os": False, "asked": 0.0, "tries": 0}
+                    self._link_up(now)
+                    back = True
                 self._last_hb = now
                 self._target = (m.get_srcSystem(), m.get_srcComponent())
                 T["sysid"] = m.get_srcSystem()
@@ -919,6 +942,27 @@ class MavlinkHub:
                 self._st["count"] += 1
                 self._st["last"] = now
                 BUS.logline("fc", text, "warn" if m.severity <= 4 else "info")
+        if back:
+            self.params.retry()        # it has a lock of its own, see above
+
+    def _check_clock(self, up: float, now: float) -> None:
+        """How long the board has been running, as every ATTITUDE says. When
+        that does not go on from where it was, the board has restarted or this
+        is another one, although the link is still the same: a new battery, or
+        a second drone on the same radio. Its parameters are read again."""
+        was = self._clock
+        goes_on = was is None or (up > was[0] - 2 and up - was[0] < now - was[1] + 10)
+        # two of them at once: stay with the first until it has fallen silent
+        if not goes_on and now - was[1] < SILENT_S:
+            return
+        self._clock = (up, now)
+        if goes_on:
+            return
+        with self._lock:
+            self._link_up(now)
+            self._t["fc"] = _blank()["fc"]
+        if not self.params.wanted():         # or else that is known already
+            self.params.forget("the flight controller has restarted")
 
     def note_motor_test(self, seq: int, secs: float) -> None:
         """A motor test has just been asked for, and it will arm the motors
@@ -1005,19 +1049,49 @@ class MavlinkHub:
             now = time.monotonic()
             # not during a parameter read: the whole table has to come down
             # the same narrow ELRS link and telemetry would crowd it out
-            if (SETTINGS.get()["link"]["request_streams"] and not self._mission_addr
-                    and not self.params.reading()
+            if (not self._mission_addr and not self.params.reading()
                     and self._last_hb and now - self._last_stream_req > 15):
-                self._last_stream_req = now
-                sysid, comp = self._target
-                for mid, hz in self._streams().items():
-                    if hz:
-                        self._send(self._enc.command_long_encode(
-                            sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
-                            mid, int(1e6 / hz), 0, 0, 0, 0, 0))
+                self._ask_streams(now)
             self._ask_banner(now)
             self._check_quiet(now)
+            self._load_params(now)
             time.sleep(1.0)
+
+    def _ask_streams(self, now: float) -> None:
+        if not SETTINGS.get()["link"]["request_streams"]:
+            return
+        self._last_stream_req = now
+        sysid, comp = self._target
+        for mid, hz in self._streams().items():
+            if hz:
+                self._send(self._enc.command_long_encode(
+                    sysid, comp, ml.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                    mid, int(1e6 / hz), 0, 0, 0, 0, 0))
+
+    def _load_params(self, now: float) -> None:
+        """The parameters are read by themselves, once for every drone that
+        comes. Its telemetry is asked for first, and once more here, because
+        it is not asked for again until the table is there and the page should
+        be alive meanwhile.
+
+        Not while it is armed or a mission is on: then this waits for the
+        landing. And not while the board is still starting, because its list
+        grows until it is done. A board that has found a mistake in its
+        configuration never gets that far, so the wait ends: its parameters
+        are what is needed to mend it.
+        """
+        armed, _mode, fresh = self._state()
+        if (not self.params.wanted() or not fresh or armed or self.mission_active()
+                or self.params.busy() or self.logs.busy() or now < self._load_from):
+            return
+        with self._lock:
+            up = now - (self._link_up_at or now)
+            booting = (self._t["system_status"] or 0) < ml.MAV_STATE_STANDBY
+            named = self._t["fc"]["version"]
+        if up < 1 or (booting and up < BOOTING_S) or (not named and up < NAME_S):
+            return
+        self._ask_streams(now)
+        self.params.start_read()
 
     def _streams(self) -> Dict[int, float]:
         """The rates to ask for on the link in use: STREAMS, with attitude
@@ -1616,9 +1690,11 @@ class MavlinkHub:
                 0, 0, 0, 0, 0, 0))
             time.sleep(0.08)
         # the parameter table belongs to the firmware that is on its way out
-        self.params.invalidate("the flight controller is rebooting")
+        self.params.forget("the flight controller is rebooting")
         with self._lock:
+            self._load_from = time.monotonic() + REBOOT_S
             self._last_hb = 0.0      # so the heartbeat coming back reads as new
+            self._clock = None
         return {"ok": True, "sent": True}
 
     def motor_test_stop(self) -> bool:

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the background of the pages (frontend/src/styles/theme.css); the dark one is in values-night -->
+    <color name="page">#eef2f7</color>
+    <color name="icon_background">#070b10</color>
+</resources>

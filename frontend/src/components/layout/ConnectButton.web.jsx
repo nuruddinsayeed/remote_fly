@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { useDrone } from '../../context/DroneContext'
+import { shell } from '../../lib/shell'
 import { webSerialUnavailable } from '../../lib/webSerial'
 import Icon from '../common/Icon'
 import styles from './ConnectButton.module.css'
@@ -10,6 +11,7 @@ import { tr } from '../../i18n'
 
 const BAUDS = [57600, 115200, 230400, 460800, 921600]
 const LATE_MS = 6000            // the right port has said something long before this
+const LOOK_MS = 1000            // how often the app looks for what is plugged in
 
 /**
  * ConnectButton.jsx for the version without a backend. The flight controller
@@ -17,6 +19,10 @@ const LATE_MS = 6000            // the right port has said something long before
  * or it is on the radio, whose data a helper program passes on (both in
  * src/api/client.web.js). Whatever goes away by itself, the board, the cable
  * or the helper, is connected again as soon as it is back.
+ *
+ * On a phone or a tablet the app around the page does both (src/lib/
+ * shell.web.js). There is no helper then, and no browser that asks which port:
+ * this panel lists what is plugged in.
  */
 export default function ConnectButton () {
   const { telemetry: t, notify } = useDrone()
@@ -27,6 +33,8 @@ export default function ConnectButton () {
   const [opened, setOpened] = useState(0)      // counts the connections made so far
   const [late, setLate] = useState(false)      // nothing was heard on this one
   const [howTo, setHowTo] = useState(false)    // the way to the radio is being explained
+  const [ports, setPorts] = useState([])       // in the app: what is plugged in,
+  const [picked, setPicked] = useState(null)   // and which of it was chosen
   const box = useRef(null)
 
   const link = t?.link
@@ -35,12 +43,13 @@ export default function ConnectButton () {
   const connected = !!t?.connected
   const armed = !!t?.armed
   const away = link?.away ?? null              // null | 'reboot' | 'unplugged' | 'helper'
-  const why = webSerialUnavailable()
+  const why = shell ? null : webSerialUnavailable()
+  const port = ports.includes(picked) ? picked : ports[0]
 
   useEffect(() => {
     if (!open) return undefined
     const outside = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') { setOpen(false); e.preventDefault() } }
     document.addEventListener('mousedown', outside)
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', esc) }
@@ -80,10 +89,30 @@ export default function ConnectButton () {
     }
   }
   const choose = () => run(async () => {
-    await api.connectUsb(baud)
+    await (shell ? api.connectPort(port, baud) : api.connectUsb(baud))
     setOpened((n) => n + 1)
     setOpen(false)
   })
+
+  useEffect(() => {
+    if (!shell || !open) return undefined
+    const look = () => shell.ports().then(setPorts, () => {})
+    look()
+    const id = setInterval(look, LOOK_MS)
+    return () => clearInterval(id)
+  }, [open])
+
+  // Plugging a board in connects it, unless there is a connection already.
+  const plugged = useRef(null)
+  plugged.current = (p) => {
+    if (usb || radio || busy) return
+    run(async () => {
+      await api.connectPort(p, baud)
+      setOpened((n) => n + 1)
+    })
+  }
+  useEffect(() => shell?.onPlugged((p) => plugged.current(p)), [])
+
   const disconnect = () => run(async () => {
     await api.linkDisconnect()
     setOpen(false)
@@ -148,9 +177,10 @@ export default function ConnectButton () {
           </p>
           {radio && late && !link.drone_addr && (
             <ul className={helper.checks}>
-              <li>{tr('Is this computer in its Wi-Fi? “ExpressLRS TX Backpack …”, password “expresslrs”.')}</li>
+              <li>{tr('Is this computer in its Wi-Fi? “ExpressLRS TX Backpack …”, password “expresslrs”.')}
+                {shell && <button type="button" className={helper.wifi} onClick={shell.wifiSettings}>{tr('Wi-Fi settings')}</button>}</li>
               <li>{tr('Is Link Mode set to MAVLink in the ELRS Lua script, and Backpack → Telemetry to WiFi?')}</li>
-              <li>{tr('Does the firewall let Python through?')}</li>
+              {!shell && <li>{tr('Does the firewall let Python through?')}</li>}
             </ul>
           )}
           {armed && <p className={styles.note}>{tr('The drone is armed. Disarm before changing the link.')}</p>}
@@ -164,15 +194,24 @@ export default function ConnectButton () {
           <div className={`${styles.opt} ${styles.usb} ${armed || busy || why ? styles.optOff : ''}`}>
             <Icon name="usb" size={18} />
             <span><strong>{tr('USB cable on this computer')}</strong>
-              <small>{why || tr('The flight controller, or an external ELRS module (460800 baud). Your browser asks which port.')}</small>
-              {!why && (
+              {ports.length > 1 ? (
+                <span className={styles.usbRow}>
+                  <select value={ports.indexOf(port)} onChange={(e) => setPicked(ports[e.target.value])} disabled={armed || busy}
+                    aria-label={tr('Port')}>
+                    {ports.map((p, i) => <option key={i} value={i}>{p.at.name || 'USB'} · {p.at.port + 1}</option>)}
+                  </select>
+                </span>
+              ) : (
+                <small>{why || port?.at.name || tr('The flight controller, or an external ELRS module (460800 baud). Your browser asks which port.')}</small>
+              )}
+              {!why && (!shell || port) && (
                 <span className={styles.usbRow}>
                   <select value={baud} onChange={(e) => setBaud(Number(e.target.value))} disabled={armed || busy}
                     aria-label={tr('Baud rate')} title={tr("Only matters on a USB-to-serial adapter; the flight controller's own USB port ignores it.")}>
                     {BAUDS.map((b) => <option key={b} value={b}>{b} baud</option>)}
                   </select>
                   <button type="button" className={styles.go} onClick={choose} disabled={armed || busy}>
-                    {busy ? tr('Choose a port…') : usb ? tr('Change port') : tr('Choose port')}
+                    {shell ? tr('Connect') : busy ? tr('Choose a port…') : usb ? tr('Change port') : tr('Choose port')}
                   </button>
                 </span>
               )}

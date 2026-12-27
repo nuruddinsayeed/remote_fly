@@ -215,14 +215,16 @@ def main() -> int:
         check("the device is named in telemetry",
               tel["link"].get("device") == host_end, repr(tel["link"].get("device")))
 
-        # ───────────── and commands go the other way down it
-        code, body = post("/api/params/read")
-        check("a parameter read starts over the wire", code == 200, f"{code} {body}")
-        done = wait(lambda: get("/api/params")["progress"]["status"] != "reading", 60)
+        # ───────────── and requests go the other way down it: the table of
+        # this board is asked for by itself, and the radio's is not kept
+        wait(lambda: get("/api/params")["progress"]["status"] == "ready", 60)
         prog = get("/api/params")["progress"]
-        check("and the table comes back over it",
+        check("the parameters are read over the wire by themselves",
               prog["status"] == "ready" and prog["received"] >= 40,
               json.dumps(prog))
+        code, body = post("/api/params/read")
+        check("and can be read again", code == 200, f"{code} {body}")
+        wait(lambda: get("/api/params")["progress"]["status"] == "ready", 60)
 
         # ───────────── back to the radio
         print("switching back…")

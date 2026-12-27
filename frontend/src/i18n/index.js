@@ -12,7 +12,8 @@
 // A count picks its word: '{n} {n#change/changes}' gives "1 change", "3 changes".
 //
 // The version of the app without a backend says some things differently; those
-// sentences are in web.js, for both languages.
+// sentences are in web.js, for both languages. On a phone or a tablet, where
+// it is an app and not a page in a browser, those in shell.js come first.
 //
 // Like the theme (lib/theme.js), the choice lives on <html lang> and in
 // localStorage, and is set before the first render. App re-renders everything
@@ -20,11 +21,14 @@
 // once at import time.
 import { useEffect, useState } from 'react'
 import de from './de'
+import inShell from './shell'
 import web from './web'
+import { shell } from '../lib/shell'
 
 const KEY = 'rf.lang'
 export const LANGS = ['de', 'en']
 export const DEFAULT_LANG = __AUTOFLIGHT__ || /^de\b/i.test(navigator.language) ? 'de' : 'en'
+const ours = __AUTOFLIGHT__ ? {} : shell ? { ...web, ...inShell } : web
 
 let current = DEFAULT_LANG
 
@@ -61,8 +65,7 @@ const fill = (s, vars) => (vars
  * carries its sense after a bar, which English never shows: tr('Plan|verb'). */
 export function tr (text, vars) {
   if (text === undefined || text === null) return text
-  let s = __AUTOFLIGHT__ ? (current === 'de' ? de[text] : undefined)
-    : web[text]?.[current] ?? (current === 'de' ? de[text] : undefined)
+  let s = ours[text]?.[current] ?? (current === 'de' ? de[text] : undefined)
   if (s === undefined) {
     const bar = text.indexOf('|')
     s = bar > 0 ? text.slice(0, bar) : text

@@ -89,9 +89,8 @@ try:
         stderr=subprocess.STDOUT)
     ok("the link comes up", bool(wait(lambda: get("/api/telemetry")["connected"], 30)))
 
-    # ── read the table
-    post("/api/params/read")
-    prog = wait(lambda: (get("/api/params")["progress"]["status"] != "reading"
+    # ── the table is read by itself
+    prog = wait(lambda: (get("/api/params")["progress"]["status"] not in ("idle", "reading")
                          and get("/api/params")["progress"]), 90)
     ok("the table reads", prog and prog["status"] in ("ready", "partial"), prog)
     first = len(get("/api/params")["params"])
@@ -162,6 +161,9 @@ try:
     ok("the board is identified again after the reboot",
        bool(wait(lambda: get("/api/telemetry")["fc"]["board"], 25)),
        get("/api/telemetry")["fc"])
+    ok("and its table is read again, with nobody asking",
+       bool(wait(lambda: get("/api/params")["progress"]["status"] == "ready", 25)),
+       get("/api/params")["progress"])
 
     # ── and it is refused while armed
     post("/api/arm")

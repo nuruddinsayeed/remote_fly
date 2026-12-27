@@ -2,7 +2,7 @@
 // port, look around, change parameters, fetch logs, arm, land, pull the cable.
 // run_web.sh starts what each part needs and runs them side by side.
 //
-//   node web.js pages|air|cable|twoports|relay|layout|status
+//   node web.js pages|air|cable|twoports|relay|layout|status|loading
 const { readFileSync } = require('fs')
 const { chromium } = require('playwright')
 const { seen } = require('./picture')
@@ -50,11 +50,19 @@ const saved = async (click) => {
   const [file] = await Promise.all([page.waitForEvent('download'), click()])
   return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) }
 }
-const readTable = async () => {
+/** The parameters are loaded by themselves when a drone is there. */
+const tableLoaded = async () => {
   await tab('Params')
-  await page.locator('main').getByRole('button', { name: /^(Read|Re-read)$/ }).first().click()
   return until(async () => /TABLE\s*READ\b(?!ING)/i.test(await main()), 25)
 }
+const readAgain = async () => {
+  await tab('Params')
+  await page.locator('main').getByRole('button', { name: /^Re-read$/ }).first().click()
+  return await until(async () => /READING/.test(await main()), 3) && tableLoaded()
+}
+// the loading line below the top bar, and what it says when it has ended
+const strip = () => page.locator('[role="progressbar"]')
+const lastWord = () => page.locator('[role="progressbar"] + [role="status"]')
 
 const DRONE = 'main [role="img"] canvas'
 const DISPLAY = 'main canvas[role="img"]'
@@ -75,7 +83,7 @@ const PARTS = {
     ok(await until(async () => /ArduCopter 4\.7\.1/.test(await main()) && /USB 1209:5740/.test(await main()), 5), 'the Status tab has its firmware and the port')
     await page.screenshot({ path: `${OUT}/70-web-status.png` })
 
-    ok(await readTable(), 'the parameters are read', (await main()).slice(0, 200))
+    ok(await tableLoaded(), 'the parameters are loaded by themselves', (await main()).slice(0, 200))
     ok(/421 parameters/.test(await main()), 'all of them')
     const row = page.locator('[class*="rowWrap"]').first()
     await page.locator('[class*="search"] input').fill('ATC_RAT_RLL_P')
@@ -149,7 +157,12 @@ const PARTS = {
       const text = (await page.locator('body').innerText()).replace(/Mission (Control|Planner)/gi, '')
       if (words.test(text)) found.push(`${where}: ${text.split('\n').filter((l) => words.test(l)).slice(0, 2).join(' / ')}`)
     }
-    for (const t of ['Status', 'Configure', 'Params', 'Logs']) { await tab(t); await page.waitForTimeout(200); await look(t) }
+    for (const t of ['Status', 'Configure', 'Params', 'Logs']) {
+      await tab(t)
+      if (t === 'Params') await page.locator('[class*="search"] input').fill('FRAME_CLASS')      // not what ArduPilot writes about the others
+      await page.waitForTimeout(200)
+      await look(t)
+    }
     await button(/Filter review/).click()
     await look('Filter review')
     ok(!found.length, 'nothing speaks of a backend, a mission or a slow radio', found.join(' | '))
@@ -172,7 +185,7 @@ const PARTS = {
   // a board that restarts, and a cable that is pulled
   async cable () {
     await choose()
-    ok(await up() && await readTable(), 'connected, with its parameters')
+    ok(await up() && await tableLoaded(), 'connected, with its parameters')
     await choose()
     ok(await up() && await until(async () => !await popover().count(), 2), 'the port in use can be chosen again')
 
@@ -182,10 +195,11 @@ const PARTS = {
     await other.getByRole('button', { name: 'Choose port' }).click()
     ok(await other.getByText('Could not open the port: Failed to open serial port. Is another program').waitFor({ timeout: 4000 }).then(() => true, () => false),
       'but not in a second window at the same time', await other.getByRole('dialog').innerText())
-    ok(/CONNECT/.test(await other.locator('header').first().innerText()) && (await drone()).connected, 'which leaves the first one alone')
+    ok(/CONNECT/.test(await other.locator('header').first().innerText()) && await up(2), 'which leaves the first one alone',
+      `${await other.locator('header').first().innerText()} ${JSON.stringify(await drone())}`)
     await other.close()
 
-    ok(await readTable(), 'the parameters can be read again')
+    ok(await readAgain(), 'the parameters can be read again')
     await button(/REBOOT/).click()
     await button(/CONFIRM/).click()
     ok(await until(async () => (await drone()).link.away === 'reboot', 3), 'a reboot takes the port away', JSON.stringify((await drone()).link))
@@ -196,7 +210,7 @@ const PARTS = {
     ok(await toast('The flight controller is back up'), 'which is said')
     ok(/REBOOT\b/.test(await bar()), 'and the button can be used again', await bar())
     ok(!await page.getByText('The USB cable was unplugged').count(), 'nobody unplugged anything')
-    ok(/Read the (parameters|list|table) again|read the list again|Read them again|Re-read/i.test(await main()), 'its parameters have to be read again')
+    ok(await until(async () => await strip().count() > 0, 5) && await tableLoaded(), 'and its parameters are loaded again')
 
     await cable('unplug')
     ok(await toast('The USB cable was unplugged'), 'a pulled cable is noticed')
@@ -214,7 +228,7 @@ const PARTS = {
     ok((await drone()).link.transport === null, 'after Disconnect it is left alone')
     await choose()
     ok(await up(), 'until it is chosen again')
-    ok(await readTable(), 'and everything works')
+    ok(await tableLoaded(), 'and everything works')
   },
 
   // a board with two ports, of which only the second one speaks MAVLink
@@ -236,7 +250,7 @@ const PARTS = {
     const mine = () => page.evaluate(async () => (await navigator.serial.getPorts()).map((p) => !!p.readable).join())
     await choose()
     ok(await up() && await mine() === 'true', 'the page opens the port and passes it on', await mine())
-    ok(await readTable(), 'the parameters are read')
+    ok(await tableLoaded(), 'the parameters are loaded')
     await button(/REBOOT/).click()
     await button(/CONFIRM/).click()
     ok(await until(async () => (await drone()).link.away === 'reboot', 3) && await up(10), 'a restarted board is connected again')
@@ -246,7 +260,7 @@ const PARTS = {
     ok(await up(10), 'and connected again')
     await choose()
     ok(await until(async () => /connected/.test(await link().innerText()) || await up(5), 6) && await mine() === 'true', 'choosing the same port again works')
-    ok(await readTable(), 'and is a working connection')
+    ok(await tableLoaded(), 'and is a working connection')
     await page.evaluate(() => { window.__busy = true })
     await choose()
     ok(await until(async () => /Could not open the port/.test(await popover().innerText()), 3)
@@ -337,6 +351,77 @@ const PARTS = {
     await plain.close()
   },
 
+  // the parameters come by themselves, slowly here, and a line below the top
+  // bar shows it on every page without being in the way
+  async loading () {
+    const says = (what, secs = 5) => until(async () => await lastWord().count() > 0 && what.test(await lastWord().innerText()), secs)
+    const at = async () => await strip().count() ? Number(await strip().getAttribute('aria-valuenow')) : -1
+    // whether the line, or its last word, is where it should be at every width
+    const misplaced = async (what, name) => {
+      const wrong = []
+      for (const [w, tall] of [[360, 740], [768, 1024], [1100, 700], [1500, 1000], [2560, 1300]]) {
+        await page.setViewportSize({ width: w, height: tall })
+        await page.waitForTimeout(80)
+        const bad = await page.evaluate((sel) => {
+          window.scrollTo(0, 0)
+          const el = document.querySelector(sel)
+          if (!el) return 'not there'
+          const line = document.querySelector('[role="progressbar"]').getBoundingClientRect()
+          const top = document.querySelector('header').getBoundingClientRect()
+          if (Math.abs(line.top - top.bottom) > 1 || line.width < top.width || line.height > 4) return 'not a thin line below the top bar'
+          const box = el.getBoundingClientRect()
+          if (box.left < 0 || box.right > innerWidth) return 'cut off'
+          if (el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return 'takes presses'
+          const words = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT)
+          while (words.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(words.currentNode)
+            if ([...range.getClientRects()].some((r) => r.width && r.top < box.bottom - 1 && r.bottom > box.top && r.left < box.right && r.right > box.left)) return `covers "${words.currentNode.data}"`
+          }
+          return ''
+        }, what)
+        if (bad) wrong.push(`${name} ${w}: ${bad}`)
+      }
+      await page.setViewportSize({ width: 1500, height: 1000 })
+      return wrong
+    }
+    const LINE = '[role="progressbar"]', WORD = `${LINE} + [role="status"]`
+    const y = () => page.evaluate(() => document.querySelector('main > *').getBoundingClientRect().y)
+    await tab('Configure')
+    const before = await y()
+    ok(/loaded by themselves as soon as a drone is connected/.test(await main()) && !await strip().count(), 'without a drone the page says what it is waiting for', await main())
+    await choose()
+    ok(await until(async () => await strip().count() === 1, 5), 'with a drone the parameters are loaded, and nobody asked')
+    const first = await until(async () => await at() > 0, 5) && await at()
+    ok(first > 0 && await until(async () => await at() > first, 5), 'and the line grows with them', `${first} ${await at()}`)
+    ok(await strip().innerText() === '' && !await lastWord().count(), 'it is a line without words')
+    ok(/being loaded from the drone/.test(await main()), 'the page does not show half a table', await main())
+    await page.screenshot({ path: `${OUT}/77-web-loading.png` })
+
+    const wrong = []
+    for (const name of ['Status', 'Configure', 'Params', 'Logs']) {
+      await tab(name)
+      wrong.push(...await misplaced(LINE, name))
+    }
+    ok(!wrong.length, 'it is a thin line below the top bar on every page, and covers no word and no button', wrong.join(' | '))
+    await tab('Configure')
+    ok(await strip().count() === 1 && await y() === before, 'and nothing has moved to make room for it', `${before} ${await y()}`)
+
+    await tab('Params')
+    await button(/^Stop$/).click()
+    ok(await says(/^\d+ of 601 parameters loaded$/), 'it can be stopped, and then it says how many there are')
+    const hides = await misplaced(WORD, 'Params')
+    ok(!hides.length, 'which covers nothing either', hides.join(' | '))
+    ok(await until(async () => !await strip().count(), 8), 'and the line goes away')
+    await page.waitForTimeout(3000)
+    ok(!await strip().count() && /INCOMPLETE/.test(await main()), 'nothing starts again on its own')
+    await button(/^Re-read$/).click()
+    ok(await until(async () => await at() > 0 && !await lastWord().count(), 5) && await says(/^601 parameters loaded$/, 20), 'until somebody asks for it')
+    ok(await until(async () => !await strip().count() && !await lastWord().count(), 4), 'when it is done the line goes away')
+    await tab('Configure')
+    ok(await until(async () => /FRAME CLASS/i.test(await main()), 3), 'and the pages have what they need', (await main()).slice(0, 200))
+  },
+
   // the top bar, for the longest flight mode, in both languages
   async layout () {
     for (const lang of ['de', 'en']) {
@@ -356,6 +441,17 @@ const PARTS = {
       }
       ok(!cut.length, `nothing in the top bar is cut off (${lang})`, cut.join(' '))
     }
+    await tab('Params'); await tableLoaded()
+    const cut = []
+    for (let w = 360; w <= 2200; w += 40) {
+      await page.setViewportSize({ width: w, height: 900 })
+      const n = await page.evaluate(() => [...document.querySelectorAll('main [class*="nameCell"]')].filter((cell) => {
+        const name = cell.querySelector('.mono')
+        return name.scrollWidth > name.clientWidth || name.getBoundingClientRect().right > cell.getBoundingClientRect().right
+      }).length)
+      if (n) cut.push(`${n} at ${w} px`)
+    }
+    ok(!cut.length, 'nor the name of a parameter', cut.join(', '))
   },
 }
 

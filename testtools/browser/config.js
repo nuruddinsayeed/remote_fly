@@ -17,7 +17,8 @@ const ok = (c, what, d = '') => {
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })
 
   await page.goto(`${B}/#config`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(1800)
+  await page.locator('[class*="frameCard"]').first().waitFor()      // the parameters are loaded by themselves
+  await page.waitForTimeout(500)
 
   ok(await page.locator('header').first().innerText().then((t) => /Configure/.test(t)),
     'the Configure tab is in the top bar')
@@ -162,7 +163,8 @@ const ok = (c, what, d = '') => {
   const phone = await browser.newPage({ viewport: { width: 414, height: 900 }, deviceScaleFactor: 2 })
   await phone.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
   await phone.goto(`${B}/#config`, { waitUntil: 'networkidle' })
-  await phone.waitForTimeout(1500)
+  await phone.locator('[class*="frameCard"]').first().waitFor()
+  await phone.waitForTimeout(500)
   await phone.screenshot({ path: `${OUT}/29-config-phone.png` })
   const wide = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   ok(!wide, 'no sideways scrolling at phone width')

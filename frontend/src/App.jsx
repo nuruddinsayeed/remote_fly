@@ -44,9 +44,9 @@ export default function App() {
   return (
     <DroneProvider>
       <div className={styles.app}>
-        <ParamsLine />
         <TopBar tab={tab} onTab={setTab} />
         <LandingBanner />
+        <ParamsLine />
         <main className={styles.main}>
           <View />
         </main>

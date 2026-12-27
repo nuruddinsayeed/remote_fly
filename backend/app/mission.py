@@ -32,6 +32,7 @@ STEP_LABELS = {"rotate_search": "Search", "face_target": "Face", "approach": "Ap
                "measure_range": "Measure range"}
 TERMINAL = {"complete", "failed", "aborted", "rejected", "emergency"}
 ACTIVE = {"starting", "running", "landing", "aborting"}
+PARAMS_WAIT_S = 60.0        # see _link_free()
 
 
 def _step_limits(step_m: Any, max_steps: Any) -> List[str]:
@@ -395,6 +396,12 @@ class Mission:
                 return self._finish("failed", f"NOT FLYING: {py} cannot load the detector ({bad}). "
                                     "Set Setup > Flight stack > Python to the interpreter you use "
                                     "for run_mission.py, e.g. ~/Dev/RemoteFly/.venv/bin/python")
+        if not self._link_free():
+            if CAMERA.released_for_mission:
+                CAMERA.reclaim()
+            if self.state["status"] == "emergency":
+                return self._finish("emergency", "Emergency landing: mission stopped")
+            return self._finish("aborted", "Stopped by the operator before the start")
         fd, plan_file = tempfile.mkstemp(prefix="approved_plan_", suffix=".json")
         with os.fdopen(fd, "w") as f:
             json.dump(plan, f)
@@ -453,6 +460,31 @@ class Mission:
         if refusal:
             return self._finish("failed", " ".join(refusal))
         self._finish("failed", f"Mission ended: {outcome or f'exit code {rc}'}")
+
+    def _link_free(self) -> bool:
+        """Give the stack the link to itself. The parameters are read when a
+        drone connects, and the flight controller cannot be told to stop
+        sending its list, so a mission that is started meanwhile waits until
+        the list has arrived. False: the operator stopped it first."""
+        action, end = self.state["current_action"], time.monotonic() + PARAMS_WAIT_S
+        waiting = False
+        while self.state["status"] == "starting" and HUB.params.arriving():
+            if time.monotonic() > end:
+                HUB.params.cancel_read()
+                break
+            if not waiting:
+                waiting = True
+                BUS.logline("mission", "waiting until the parameters have arrived: "
+                            "the stack needs the link to itself")
+                with self._lock:
+                    self.state["current_action"] = "Waiting until the parameters have arrived"
+                self.publish()
+            time.sleep(0.1)
+        with self._lock:
+            go = self.state["status"] == "starting"
+            if waiting and go:
+                self.state["current_action"] = action
+        return go
 
     def _tail(self, path: Path, plan: Dict[str, Any], stop: threading.Event) -> None:
         for _ in range(100):
@@ -693,3 +725,4 @@ class Mission:
 
 
 MISSION = Mission()
+HUB.mission_active = MISSION.active        # no parameters by themselves meanwhile

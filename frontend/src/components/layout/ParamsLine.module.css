@@ -1,13 +1,20 @@
-/* above the top bar (20), below the toasts (50), and never in the way of a press */
-.line {
-  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30;
-  overflow: hidden; pointer-events: none;
-  background: rgba(var(--accent-rgb), 0.18);
+/* It lies below the top bar (20) and the landing banner (19), over the page.
+   It takes no room, so nothing moves when it comes and goes, and no press
+   ever ends on it. */
+.anchor {
+  --tone: var(--accent);
+  position: sticky; top: calc(var(--topbar-h) + var(--banner-h, 0px));
+  height: 0; z-index: 18; pointer-events: none;
+  transition: opacity 0.35s ease;
 }
+.warn { --tone: var(--warn); }
+.leaving { opacity: 0; }
+
+.line { position: relative; height: 3px; overflow: hidden; background: rgba(var(--accent-rgb), 0.18); }
 /* progress is heard twice a second; the line moves smoothly in between */
 .fill {
   position: absolute; inset: 0; transform-origin: left;
-  background: var(--accent);
+  background: var(--tone);
   transition: transform 0.5s linear;
 }
 /* parameters lost on the radio are asked for again near the end, and the line
@@ -17,16 +24,29 @@
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
   animation: across 1.6s ease-in-out infinite;
 }
+.still .fill { transition-duration: 0.3s; }
+.still .fill::after { display: none; }
 /* how many there are is not known yet */
 .search {
   position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
-  background: linear-gradient(90deg, transparent, var(--accent));
+  background: linear-gradient(90deg, transparent, var(--tone));
   animation: across 1.3s ease-in-out infinite;
 }
 @keyframes across {
   from { transform: translateX(-100%); }
   to { transform: translateX(360%); }
 }
-/* time to reach the end before it goes */
-.leaving { opacity: 0; transition: opacity 0.3s ease 0.4s; }
-.leaving .fill { transition-duration: 0.3s; }
+
+/* the last word: low enough for the gap above the first panels, so that it
+   covers nothing that is written in them */
+.end {
+  position: absolute; top: 3px; left: 50%; transform: translateX(-50%);
+  padding: 0 12px 2px; border-radius: 0 0 8px 8px;
+  background: var(--panel-2); color: var(--text-2);
+  box-shadow: 0 0 0 1px var(--line);
+  clip-path: inset(0 -2px -2px);            /* open towards the line */
+  font-size: 12px; line-height: 16px; white-space: nowrap;
+  animation: say 0.25s ease-out;
+}
+.warn .end { color: var(--warn); }
+@keyframes say { from { opacity: 0; } }

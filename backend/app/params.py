@@ -183,6 +183,9 @@ class ParamStore:
         self._cancel = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._writing = False
+        # the table of the drone that is there has not been read yet: the hub
+        # starts that by itself (_load_params in mavlink_link.py)
+        self._wanted = True
         self._pdef: Dict[str, Dict[str, Any]] = {}
         self._pdef_note = ""
         self._pdef_from = "__unread__"
@@ -199,9 +202,25 @@ class ParamStore:
         with self._lock:
             return self._prog.status == "reading" or self._writing
 
+    def wanted(self) -> bool:
+        with self._lock:
+            return self._wanted
+
+    def arriving(self) -> bool:
+        """Is the flight controller still sending its list? It cannot be told
+        to stop, so it goes on for a while after a read was stopped here."""
+        with self._lock:
+            return (self._prog.status == "reading"
+                    or bool(self._t_last) and time.monotonic() - self._t_last < 1.0)
+
     def progress(self) -> Dict[str, Any]:
         with self._lock:
-            return self._prog.to_json()
+            return self._progress()
+
+    def _progress(self) -> Dict[str, Any]:
+        """How far the read has come. `due`: one will start by itself. Called
+        with the lock held."""
+        return {**self._prog.to_json(), "due": self._wanted}
 
     # ───────────── receiving
     def on_param_value(self, m: Any) -> None:
@@ -237,6 +256,7 @@ class ParamStore:
             if self._writing:
                 return {"started": False,
                         "error": "a write is in progress: try again in a moment"}
+            self._wanted = False
             self._cancel.clear()
             self._p.clear()
             self._by_index.clear()
@@ -265,14 +285,34 @@ class ParamStore:
         they are stale, so nothing is written against them unknowingly."""
         self._mark_stale(why)
 
-    def _mark_stale(self, why: str) -> None:
+    def forget(self, why: str) -> None:
+        """The drone went away or restarted, and the next one to answer may be
+        another. A read that is still running ends here, so that two tables
+        are never mixed; the next one starts by itself."""
+        self.cancel_read()
+        with self._lock:
+            self._wanted = True
+        self._mark_stale(why, "It is read again as soon as a drone is there.")
+
+    def retry(self) -> None:
+        """The same drone is back after a gap. A read that lost it on the way
+        starts again; one that was stopped by hand does not."""
+        with self._lock:
+            if self._prog.status not in ("failed", "partial") or self._cancel.is_set():
+                return
+            self._wanted = True
+        self._publish()
+
+    def _mark_stale(self, why: str, then: str = "Read the table again.") -> None:
         """Say the table no longer matches the aircraft, keeping the values."""
         with self._lock:
             if self._prog.status in ("idle", "reading"):
                 return
+            if self._prog.status == "stale" and self._prog.phase == why:
+                return
             self._prog.status = "stale"
             self._prog.phase = why
-        BUS.logline("params", f"{why}. Read the table again.", "warn")
+        BUS.logline("params", f"{why}. {then}", "warn")
         self._publish()
 
     def recount(self, wait: float = 2.0) -> Dict[str, Any]:
@@ -382,7 +422,11 @@ class ParamStore:
             self._finish("failed", "no MAVLink link to the drone: nothing to "
                                    "read parameters from", "error")
             return
-        link.param_request_list()
+        # A mission needs the link for itself. It waits until the list has
+        # arrived (mission.py), and nothing more is asked for meanwhile: what
+        # is missing then is read after the landing.
+        if not link.mission_active():
+            link.param_request_list()
         deadline = time.monotonic() + READ_TIMEOUT_S
         list_tries, fills, last_pub = 1, 0, 0.0
         while not self._cancel.is_set() and time.monotonic() < deadline:
@@ -401,6 +445,10 @@ class ParamStore:
                 return
             if quiet < QUIET_S:
                 continue
+            if link.mission_active():
+                with self._lock:
+                    self._wanted = True
+                break
             if not count:
                 # nothing at all has come back: ask again
                 if list_tries >= LIST_TRIES:
@@ -488,7 +536,7 @@ class ParamStore:
         vehicle = self._link.identity().get("vehicle")
         with self._lock:
             params = sorted(self._p.values(), key=lambda p: p.name)
-            prog = self._prog.to_json()
+            prog = self._progress()
         out: List[Dict[str, Any]] = []
         groups: Dict[str, int] = {}
         for p in params:

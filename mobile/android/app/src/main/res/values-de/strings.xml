@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="old_web_view">Android System WebView auf diesem Gerät ist zu alt für RemoteFly. Im Play Store aktualisieren, dann RemoteFly neu öffnen.</string>
+    <string name="update">Aktualisieren</string>
+</resources>

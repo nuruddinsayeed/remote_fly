@@ -83,9 +83,9 @@ class Visitor {
     await this.pop().getByRole('button', { name: /^Radio/ }).click()
   }
 
-  async readTable () {
+  /** The parameters are loaded by themselves when a drone is there. */
+  async tableLoaded () {
     await this.tab('Params').click()
-    await this.page.locator('main').getByRole('button', { name: /^(Read|Re-read)$/ }).first().click()
     return until(async () => /TABLE\s*READ\b(?!ING)/i.test(await this.main()), 25)
   }
 

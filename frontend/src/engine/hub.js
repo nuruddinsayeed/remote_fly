@@ -92,6 +92,14 @@ export function statustextSuspects (valueOf) {
 }
 
 const REBOOTING = 'the flight controller is rebooting'
+const RESTARTED = 'the flight controller has restarted'
+
+// when the parameters are read by themselves; see loadParams()
+const MAV_STATE_STANDBY = 3              // below this the board is still starting
+const BOOTING_S = 10.0                   // how long that is waited for
+const NAME_S = 3.0                       // and how long for what the board is
+const SILENT_S = 3.0                     // see checkClock()
+const REBOOT_S = 4.0                     // over the radio, what comes this early was sent before the restart
 
 const deg = (rad) => (rad * 180) / Math.PI
 const r1 = (x) => Math.round(x * 10) / 10
@@ -190,6 +198,8 @@ export class Hub {
     this.banner = { after_os: false, asked: 0, tries: 0 }
     this.st = { count: 0, last: null }
     this.linkUpAt = null
+    this.clock = null                 // the board's own clock, and when it was heard
+    this.loadFrom = 0                 // no parameters by themselves before this
     this.quiet = { asked: 0, tries: 0 }
     this.quietResult = { checked: false, suspects: [] }
     this.seen = {}                    // when each group last arrived
@@ -249,13 +259,22 @@ export class Hub {
     this.seen = {}
     this.lastHb = 0
     this.linkUpAt = null
-    if (why !== REBOOTING) {
-      // what comes next may be another aircraft: half of its table or log
-      // must not end up in this one's
-      this.params.cancelRead()
-      this.logs.cancel()
-    }
-    this.params.invalidate(why)
+    this.clock = null
+    // what comes next may be another aircraft: half of its log must not end
+    // up in this one's
+    if (why !== REBOOTING) this.logs.cancel()
+    this.params.forget(why)
+  }
+
+  /** A drone is there that was not a moment ago, or that has restarted: start
+      the counts again, and ask afresh for its telemetry and what it is. */
+  linkUp (now) {
+    this.linkUpAt = now
+    this.st = { count: 0, last: null }
+    this.quiet = { asked: 0, tries: 0 }
+    this.quietResult = { checked: false, suspects: [] }
+    this.banner = { after_os: false, asked: 0, tries: 0 }
+    this.lastStreamReq = 0
   }
 
   // ───────────── receiving
@@ -282,14 +301,10 @@ export class Hub {
     if (name === 'HEARTBEAT') {
       if (compid !== 1 || f.type === MAV_TYPE_GCS) return undefined
       // a link coming up from nothing, or back after a gap long enough that
-      // the board may have rebooted: start the counts again, and let the
-      // banner be asked for afresh
+      // the board may have rebooted (checkClock tells whether it has)
       if (!this.lastHb || now - this.lastHb > 5.0) {
-        this.linkUpAt = now
-        this.st = { count: 0, last: null }
-        this.quiet = { asked: 0, tries: 0 }
-        this.quietResult = { checked: false, suspects: [] }
-        this.banner = { after_os: false, asked: 0, tries: 0 }
+        this.linkUp(now)
+        this.params.retry()
       }
       this.lastHb = now
       this.target = [sysid, compid]
@@ -315,6 +330,7 @@ export class Hub {
       T.speed.vertical_mps = f.climb
       if (!fresh('attitude')) T.heading_deg = f.heading
     } else if (name === 'ATTITUDE') {
+      this.checkClock(f.time_boot_ms / 1000, now)
       this.seen.attitude = now
       T.attitude = { roll_deg: deg(f.roll), pitch_deg: deg(f.pitch), yaw_deg: deg(f.yaw) }
       T.heading_deg = ((deg(f.yaw) % 360) + 360) % 360
@@ -392,6 +408,22 @@ export class Hub {
       this.bus.logline('fc', f.text, f.severity <= 4 ? 'warn' : 'info')
     }
     return undefined
+  }
+
+  /** How long the board has been running, as every ATTITUDE says. When that
+      does not go on from where it was, the board has restarted or this is
+      another one, although the link is still the same: a new battery, or a
+      second drone on the same radio. Its parameters are read again. */
+  checkClock (up, now) {
+    const was = this.clock
+    const goesOn = !was || (up > was.up - 2 && up - was.up < now - was.at + 10)
+    // two of them at once: stay with the first until it has fallen silent
+    if (!goesOn && now - was.at < SILENT_S) return
+    this.clock = { up, at: now }
+    if (goesOn) return
+    this.linkUp(now)
+    this.t.fc = blank().fc
+    if (!this.params.wanted) this.params.forget(RESTARTED)      // or else that is known already
   }
 
   /** A motor test is about to be asked for, and it will arm the motors for
@@ -476,12 +508,35 @@ export class Hub {
     const now = mono()
     // not during a parameter read: the whole table has to come down the same
     // narrow link and telemetry would crowd it out
-    if (!this.params.reading() && this.lastHb && now - this.lastStreamReq > 15) {
-      this.lastStreamReq = now
-      for (const [name, hz] of this.streams()) this.setRate(name, hz)
-    }
+    if (!this.params.reading() && this.lastHb && now - this.lastStreamReq > 15) this.askStreams(now)
     this.askBanner(now)
     this.checkQuiet(now)
+    this.loadParams(now)
+  }
+
+  askStreams (now) {
+    this.lastStreamReq = now
+    for (const [name, hz] of this.streams()) this.setRate(name, hz)
+  }
+
+  /** The parameters are read by themselves, once for every drone that comes.
+      Its telemetry is asked for first, and once more here, because it is not
+      asked for again until the table is there and the page should be alive
+      meanwhile.
+
+      Not while it is armed: then this waits for the landing. And not while the
+      board is still starting, because its list grows until it is done. A board
+      that has found a mistake in its configuration never gets that far, so
+      the wait ends: its parameters are what is needed to mend it. */
+  loadParams (now) {
+    const { params } = this
+    const { armed, fresh } = this.state()
+    if (!params.wanted || !fresh || armed || params.busy() || this.logs.busy() || now < this.loadFrom) return
+    const up = now - this.linkUpAt
+    if (up < 1 || (this.t.system_status < MAV_STATE_STANDBY && up < BOOTING_S)
+      || (!this.t.fc.version && up < NAME_S)) return
+    this.askStreams(now)
+    params.startRead()
   }
 
   /** The rates to ask for on the link in use: attitude comes much faster over
@@ -888,8 +943,10 @@ export class Hub {
       await sleep(0.08)
     }
     // the parameter table belongs to the firmware that is on its way out
-    this.params.invalidate(REBOOTING)
+    this.params.forget(REBOOTING)
+    this.loadFrom = mono() + REBOOT_S
     this.lastHb = 0                   // so the heartbeat coming back reads as new
+    this.clock = null
     return { ok: true, sent: true }
   }
 

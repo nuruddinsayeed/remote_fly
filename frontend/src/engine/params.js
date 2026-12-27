@@ -100,6 +100,7 @@ export class ParamStore {
     this.count = 0
     this.prog = { status: 'idle', phase: '', received: 0, count: 0, started: 0, finished: 0 }
     this.tLast = 0
+    this.wanted = true                   // the table of the drone that is there has not been read yet
     this.cancelled = false
     this.writing = false
     this.pdef = {}
@@ -113,11 +114,13 @@ export class ParamStore {
 
   busy () { return this.reading() || this.writing }
 
+  /** How far the read has come. `due`: one will start by itself. */
   progress () {
     const g = this.prog
     const pct = g.count ? (100 * g.received) / g.count : 0
     return { status: g.status, phase: g.phase, received: g.received, count: g.count,
-      pct: Math.round(Math.min(100, pct) * 10) / 10, started: g.started || null, finished: g.finished || null }
+      pct: Math.round(Math.min(100, pct) * 10) / 10, started: g.started || null, finished: g.finished || null,
+      due: this.wanted }
   }
 
   get (name) { return this.p.get(name) || null }
@@ -152,6 +155,7 @@ export class ParamStore {
   startRead () {
     if (this.reading()) return { started: false, error: 'a read is already running' }
     if (this.writing) return { started: false, error: 'a write is in progress: try again in a moment' }
+    this.wanted = false
     this.cancelled = false
     this.p.clear()
     this.byIndex.clear()
@@ -173,12 +177,29 @@ export class ParamStore {
 
   /** The table in hand no longer describes the aircraft. Keep the values (they
       are still the best guess) but say plainly that they are stale. */
-  invalidate (why) {
+  invalidate (why, then = 'Read the table again.') {
     if (['idle', 'reading'].includes(this.prog.status)) return
     if (this.prog.status === 'stale' && this.prog.phase === why) return
     this.prog.status = 'stale'
     this.prog.phase = why
-    this.bus.logline('params', `${why}. Read the table again.`, 'warn')
+    this.bus.logline('params', `${why}. ${then}`, 'warn')
+    this._publish()
+  }
+
+  /** The drone went away or restarted, and the next one to answer may be
+      another. A read that is still running ends here, so that two tables are
+      never mixed; the next one starts by itself (loadParams in hub.js). */
+  forget (why) {
+    this.cancelRead()
+    this.wanted = true
+    this.invalidate(why, 'It is read again as soon as a drone is there.')
+  }
+
+  /** The same drone is back after a gap. A read that lost it on the way starts
+      again; one that was stopped by hand does not. */
+  retry () {
+    if (!['failed', 'partial'].includes(this.prog.status) || this.cancelled) return
+    this.wanted = true
     this._publish()
   }
 

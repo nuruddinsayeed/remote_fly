@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What opens the app when it is plugged in. -->
+<resources>
+    <!-- every flight controller with a USB port of its own, whoever made it: a standard serial port (CDC ACM) -->
+    <usb-device class="2" subclass="2" />
+    <!-- serial adapters, as in many ELRS modules and telemetry radios: CP210x, CH340, FTDI, Prolific -->
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="6790" />
+    <usb-device vendor-id="1027" />
+    <usb-device vendor-id="1659" />
+</resources>

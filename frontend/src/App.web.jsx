@@ -1,6 +1,6 @@
 // App.jsx for the version without a backend: looking at a drone and setting it
 // up. Flight, Mission and Setup need the backend and are not here.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BottomNav from './components/layout/BottomNav'
 import LandingBanner from './components/layout/LandingBanner'
 import ParamsLine from './components/layout/ParamsLine'
@@ -13,7 +13,9 @@ import ParamsView from './views/ParamsView'
 import StatusView from './views/StatusView'
 import { tr, useLang } from './i18n'
 import { keepOffline } from './lib/offline'
+import { shell } from './lib/shell'
 import { FROM_HERE } from './lib/system'
+import { stored as chosenTheme, useTheme } from './lib/theme'
 import styles from './App.module.css'
 
 const VIEWS = { status: StatusView, config: ConfigView, params: ParamsView, logs: LogsView }
@@ -34,6 +36,29 @@ function AskBeforeLeaving () {
     window.addEventListener('beforeunload', stay)
     return () => window.removeEventListener('beforeunload', stay)
   }, [ask])
+  return null
+}
+
+/** On a phone or a tablet, the app around the page has to be told what a
+    browser does by itself or does not do at all. */
+function InShell () {
+  const { telemetry, logProgress, notify } = useDrone()
+  const theme = useTheme()
+  const connected = !!telemetry?.connected
+  const back = useRef(null)
+  // Android's back button: close what is open, else the page before, else leave
+  back.current = () => {
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    if (!document.dispatchEvent(escape)) return
+    if (window.navigation.canGoBack) window.history.back()
+    else if (telemetry?.armed || logProgress?.transfer?.status === 'running') {
+      notify(tr('Stay in the app: in the background, Android soon stops the connection.'), 'warn', 6000)
+    } else shell.leave()
+  }
+
+  useEffect(() => { shell.keepAwake(connected) }, [connected])
+  useEffect(() => { shell.look(chosenTheme()) }, [theme])
+  useEffect(() => shell.onBack(() => back.current()), [])
   return null
 }
 
@@ -62,11 +87,11 @@ function Pages () {
   const View = VIEWS[tab]
   return (
     <DroneProvider>
-      <AskBeforeLeaving />
+      {shell ? <InShell /> : <AskBeforeLeaving />}
       <div className={styles.app}>
-        <ParamsLine />
         <TopBar tab={tab} onTab={go} />
         <LandingBanner />
+        <ParamsLine />
         <main className={styles.main}>
           <View />
         </main>

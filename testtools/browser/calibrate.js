@@ -58,7 +58,8 @@ const LIES = {
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })
 
   await page.goto(`${B}/#config`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(1600)
+  await page.locator('[class*="frameCard"]').first().waitFor()      // the parameters are loaded by themselves
+  await page.waitForTimeout(500)
 
   // ── the rail is in the order the drone gets set up in
   const rail = await page.locator('nav[aria-label="Configure sections"] button')

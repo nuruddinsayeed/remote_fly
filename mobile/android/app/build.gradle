@@ -1,0 +1,27 @@
+apply plugin: 'com.android.application'
+
+// The single source of the version is VERSION, as for the pages: 1.2.3 -> 10203
+def version = file('../../../VERSION').text.trim()
+def (major, minor, patch) = version.tokenize('.')*.toInteger()
+
+android {
+    namespace = 'com.remotefly.missioncontrol'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = 'com.remotefly.missioncontrol'
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = version
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // the serial ports of flight controllers and adapters (MIT licence)
+    implementation 'com.github.mik3y:usb-serial-for-android:3.12.0'
+}
+
+apply from: 'capacitor.build.gradle'

@@ -7,7 +7,7 @@ suites that check it against them. Nothing here ships with the app.
 
     cd backend && python3 -m uvicorn app.main:app --port 8011     # terminal 1
     cd testtools && python3 -I fake_fc.py 900 --params 420        # terminal 2
-    python3 -I test_params.py            # 24  parameter read, write, backup
+    python3 -I test_params.py            # 22  parameter read, write, backup
     python3 -I test_logs.py              # 18  log download, resume, identity
     python3 -I test_eland.py             #     the emergency landing
 
@@ -15,8 +15,10 @@ suites that check it against them. Nothing here ships with the app.
 every Nth parameter message, `--clamp NAME=V` stores something other than what
 was asked, `--ignore NAME` never answers at all, `--log-drop N` loses log
 chunks, `--prearm-fail TEXT` refuses arming with a reason, `--mute` sends no
-STATUSTEXT at all (a link ArduPilot considers private), and `--reboot-s N`
-decides how long it stays off the air when told to restart.
+STATUSTEXT at all (a link ArduPilot considers private), `--reboot-s N`
+decides how long it stays off the air when told to restart, and `--booting N`
+how long after that it is still starting up, with a parameter list that is not
+complete yet.
 
 It also plays ArduPilot's half of both calibrations: it asks for each
 accelerometer position every two seconds until the same position comes back,
@@ -27,14 +29,25 @@ the drone up.
 
 These start and stop their own backend and flight controller:
 
-    python3 -I test_reboot_grow.py       # 23  reboot, and the parameter list
+    python3 -I test_reboot_grow.py       # 24  reboot, and the parameter list
                                          #     changing shape under the browser
-    python3 -I test_quiet_live.py        # 15  a flight controller that never
+    python3 -I test_quiet_live.py        # 16  a flight controller that never
                                          #     sends a status message
     python3 -I test_calibrate.py         # 30  the live IMU and compass streams,
                                          #     and both calibrations end to end
     python3 -I test_serial.py            # 32  the wire: switching to it, back,
                                          #     and a cable pulled mid-session
+
+The parameters are loaded by themselves when a drone connects. When that has to
+happen, and when it must not, has a test of its own. It puts the Python backend
+and the browser's drone code through the same cases, each with a fake board of
+its own:
+
+    python3 test_autoload.py             # 56  on connecting, after a reboot, a
+                                         #     pulled cable, another drone or a
+                                         #     dropout; not in the air, not
+                                         #     after Stop; and a mission that is
+                                         #     started meanwhile (40 seconds)
 
 ## The version without a backend
 
@@ -45,7 +58,7 @@ JavaScript, so it is held against the Python original wherever it can be:
                                          #     it takes from pymavlink and the
                                          #     backend (without --check: write them)
     python3 -I test_engine_frames.py     #     its MAVLink against pymavlink
-    python3 -I test_engine_same.py       # 70  the same questions to both, with a
+    python3 -I test_engine_same.py       # 72  the same questions to both, with a
                                          #     fake board each: same answers,
                                          #     same log lines
     node test_usb_port.mjs               # 20  the USB cable, against a pretend
@@ -184,11 +197,12 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 155 connecting, the pages, a cable
-                                         #     that is pulled, two ports, a
-                                         #     landing, the drone in 3D and the
-                                         #     flight display, the radio, the
-                                         #     website (a minute)
+    bash browser/run_web.sh              # 171 connecting, the pages, a cable
+                                         #     that is pulled, two ports, the
+                                         #     line that shows the parameters
+                                         #     loading, a landing, the drone in
+                                         #     3D and the flight display, the
+                                         #     radio, the website (a minute)
     bash browser/run_web.sh cable        #     or one part of it
 
     RF_PLUGGED=1 node browser/web_server.mjs 8011     # and fake_fc.py, then
@@ -211,6 +225,23 @@ Two parts start their own of everything, with what they share in `bench.js`:
 
 GitHub also runs `test_radio_helper.py` on Windows, Mac and Linux whenever the
 helper changes (`.github/workflows/radio.yml`).
+
+The Android app shows the same pages. What it adds to them is tested in a
+simulated phone:
+
+    bash android/run.sh                  # 81  the radio, also in a Wi-Fi without
+                                         #     internet; a flight controller that
+                                         #     is plugged in, restarts and is
+                                         #     pulled out; saving and opening
+                                         #     files; the back button, the
+                                         #     keyboard, other sizes of screen
+    bash android/run.sh usb              #     or one part of it
+
+`android/run.sh` says which phone it needs. The pretend radio is the address of
+an ELRS backpack that leads to this computer (`host.sh`), and the pretend
+flight controller is a real USB device of the phone's own Linux (`board.sh`),
+so the app's USB code runs as it does with a cable. Beside ArduPilot's own USB
+ports it knows the usual adapter chips, but nothing here pretends to be one.
 
 Two drives want a setup of their own rather than the shared one, so they are
 not in `run_all.sh`:

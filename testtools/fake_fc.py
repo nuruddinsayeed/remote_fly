@@ -7,6 +7,9 @@ table.
 --armed      start in the air (default: disarmed on the ground)
 --no-loiter  refuse LOITER/POSHOLD like a copter without a position estimate
 --prearm-fail TEXT  refuse arming with this STATUSTEXT (e.g. "PreArm: Throttle too high")
+--booting S  for S seconds after every start it is still starting up: it says so
+             in its heartbeat, sends no other telemetry, and its parameter
+             list is not complete yet
 --pose=R,P,Y,V,C  sit or fly like this all the time: roll, pitch and yaw in
              degrees, ground speed and climb in m/s (default: nearly level,
              turning slowly)
@@ -46,6 +49,7 @@ ap.add_argument("--mode", default=None)
 ap.add_argument("--alt", type=float, default=0.8)
 ap.add_argument("--no-loiter", action="store_true")
 ap.add_argument("--prearm-fail", default="")
+ap.add_argument("--booting", type=float, default=0.0)
 ap.add_argument("--pose", default="")
 ap.add_argument("--params", type=int, default=420)
 ap.add_argument("--drop", type=int, default=7)
@@ -91,6 +95,7 @@ armed = a.armed
 mode = NUM[a.mode or ("GUIDED" if armed else "STABILIZE")]
 alt = a.alt if armed else 0.0
 t0, got, last = time.time(), {}, time.time()
+boot = t0                        # when the board was started, or restarted
 armed_at = time.time() if armed else 0.0
 ARMABLE = ("STABILIZE", "ACRO", "ALT_HOLD", "LOITER", "POSHOLD", "FLOWHOLD", "GUIDED")
 
@@ -243,6 +248,16 @@ def regrow(gate):
               f"({len(names)} total)", flush=True)
 
 
+def starting():
+    return time.time() - boot < a.booting
+
+
+def listed():
+    """The parameters there are now. A board that is still starting adds some
+    as it finds its sensors."""
+    return names[:-20] if starting() else names
+
+
 CLAMP = dict([a.clamp.split("=")] if "=" in a.clamp else [])
 IGNORE = {x.strip().upper() for x in a.ignore.split(",") if x.strip()}
 queue = []                 # indices still to send for a PARAM_REQUEST_LIST
@@ -255,7 +270,7 @@ def send_param(i, as_list=True):
     by name', and not a place in the table."""
     n = names[i]
     send(mav.param_value_encode(n.encode()[:16], vals[n], types[n],
-                                len(names), i if as_list else 65535))
+                                len(listed()), i if as_list else 65535))
     pstat["sent"] += 1
 
 
@@ -365,6 +380,7 @@ while time.time() - t0 < a.seconds:
     now = time.time(); dt, last = now - last, now; t = now - t0
     if down_until and now >= down_until:
         down_until = 0.0
+        boot = now
         armed = False
         print("FAKE FC: back up", flush=True)
         send_banner()              # a real board prints it again on boot
@@ -384,13 +400,16 @@ while time.time() - t0 < a.seconds:
         hb_next = now + 1.0
         base = ml.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED | (ml.MAV_MODE_FLAG_SAFETY_ARMED if armed else 0)
         send(mav.heartbeat_encode(ml.MAV_TYPE_QUADROTOR, ml.MAV_AUTOPILOT_ARDUPILOTMEGA, base, mode,
+                                  ml.MAV_STATE_BOOT if starting() else
                                   ml.MAV_STATE_ACTIVE if armed else ml.MAV_STATE_STANDBY))
     roll, pitch, yaw, speed, climb = pose or (0.57, -1.15, 30 + t, 0.0, 0.0)
-    send(mav.attitude_encode(int(t * 1000), *map(math.radians, (roll, pitch, yaw)), 0, 0, 0))
-    send(mav.vfr_hud_encode(0, speed, int(yaw) % 360, 40 if armed else 0, alt, climb))
-    send(mav.distance_sensor_encode(int(t * 1000), 2, 700, max(2, int(alt * 100)), 10, 1,
-                                    ml.MAV_SENSOR_ROTATION_PITCH_270, 0))
-    send(mav.sys_status_encode(0, 0, 0, 500, 15800, 950, 72, 0, 0, 0, 0, 0, 0))
+    up_ms = int((now - boot) * 1000)     # every restart begins at 0 again
+    if not starting():
+        send(mav.attitude_encode(up_ms, *map(math.radians, (roll, pitch, yaw)), 0, 0, 0))
+        send(mav.vfr_hud_encode(0, speed, int(yaw) % 360, 40 if armed else 0, alt, climb))
+        send(mav.distance_sensor_encode(up_ms, 2, 700, max(2, int(alt * 100)), 10, 1,
+                                        ml.MAV_SENSOR_ROTATION_PITCH_270, 0))
+        send(mav.sys_status_encode(0, 0, 0, 500, 15800, 950, 72, 0, 0, 0, 0, 0, 0))
     if sensor_every and now >= sensor_next:
         sensor_next = now + sensor_every
         send_sensors(t, armed)
@@ -479,8 +498,8 @@ while time.time() - t0 < a.seconds:
                 arm_disarm(m.param1 >= 0.5)
             elif m.get_type() == "PARAM_REQUEST_LIST":
                 pstat["list"] += 1
-                queue = list(range(len(names)))
-                say(f"sending {len(names)} parameters")
+                queue = list(range(len(listed())))
+                say(f"sending {len(queue)} parameters")
             elif m.get_type() == "PARAM_REQUEST_READ":
                 pstat["read"] += 1
                 idx = int(m.param_index)

@@ -4,6 +4,7 @@ import Button from '../common/Button'
 import Panel from '../common/Panel'
 import styles from './MissionLog.module.css'
 import { tr } from '../../i18n'
+import { saveFile } from '../../lib/saveFile'
 
 const FILTERS = [
   ['all', 'All'], ...(__AUTOFLIGHT__ ? [['stack', 'Stack'], ['mission', 'Mission']] : []), ['operator', 'Operator'],
@@ -11,7 +12,7 @@ const FILTERS = [
 ]
 
 export default function MissionLog({ height }) {
-  const { logs, telemetry } = useDrone()
+  const { logs, telemetry, notify } = useDrone()
   const [filter, setFilter] = useState('all')
   const [follow, setFollow] = useState(true)
   const box = useRef(null)
@@ -44,11 +45,8 @@ export default function MissionLog({ height }) {
   const srcLabel = (s) => { const f = FILTERS.find(([id]) => id === s); return f ? tr(f[1]) : s }
   const download = () => {
     const text = logs.map((l) => `${new Date(l.t * 1000).toISOString()} [${l.source}] ${l.level.toUpperCase()} ${l.text}`).join('\n')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-    a.download = `${__AUTOFLIGHT__ ? 'mission' : 'remotefly'}-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    saveFile(`${__AUTOFLIGHT__ ? 'mission' : 'remotefly'}-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`, text)
+      .catch((e) => notify(e.message, 'error', 9000))
   }
 
   return (

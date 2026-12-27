@@ -7,6 +7,7 @@ import styles from './Params.module.css'
 import { fmtValue } from './paramlib'
 import { tr } from '../../i18n'
 import { trx } from '../../i18n/rich'
+import { shell } from '../../lib/shell'
 
 // `.param` files, the format Mission Planner writes and this project's own
 // parameter files already use. A file is never written to the aircraft
@@ -79,7 +80,7 @@ export default function ParamFiles({ count, meta, onStage, onReload, refreshKey,
           }}>{tr('Save all to a file')}</Button>
         <Button icon="upload" disabled={!count} loading={busy}
           onClick={() => picker.current?.click()}>{tr('Compare a file…')}</Button>
-        <input ref={picker} type="file" accept=".param,.parm,.txt,text/plain"
+        <input ref={picker} type="file" accept={shell ? undefined : '.param,.parm,.txt,text/plain'}
           onChange={pick} style={{ display: 'none' }} />
         <Button icon="download" loading={getting} onClick={getDescriptions}
           variant={meta && count && meta.described < count * 0.9 ? 'primary' : 'secondary'}>

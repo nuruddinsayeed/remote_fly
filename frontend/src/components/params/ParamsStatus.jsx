@@ -50,12 +50,6 @@ export default function ParamsStatus({ progress, writable, count, telemetry, mis
         </p>
       )}
 
-      {!reading && !count && (
-        <p className={styles.progressLine}>
-          {tr('Nothing has been read yet. The whole table comes down the telemetry link, which takes a while on this radio.')}
-        </p>
-      )}
-
       {missionActive ? (
         <p className={styles.note}><Icon name="warn" size={14} />
           {tr('A mission is flying on this link. Parameters are read and written between flights.')}

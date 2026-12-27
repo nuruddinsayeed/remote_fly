@@ -115,22 +115,14 @@ export default {
     { en: 'Last report {s} s ago.', de: 'Letzter Bericht vor {s} s.' },
 
   // ── parameters
-  'This tab configures the flight controller by changing its parameters, so it needs the parameter table first. Reading it takes a while over this radio.':
-    { en: 'This tab configures the flight controller by changing its parameters, so it needs the parameter table first. Reading it takes a few seconds over USB, and longer over the radio.',
-      de: 'Dieser Tab konfiguriert den Flugcontroller über seine Parameter und braucht daher zuerst die Parametertabelle. Das Lesen dauert über USB einige Sekunden, über Funk länger.' },
-  'Nothing has been read yet. The whole table comes down the telemetry link, which takes a while on this radio.':
-    { en: 'Nothing has been read yet.', de: 'Noch nichts gelesen.' },
-  "The flight controller's parameters are not here yet. Reading them asks for the whole table over the telemetry link; it takes a while on this radio and can be stopped at any time.":
-    { en: "The flight controller's parameters are not here yet. Reading them takes a few seconds over USB, and longer over the radio.",
-      de: 'Die Parameter des Flugcontrollers sind noch nicht da. Das Lesen dauert über USB einige Sekunden, über Funk länger.' },
   'Every write saves the whole table first. To undo one, compare its backup and write the differences back.':
     { en: 'Every write saves the whole table first, in this browser. To undo one, compare its backup and write the differences back.',
       de: 'Vor jedem Schreiben wird die ganze Tabelle in diesem Browser gesichert. Zum Rückgängigmachen die Sicherung vergleichen und die Unterschiede zurückschreiben.' },
 
   'the flight controller did not answer the parameter request. Is it connected?':
     { de: 'Der Flugcontroller hat auf die Anfrage nach den Parametern nicht geantwortet. Ist er verbunden?' },
-  'could not download the parameter definitions. This computer needs to reach ardupilot.org.':
-    { de: 'Die Parameterbeschreibungen ließen sich nicht herunterladen. Dieser Computer muss ardupilot.org erreichen können.' },
+  'could not download the parameter definitions. This device needs to reach ardupilot.org.':
+    { de: 'Die Parameterbeschreibungen ließen sich nicht herunterladen. Dieses Gerät muss ardupilot.org erreichen können.' },
 
   // ── logs
   'They come down the same radio the drone flies on, 90 bytes at a time. Expect {v} per megabyte: for a whole flight, the SD card is faster. Short logs are fine over the air.':

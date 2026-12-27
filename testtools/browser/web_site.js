@@ -142,7 +142,7 @@ async function run (browser, server) {
   const permission = (setting, origin = SITE) => all.send('Browser.setPermission', { permission: { name: 'loopback-network' }, setting, origin, browserContextId })
   await permission('granted')
   ok(await until(() => v.shows('connected'), 8), 'once allowed, the page is connected', await v.bar())
-  ok(await v.readTable(), 'the parameters are read')
+  ok(await v.tableLoaded(), 'the parameters are loaded')
   await reload(v)
   ok(await version(v) === '1.0.1' && await until(() => v.shows('connected'), 8), 'after a reload the page is there, and on the radio again', await v.bar())
 
