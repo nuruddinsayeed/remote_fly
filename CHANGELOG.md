@@ -11,7 +11,8 @@ Added
 - An Android app for phones and tablets, with the same pages as the website.
   It uses the USB cable and the ELRS radio by itself, without the Python
   program. Plugging in a flight controller opens the app and connects it.
-  `./build_android.sh` makes the `.apk` file to install.
+  GitHub has the file to install:
+  <https://github.com/nuruddinsayeed/remote_fly/releases/latest>.
 - The parameters are loaded by themselves as soon as a drone connects, in both
   versions: over USB or the radio, after a reboot, and when another drone is
   connected. An armed drone is left alone until it is disarmed, a short radio

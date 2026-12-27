@@ -1,0 +1,86 @@
+# Builds the Android app and offers it for download, as a release on GitHub. The
+# newest one is always at https://github.com/nuruddinsayeed/remote_fly/releases/latest
+#
+# There is a new one when the version number changes, when this file changes, or
+# when it is started by hand (Actions -> Android app -> Run workflow).
+#
+# To be set once: the key that the app is signed with, as the secret ANDROID_KEY.
+# See "The Android app" in README.md.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION, .github/workflows/android.yml]
+  workflow_dispatch:
+
+concurrency: android             # one after the other
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: ./build_android.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: mobile/RemoteFly-*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # by itself, so that nothing the build has installed gets to see the key
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+      - name: Sign
+        run: |
+          mv RemoteFly-*.apk RemoteFly.apk
+          mobile/sign.sh RemoteFly.apk
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+      - name: Publish
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          FILE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION/RemoteFly.apk"
+          {
+            echo "**[Download the Android app]($FILE)** on your phone or tablet and open the file."
+            echo
+            echo "- Chrome warns about every app that is not from the Play Store: choose *Download anyway*."
+            echo "- Android asks once whether your browser may install apps: allow it."
+            echo "- A new version is installed in the same way, over the old one."
+            echo
+            echo "## What is new"
+            # from CHANGELOG.md, each point on one line: GitHub shows every line break
+            awk -v start="## [$VERSION]" '
+              index($0, "## [") == 1 { on = index($0, start) == 1; next }
+              on { printf "%s", /^  / ? " " substr($0, 3) : "\n" $0 }
+              END { print "" }' CHANGELOG.md
+          } > notes.md
+          gh release create "v$VERSION" RemoteFly.apk --target "$GITHUB_SHA" --title "RemoteFly $VERSION" --notes-file notes.md ||
+            gh release upload "v$VERSION" RemoteFly.apk --clobber        # it is there already: only the file is new
+        env:
+          GH_TOKEN: ${{ github.token }}

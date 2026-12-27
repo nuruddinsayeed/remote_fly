@@ -2,6 +2,7 @@
 
 ![version](https://img.shields.io/badge/version-1.4.0-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
+[![Android app](https://img.shields.io/badge/Android_app-download-2D89CC)](https://github.com/nuruddinsayeed/remote_fly/releases/latest)
 
 A web dashboard for flying and setting up an ArduPilot drone with the
 `drone_agent` stack. Tell the drone what to do in plain English (typed or
@@ -110,19 +111,13 @@ Then open <http://localhost:8080>.
 ### On an Android phone or tablet
 
 The same pages as an app, with the USB cable and the radio, and without the
-Python program. It needs Android 8 or later. Build it with Node 24+,
-[Java 21+](https://adoptium.net) and
-[Android Studio](https://developer.android.com/studio) (start it once, it
-installs what is needed):
+Python program. It needs Android 8 or later.
 
-```bash
-./build_android.sh             # makes mobile/RemoteFly-<version>.apk
-./build_android.sh --install   # and puts it on the phone on the USB cable
-```
-
-`--install` needs *USB debugging* in the phone's developer options. Or send the
-`.apk` file to the phone and open it there; Android asks once whether you allow
-apps from that source.
+**[Download the app](https://github.com/nuruddinsayeed/remote_fly/releases/latest)**
+on the phone and open the file. Chrome warns about every app that is not from
+the Play Store: choose *Download anyway*. Android then asks once whether your
+browser may install apps. A new version is installed in the same way, over the
+old one.
 
 - **USB:** plug the flight controller into the phone. Android offers to open
   RemoteFly: choose *Always*, and it also connects again by itself when the
@@ -233,7 +228,17 @@ The Android app is a thin shell ([mobile](mobile), made with
 the backend. It only adds what a page cannot do on a phone:
 [shell.web.js](frontend/src/lib/shell.web.js) is the pages' side of it, and
 what they say differently there is in
-[i18n/shell.js](frontend/src/i18n/shell.js).
+[i18n/shell.js](frontend/src/i18n/shell.js). To build it yourself you need Node
+24+, [Java 21+](https://adoptium.net) and
+[Android Studio](https://developer.android.com/studio) (start it once, it
+installs what is needed):
+
+```bash
+./build_android.sh             # makes mobile/RemoteFly-<version>.apk
+./build_android.sh --install   # and puts it on the phone on the USB cable
+```
+
+`--install` needs *USB debugging* in the phone's developer options.
 
 ## Versioning
 
@@ -265,3 +270,25 @@ in the code changes, and visitors of the old address are sent to the new one.
 But parameter backups and logs that they have kept in their browser belong to
 the old address and stay behind, and they have to download the radio helper
 again.
+
+## The Android app
+
+GitHub builds the app as well ([android.yml](.github/workflows/android.yml)),
+whenever a push to `main` changes `VERSION`, and puts it on the
+[releases page](https://github.com/nuruddinsayeed/remote_fly/releases). The
+older versions stay there.
+
+A phone takes a new version only if it is signed with the same key as the one
+before. To be set once: make the key,
+
+```bash
+mkdir -p ~/.remotefly
+(umask 077; cd ~/.remotefly; openssl req -x509 -newkey rsa:4096 -nodes -days 10000 \
+  -subj /CN=RemoteFly -keyout android-key.pem -out android-key.pem)
+```
+
+and enter the text of this file in *Settings → Secrets and variables → Actions
+→ New repository secret*, under the name `ANDROID_KEY`. `./build_android.sh`
+uses the file, too. Keep a copy of it in a safe place and never put it into the
+repository: whoever has it can make updates that the phones accept, and without
+it nobody can.
