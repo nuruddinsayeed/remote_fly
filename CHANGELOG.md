@@ -4,6 +4,15 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.4.4] - 2026-12-28
+
+Changed
+
+- The website has an address of its own: <https://app.remotefly.de/>. Backups
+  and logs that a browser has saved stay with the old address, and the radio
+  helper has to be downloaded again from the new one. The Android app is not
+  affected.
+
 ## [1.4.3] - 2026-12-28
 
 Fixed

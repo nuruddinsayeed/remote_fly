@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.4.3-2D89CC)
+![version](https://img.shields.io/badge/version-1.4.4-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 [![Android app](https://img.shields.io/badge/Android_app-download-2D89CC)](https://github.com/nuruddinsayeed/remote_fly/releases/latest)
 
@@ -23,7 +23,7 @@ watch the flight with live FPV video, telemetry and logs.
 
 | | Start it with | What it has | What it needs |
 |---|---|---|---|
-| **Set up a drone** | [the website](https://nuruddinsayeed.github.io/remote_fly/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB, Bluetooth or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
+| **Set up a drone** | [the website](https://app.remotefly.de/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB, Bluetooth or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
 | | [the Android app](#on-an-android-phone-or-tablet) | The same. | an Android phone or tablet, nothing else |
 | **With Auto-Flight** | `./start.sh --with-auto-flight` | All of that, and Flight, Mission and Setup. | also Python 3.10+, `drone_agent` and an LLM server |
 
@@ -69,7 +69,7 @@ the parameter it writes.
 
 ## Set up a drone
 
-Open **<https://nuruddinsayeed.github.io/remote_fly/>** in Chrome or Edge, on
+Open **<https://app.remotefly.de/>** in Chrome or Edge, on
 Windows, Mac or Linux. There is nothing to install. After the first visit it
 also opens without internet, and the browser's *Install* button makes an app
 of it. Your parameters and logs stay in your browser. It starts in German if
