@@ -17,7 +17,7 @@
 .btn:focus-visible { outline: none; }
 .btn:focus-visible .flag { box-shadow: 0 0 0 2px var(--accent); }
 .btn:active .flag { transform: scale(0.96); }
-@media (max-width: 430px) {
-  .btn { width: 28px; }
+@media (max-width: 560px) {
+  .btn { width: 26px; }
   .flag { width: 24px; height: 16px; }
 }

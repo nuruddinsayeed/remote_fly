@@ -6,8 +6,7 @@ import ConnectButton from './ConnectButton'
 import RebootButton from './RebootButton'
 import LanguageToggle from './LanguageToggle'
 import ThemeToggle from './ThemeToggle'
-import bar from './TopBar.module.css'
-import styles from './TopBar.web.module.css'
+import styles from './TopBar.module.css'
 import { tr } from '../../i18n'
 
 // TopBar.jsx for the version without a backend, which has no Flight, Mission
@@ -17,6 +16,7 @@ export const TABS = [
   { id: 'config', label: 'Configure', short: 'Configure|short', icon: 'wrench' },
   { id: 'params', label: 'Params', icon: 'sliders' },
   { id: 'logs', label: 'Logs', icon: 'log' },
+  { id: 'firmware', label: 'Firmware', icon: 'chip' },
 ]
 
 export default function TopBar ({ tab, onTab }) {
@@ -26,18 +26,18 @@ export default function TopBar ({ tab, onTab }) {
   const up = wsUp && t?.connected
 
   return (
-    <header className={bar.bar}>
-      <div className={bar.brand} title={`RemoteFly Mission Control v${__APP_VERSION__}`}>
+    <header className={styles.bar}>
+      <div className={styles.brand} title={`RemoteFly Mission Control v${__APP_VERSION__}`}>
         <Logo />
-        <div className={bar.brandText}>
+        <div className={styles.brandText}>
           <strong>RemoteFly</strong>
           <span>Mission Control</span>
         </div>
       </div>
 
-      <nav className={bar.tabs} aria-label={tr('Views')}>
+      <nav className={styles.tabs} aria-label={tr('Views')}>
         {TABS.map((x) => (
-          <button key={x.id} type="button" className={`${bar.tab} ${tab === x.id ? bar.active : ''}`}
+          <button key={x.id} type="button" className={`${styles.tab} ${tab === x.id ? styles.active : ''}`}
             onClick={() => onTab(x.id)} aria-current={tab === x.id ? 'page' : undefined}>
             {tr(x.label)}
           </button>
@@ -45,20 +45,22 @@ export default function TopBar ({ tab, onTab }) {
       </nav>
 
       <div className={styles.status}>
-        {board && <span className={`${bar.board} ${styles.fc} mono`}>{board}</span>}
-        {version && (
-          <span className={`${bar.fw} ${styles.fc}`} title={git ? `git ${git}` : undefined}>
-            {vehicle || 'ArduPilot'} v{version}
-          </span>
-        )}
-        <StatusPill tone={up ? 'ok' : 'danger'} label={tr('Link')} value={link} pulse={!up} />
-        <span className={styles.mode}>
+        <span className={styles.fc}>
+          {board && <span className={`${styles.board} mono`}>{board}</span>}
+          {version && (
+            <span className={styles.fw} title={git ? `git ${git}` : undefined}>
+              {vehicle || 'ArduPilot'} v{version}
+            </span>
+          )}
+        </span>
+        <span className={styles.live}>
+          <StatusPill tone={up ? 'ok' : 'danger'} label={tr('Link')} value={link} pulse={!up} />
           <StatusPill tone={t?.armed ? 'accent' : 'idle'} label={tr('Mode')} value={t?.mode || '—'} />
         </span>
       </div>
 
       {/* the emergency button is in each view (and in the bottom bar on narrow screens) */}
-      <div className={bar.arm}>
+      <div className={styles.arm}>
         <ThemeToggle />
         <ConnectButton />
         <RebootButton />

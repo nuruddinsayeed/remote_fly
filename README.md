@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.4.5-2D89CC)
+![version](https://img.shields.io/badge/version-1.5.0-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 [![Android app](https://img.shields.io/badge/Android_app-download-2D89CC)](https://github.com/nuruddinsayeed/remote_fly/releases/latest)
 
@@ -23,7 +23,7 @@ watch the flight with live FPV video, telemetry and logs.
 
 | | Start it with | What it has | What it needs |
 |---|---|---|---|
-| **Set up a drone** | [the website](https://app.remotefly.de/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB, Bluetooth or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
+| **Set up a drone** | [the website](https://app.remotefly.de/), or `./start.sh` | Status, Configure, Params, Logs and Firmware, the arm switch and **Emergency Land**, over USB, Bluetooth or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
 | | [the Android app](#on-an-android-phone-or-tablet) | The same. | an Android phone or tablet, nothing else |
 | **With Auto-Flight** | `./start.sh --with-auto-flight` | All of that, and Flight, Mission and Setup. | also Python 3.10+, `drone_agent` and an LLM server |
 
@@ -46,6 +46,8 @@ have the radio.
   arm/disarm switch and a reboot button for the flight controller.
 - **Set up the flight controller.** Frame type, motor test and direction,
   calibrations, RC, ports, EKF, failsafes and a starting tune.
+- **Firmware.** Put ArduPilot on a flight controller, or change its version,
+  without another program.
 - **Parameters and logs.** Every parameter is loaded as soon as a drone
   connects: search, edit and back them up. Download dataflash logs and tune
   notch filters from them.
@@ -136,6 +138,39 @@ HC-05 or an HM-10.
 On a MicoAir743 a blue light shows that Bluetooth is on. If it is dark, hold
 BOOT for two seconds. Bluetooth reaches a few metres: use it to set up the
 drone, not to fly it.
+
+### Firmware
+
+![The Firmware tab: board, vehicle and version, for a board that was detected](docs/firmware.png)
+
+The **Firmware** tab puts ArduPilot on a flight controller. The list of boards
+and the files come from ArduPilot's server, so this needs the internet, unless
+you use a file of your own.
+
+| | For | How | Settings |
+|---|---|---|---|
+| **Flash** | a board that has ArduPilot: a newer or an older version | over the normal USB cable | stay, as long as the vehicle is the same |
+| **Erase and flash** | any board: with Betaflight or iNav, or one that does not start any more | in DFU mode | are erased, with everything else on the chip |
+| **Erase only** | to leave the chip empty | in DFU mode | are erased |
+
+1. Press **Detect**, or search for your board, then choose the vehicle and the
+   version. For a file of your own press **Upload file**: an `.apj` for
+   *Flash*, a `*_with_bl.hex` for *Erase and flash*.
+2. For DFU mode unplug the board, hold BOOT and plug it in again. Do that after
+   detecting it: in DFU mode a board cannot say which one it is.
+3. Press **Flash**, and leave the board plugged in until it is done. In a
+   browser you may have to choose the port a second time, because the board
+   restarts as another USB device.
+
+Save your settings first: *Params → Save all to a file*.
+
+A Mac and the Android app need nothing else for DFU mode. Windows needs the
+WinUSB driver: run [Zadig](https://zadig.akeo.ie) once, while the board is in
+DFU mode. On Linux your account needs the right to use such a board:
+
+```bash
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="df11", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-dfu.rules
+```
 
 ### On an Android phone or tablet
 
@@ -254,6 +289,12 @@ is in [i18n/web.js](frontend/src/i18n/web.js), and the drone code is
 [frontend/src/engine](frontend/src/engine), which runs in the browser. That
 code is the counterpart of `backend/app`: a change to how the drone is spoken
 to belongs in both, and [testtools](testtools/README.md) compares them.
+
+The firmware is flashed by the browser itself in both versions
+([frontend/src/flash](frontend/src/flash)): with ArduPilot's bootloader over
+Web Serial, and in DFU mode over WebUSB. The files come from
+`autotest.ardupilot.org`, which has the same ones as `firmware.ardupilot.org`
+and, unlike that, lets a web page read them.
 
 The Android app is a thin shell ([mobile](mobile), made with
 [Capacitor](https://capacitorjs.com)) around the pages of the version without

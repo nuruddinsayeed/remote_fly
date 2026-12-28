@@ -11,6 +11,7 @@
 // it, and there is only ever one.
 import { tr } from '../i18n'
 import { trb } from '../i18n/backend'
+import { usedPort } from './boardPort'
 
 let state = { status: 'idle', label: null, error: null }   // idle | picking | opening | connected
 const listeners = new Set()
@@ -88,6 +89,7 @@ export async function connectWebSerial(baud = 115200) {
     throw new Error(tr('Could not open the port: {message}. Is another program (QGroundControl, Mission Planner) using it?', { message: e.message }))
   }
   port = picked
+  usedPort(port)
   const label = labelFor(picked)
 
   const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'

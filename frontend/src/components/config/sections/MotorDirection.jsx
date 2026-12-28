@@ -118,7 +118,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                         </button>
                         {onSpin && (
                           <Button size="sm" variant={spinning === m.m ? 'primary' : 'ghost'}
-                            icon="power" disabled={!canSpin}
+                            icon="motor" disabled={!canSpin}
                             aria-label={tr('Spin motor {m} from the diagram', { m: m.m })}
                             onClick={() => onSpin(m.order, m.m)}>{tr('Spin')}</Button>
                         )}
@@ -172,7 +172,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
                         // the visible word is "Spin" on every row, so each one
                         // carries the motor it spins as its accessible name
                         <Button size="sm" variant={spinning === m.m ? 'primary' : 'ghost'}
-                          icon="power" disabled={!canSpin}
+                          icon="motor" disabled={!canSpin}
                           aria-label={tr('Spin motor {m}', { m: m.m })}
                           onClick={() => onSpin(m.order, m.m)}>{tr('Spin')}</Button>
                       )}
@@ -196,7 +196,7 @@ export default function MotorDirection({ form, layout, outs, motors, cls, type,
         )}
       </Panel>
 
-      <Panel title={tr('ESC passthrough')} icon="link"
+      <Panel title={tr('ESC passthrough')} icon="port"
         actions={<span className={`${styles.pname} mono`}>SERVO_BLH_*</span>}>
         <p className={styles.sectionHint}>
           {tr('The other way to fix a direction: hand the ESCs through to a configurator — BLHeliSuite, ESC Configurator, AM32 — over the USB link, and set the direction in the ESC itself, where it survives without any flight-controller parameter. Use this when the ESCs are not on DShot, or when you want to change anything else in them.')}

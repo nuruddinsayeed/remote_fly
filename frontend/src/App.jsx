@@ -6,6 +6,7 @@ import Toasts from './components/layout/Toasts'
 import TopBar from './components/layout/TopBar'
 import { DroneProvider } from './context/DroneContext'
 import ConfigView from './views/ConfigView'
+import FirmwareView from './views/FirmwareView'
 import FlightView from './views/FlightView'
 import LogsView from './views/LogsView'
 import MissionView from './views/MissionView'
@@ -17,7 +18,7 @@ import styles from './App.module.css'
 
 const VIEWS = {
   flight: FlightView, status: StatusView, mission: MissionView, config: ConfigView,
-  params: ParamsView, logs: LogsView, setup: SetupView,
+  params: ParamsView, logs: LogsView, firmware: FirmwareView, setup: SetupView,
 }
 
 // #setup/camera/<drone> opens a page inside a tab: the first part is the tab

@@ -73,6 +73,23 @@ JavaScript, so it is held against the Python original wherever it can be:
                                          #     their computer (radio/), against
                                          #     pretend radios and pages
 
+The flasher (`frontend/src/flash`) has no counterpart in Python: in both
+versions it is the browser that flashes.
+
+    node test_firmware.mjs               # 110 against pretend boards
+                                         #     (fake_flash.mjs) that hold it to
+                                         #     the rules of the real ones, with
+                                         #     made-up firmware
+                                         #     (fake_firmware.mjs): ArduPilot's
+                                         #     bootloader, a chip in DFU mode
+                                         #     with its faults, which board it
+                                         #     is, also with Betaflight or iNav,
+                                         #     ArduPilot's list, damaged files
+
+What pretends to be a chip in DFU mode was written from ST's documents, and
+what pretends to be a bootloader from ArduPilot's source. That a real board
+does the same can only be seen with one.
+
 `engine_server.mjs` gives that code the backend's addresses, so the suites
 above run against it unchanged:
 
@@ -202,14 +219,16 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 237 connecting, the pages, a cable
+    bash browser/run_web.sh              # 296 connecting, the pages, a cable
                                          #     that is pulled, two ports,
                                          #     Bluetooth, the line that shows
                                          #     the parameters loading, a
                                          #     landing, the drone in 3D, what is
                                          #     below it and the flight display,
                                          #     the floating log, the radio, the
-                                         #     website (a minute)
+                                         #     website, flashing a board over
+                                         #     USB and in DFU mode (two
+                                         #     minutes)
     bash browser/run_web.sh cable        #     or one part of it
 
     RF_PLUGGED=1 node browser/web_server.mjs 8011     # and fake_fc.py, then
@@ -218,7 +237,10 @@ against it as well:
 `browser/web_server.mjs` serves the built page with a pretend Web Serial and
 Web Bluetooth (`web_serial.js`) in place of the browser's, and `fake_fc.py` at
 the other end of them. It needs the `ws` package beside playwright. Pretend
-ports are as strict as Chrome about how they are opened (`serial_options.mjs`).
+ports are as strict as Chrome about how they are opened (`serial_options.mjs`)
+and about which ones the page may use without asking. Told to, the pretend
+board restarts into a bootloader and takes firmware, and `web_serial.js` has a
+chip in DFU mode for WebUSB, both from `fake_flash.mjs`.
 
 Three parts start their own of everything, with what they share in `bench.js`:
 
@@ -240,15 +262,16 @@ helper changes (`.github/workflows/radio.yml`).
 The Android app shows the same pages. What it adds to them is tested in a
 simulated phone:
 
-    bash android/run.sh                  # 119 Bluetooth, with and without
+    bash android/run.sh                  # 135 Bluetooth, with and without
                                          #     pairing, out of reach, switched
                                          #     off; the radio, also in a Wi-Fi
                                          #     without internet; a flight
                                          #     controller that is plugged in,
                                          #     restarts and is pulled out;
-                                         #     saving and opening files; the
-                                         #     back button, the keyboard, other
-                                         #     sizes of screen (five minutes)
+                                         #     flashing it; saving and opening
+                                         #     files; the back button, the
+                                         #     keyboard, other sizes of screen
+                                         #     (seven minutes)
     bash android/run.sh usb              #     or one part of it
 
 `android/run.sh` says which phone it needs. The pretend radio is the address of

@@ -4,6 +4,36 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.5.0] - 2026-12-29
+
+Added
+
+- **Firmware** tab, in both versions and in the Android app: it puts ArduPilot
+  on a flight controller, any version for every board that ArduPilot has
+  firmware for. How to use it:
+  <https://github.com/nuruddinsayeed/remote_fly#firmware>.
+- *Flash* changes the version of a board that has ArduPilot, over the normal
+  USB cable. *Erase and flash* is for any other board, with Betaflight or iNav
+  for example: in DFU mode the whole chip is erased first. *Erase only* leaves
+  it empty.
+- The board is detected or searched for, or you use a file of your own. An
+  armed drone and firmware for another board are refused, and what was written
+  is checked.
+
+Changed
+
+- Top bar: **Connect** is the biggest button on every screen and has a plug as
+  its icon. Without a drone, the arm switch is smaller and shows that there is
+  no link.
+- **Configure**: Ports and Motors have icons of their own.
+
+Fixed
+
+- Light theme: the antennas of the 3D drone are black like the drone, no longer
+  white on white.
+- The restart button says that it wants a second click on narrow screens too, no
+  longer only by its colour.
+
 ## [1.4.5] - 2026-12-28
 
 Added

@@ -152,7 +152,7 @@ export default function MotorsSection({ form, telemetry, notify }) {
         </div>
       </Panel>
 
-      <Panel title={tr('Motor test')} icon="power" tone={propsOff ? undefined : 'warn'}>
+      <Panel title={tr('Motor test')} icon="motor" tone={propsOff ? undefined : 'warn'}>
         <div className={`${styles.warnBox} ${propsOff ? styles.warnDone : ''}`}>
           <Icon name="warn" size={18} />
           <div>
@@ -172,7 +172,7 @@ export default function MotorsSection({ form, telemetry, notify }) {
 
         {testing && (
           <p className={styles.testingNote}>
-            <Icon name="power" size={15} />
+            <Icon name="motor" size={15} />
             {tr('The motors are armed because the test is running — ArduPilot arms them for its duration and disarms when it ends. Stop ends it now.')}
           </p>
         )}
@@ -220,7 +220,7 @@ export default function MotorsSection({ form, telemetry, notify }) {
                   </p>
                 </div>
                 <div className={styles.wizRow}>
-                  <Button variant="primary" icon="power" onClick={wizardSpin}>{tr('Spin')}</Button>
+                  <Button variant="primary" icon="motor" onClick={wizardSpin}>{tr('Spin')}</Button>
                   <Button variant="ghost" onClick={() => { setWizard(null); stop() }}>{tr('Cancel')}</Button>
                 </div>
                 <FrameDiagram frameClass={cls} frameType={type} size={240}

@@ -14,6 +14,7 @@ import { HELPER, NO_HELPER, OTHER_SITE, TOO_OLD } from '../engine/radioPort'
 import { UsbPort, usbIds } from '../engine/usbPort'
 import { tr } from '../i18n'
 import { trb } from '../i18n/backend'
+import { usedPort } from '../lib/boardPort'
 import { saveFile } from '../lib/saveFile'
 import { shell } from '../lib/shell'
 import { FROM_HERE, SYSTEM } from '../lib/system'
@@ -165,6 +166,7 @@ async function connectUsb (baud) {
     throw e?.name === 'NotFoundError' ? new Error(tr('No port was chosen.')) : e
   }
   if (port.getInfo().bluetoothServiceClassId) return connectPaired(port)     // they are in that list too
+  usedPort(port)
   keepStorage()
   const ids = usbIds(port)
   const about = { ids, baud, label: ids ? `USB ${ids}` : 'USB' }

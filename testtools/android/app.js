@@ -1,13 +1,13 @@
 // The Android app (../../mobile), in a simulated phone: what it does that the
 // website cannot. The pages themselves are tested in ../browser.
 //
-//   node app.js radio|usb|bluetooth|modules|files|phone     one part; run.sh says what
-//                                                           is needed
+//   node app.js radio|usb|firmware|bluetooth|modules|files|phone     one part; run.sh
+//                                                                    says what is needed
 const { createSocket } = require('dgram')
 const { mkdtempSync, writeFileSync } = require('fs')
 const { tmpdir } = require('os')
 const { join } = require('path')
-const { API, APP, NAME, adb, answer, attach, bluetoothIs, bluetoothModule, board, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unpair, unplug, until, visit, wait } = require('./phone')
+const { API, APP, NAME, adb, answer, attach, bluetoothIs, bluetoothModule, board, bootloader, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unpair, unplug, until, visit, wait } = require('./phone')
 
 const PART = process.argv[2]
 const fail = []
@@ -144,6 +144,66 @@ const PARTS = {
     ok(/Allow RemoteFly to access OnePort/.test(await answer(/^OK$/)), 'Android asks for a board it did not open the app for')
     ok(await v.up(), 'then it is connected', await v.bar())
     unplug(); b.stop()
+  },
+
+  // new firmware for a board, which restarts into its bootloader for that
+  async firmware () {
+    const { Parser } = await import('../../frontend/src/engine/mavlink.js')
+    const { apj, made } = await import('../fake_firmware.mjs')
+    unplug(); install(); key('HOME')
+    const b = await board('--drop', '0', '--params', '40', '--reboot-s', '1')
+    const image = made(400_000)
+    const loader = await bootloader({ eraseMs: 1000, onStart: () => { setTimeout(() => { unplug(); plug() }, 100) } })
+    const parser = new Parser()
+    let restarts = 0
+    b.heard = (m) => parser.push(new Uint8Array(m)).forEach(({ name, f }) => {
+      if (name !== 'COMMAND_LONG' || f.command !== 246 || f.param1 !== 3) return
+      restarts++
+      setTimeout(() => { unplug(); plug({ ports: 1, name: BL, product: '0x5741', tcp: 14701 }) }, 100)
+    })
+    plug()
+    await answer(/^OK$/, { always: true })
+    v = await attach()
+    ok(await v.up(), 'the board is connected', await v.bar())
+    await v.tab('Firmware')
+    const panel = v.page.locator('main section')
+    const says = (what, secs) => until(async () => what.test(await panel.innerText()), secs)
+    const flash = panel.getByRole('button', { name: 'Flash', exact: true })
+    await panel.locator('input[type="file"]').setInputFiles({ name: 'mine.apj', mimeType: 'application/octet-stream', buffer: Buffer.from(apj(image)) })
+    ok(await says(/mine\.apj\s+MicoAir743v2/, 3), 'a file is opened', await panel.innerText())
+    await flash.click(); await flash.click()
+    await until(() => !inFront(), 12); await wait(6500)      // somebody who takes their time
+    const offer = await answer(/^OK$/, { always: true })
+    ok(restarts === 1 && offer?.includes(BL), 'the board has restarted into its bootloader, and Android asks for that one too', `${restarts} ${offer}`)
+    ok(await until(inFront, 3), 'but only once')
+    ok(await says(/Writing/, 10), 'it is written', await panel.innerText())
+    const t = Date.now()
+    shot('89-app-flashing')
+    ok(await says(/Done\. The board starts with the new firmware/, 40), 'to the end', await panel.innerText())
+    console.log(`        ${image.length / 1000} kB in ${((Date.now() - t) / 1000).toFixed(1)} s`)
+    ok(Buffer.from(loader.flash.subarray(0, image.length)).equals(Buffer.from(image)), 'every byte of it')
+    ok(await v.up(15), 'and the board is connected again by itself', await v.bar())
+
+    // A board in DFU mode is spoken to by control transfers. This one has such, too.
+    await v.disconnect(); await v.down()
+    const native = (name, args = {}) => v.page.evaluate(([n, a]) => window.Capacitor.nativePromise('Drone', n, a).catch((e) => ({ error: e.message })), [name, args])
+    const control = async (type, request, value, more) => {
+      const it = await native('control', { type, request, value, index: 0, ...more })
+      return it.data === undefined ? it : { ...it, data: Buffer.from(it.data, 'base64').toString('hex') }
+    }
+    const { devices } = await native('usbDevices')
+    ok(devices.length === 1 && devices[0].vendor === 0x1209 && devices[0].allowed, 'the USB devices are listed', JSON.stringify(devices))
+    ok(!(await native('openChip', { device: devices[0].device })).error && !(await native('useInterface', { number: 0, alternate: 0 })).error, 'one of them is opened')
+    ok(/interface/.test((await native('useInterface', { number: 7, alternate: 0 })).error), 'but not for something it does not have')
+    ok(/^1201.{12}09124057/.test((await control(0x80, 6, 0x0100, { length: 18 })).data), 'it says what it is', JSON.stringify(await control(0x80, 6, 0x0100, { length: 18 })))
+    const rate = '00e1000000000800'.slice(0, 14)                                // 57600 baud
+    const sent = await control(0x21, 0x20, 0, { data: Buffer.from(rate, 'hex').toString('base64') })
+    ok(sent.stall === false && (await control(0xa1, 0x21, 0, { length: 7 })).data === rate, 'what is sent arrives, and can be read back', JSON.stringify([sent, await control(0xa1, 0x21, 0, { length: 7 })]))
+    ok((await control(0xa1, 0x7f, 0, { length: 7 })).stall === true, 'what it refuses is no error')
+    unplug(); await wait(500)
+    ok(/not plugged in any more/.test((await control(0x80, 6, 0x0100, { length: 18 })).error), 'that it was unplugged is one')
+    await native('closeChip')
+    b.stop(); loader.stop()
   },
 
   async bluetooth () {
@@ -377,7 +437,7 @@ const PARTS = {
     // the same page in other sizes: nothing is cut off, nothing scrolls sideways, nothing starts again
     const pages = async (what) => {
       const wrong = []
-      for (const name of ['status', 'config', 'params', 'logs']) {
+      for (const name of ['status', 'config', 'params', 'logs', 'firmware']) {
         await page.evaluate((h) => { window.location.hash = h }, name)
         await wait(350)
         const [wide, cut] = await page.evaluate(() => [document.documentElement.scrollWidth - window.innerWidth,
@@ -403,11 +463,14 @@ const PARTS = {
     const low = page.locator('main [class*="rowWrap"] input:not([type="checkbox"])').nth(9)
     await low.evaluate((e) => { e.scrollIntoView({ block: 'center' }); window.scrollBy(0, -200) })      // down there, but above the tabs
     await v.touch(low)
-    ok(await until(() => /mInputShown=true/.test(sh('dumpsys input_method')), 4), 'the keyboard comes up'); await wait(600)
+    ok(await until(() => /mInputShown=true/.test(sh('dumpsys input_method')), 4), 'the keyboard comes up')
     const type = Number(sh('dumpsys input_method').match(/mInputEditorInfo:\s+inputType=(0x\w+)/)[1])
     ok((type & 0x3002) === 0x3002, 'for numbers, with a comma or a minus as well', type.toString(16))
-    const box = await low.boundingBox(), high = await page.evaluate(() => window.innerHeight)
-    ok(high < 700 && box.y > 0 && box.y + box.height < high, 'and does not cover what is typed into', JSON.stringify({ box, high }))
+    let box, high
+    ok(await until(async () => {                           // when the page has moved up
+      box = await low.boundingBox(); high = await page.evaluate(() => window.innerHeight)
+      return high < 700 && box.y > 0 && box.y + box.height < high
+    }, 4), 'and does not cover what is typed into', JSON.stringify({ box, high }))
     shot('96-app-keyboard')
     await back()
 
@@ -426,7 +489,7 @@ const PARTS = {
 
 ;(async () => {
   console.log(`the Android app: ${PART}`)
-  await prepare(/usb|files/.test(PART))
+  await prepare(/usb|files|firmware/.test(PART))
   await PARTS[PART]()
   ok(!v.errors.length, 'no errors on the page', v.errors.join(' | ').slice(0, 300))
   await v.close(); stopApp()                               // or it would talk to the next test's drone

@@ -6,7 +6,7 @@
 // The app's half is mobile/android/app/src/main/java/com/remotefly/
 // missioncontrol/DronePlugin.java, reached through Capacitor, which puts itself
 // into the page before anything else runs.
-import { SERVICES } from '../engine/bluetoothPort'
+import { SERVICES } from '../engine/bluetoothPort.js'
 
 const cap = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor : null
 
@@ -53,7 +53,10 @@ class Port {
 
   getInfo () { return { usbVendorId: this.at.vendor, usbProductId: this.at.product } }
 
-  async open ({ baudRate }) { await this._open('openUsb', { device: this.at.device, port: this.at.port, baud: baudRate }) }
+  /** What arrives is gathered for a moment by the app, unless it has to be `prompt`. */
+  async open ({ baudRate, prompt = false }) {
+    await this._open('openUsb', { device: this.at.device, port: this.at.port, baud: baudRate, prompt })
+  }
 
   async _open (what, args) {
     let into                     // what arrives goes in here, until somebody closes it
@@ -85,6 +88,42 @@ class Module extends Port {
     const { address, classic, low } = this.at
     const { low: used } = await this._open('openBluetooth', { address, classic, low, services: SERVICES })
     Object.assign(this.at, { classic: !used, low: used })
+  }
+}
+
+/** The chip of a board in DFU mode, with as much of the browser's USBDevice as
+    flash/dfu.js needs. `at` is like a port's, without a `port`. */
+class Chip {
+  constructor (at) {
+    this.at = at
+    this.vendorId = at.vendor
+    this.productId = at.product
+    this.configuration = {}      // there is only one, and Android has chosen it
+  }
+
+  open () { return this._app('openChip', { device: this.at.device }) }
+  close () { return this._app('closeChip') }
+  async claimInterface () { /* with its alternate setting */ }
+  selectAlternateInterface (number, alternate) { return this._app('useInterface', { number, alternate }) }
+
+  async controlTransferIn (setup, length) {
+    const { stall, data } = await this._control(0x80, setup, { length })
+    return stall ? { status: 'stall' } : { status: 'ok', data: new DataView(toBytes(data).buffer) }
+  }
+
+  async controlTransferOut (setup, data = new Uint8Array(0)) {
+    const { stall } = await this._control(0, setup, { data: toText(data) })
+    return { status: stall ? 'stall' : 'ok' }
+  }
+
+  _control (way, { requestType, recipient, request, value, index }, more) {
+    const type = way | { standard: 0, class: 0x20, vendor: 0x40 }[requestType] | { device: 0, interface: 1 }[recipient]
+    return this._app('control', { type, request, value, index, ...more })
+  }
+
+  /** It fails as in the browser, where that means that the board has gone. */
+  _app (name, args) {
+    return app(name, args).catch((e) => { throw new DOMException(e.message, 'NetworkError') })
   }
 }
 
@@ -126,7 +165,9 @@ export const shell = cap && {
   ports,
   /** What stands in for navigator.serial: the ports the operator has allowed. */
   serial: { getPorts: async () => (await ports()).filter((p) => p.at.allowed) },
-  /** Let Android ask the operator, if it has to. Resolves to whether the port may be used. */
+  /** All USB devices that are plugged in, for a board in DFU mode. */
+  usbDevices: async () => (await app('usbDevices')).devices.map((at) => new Chip(at)),
+  /** Let Android ask the operator, if it has to. Resolves to whether the port or chip may be used. */
   allow: async (port) => (await app('allowUsb', { device: port.at.device })).allowed,
   /** Called with a port that was plugged in just now, when Android has opened
       the app for it. Returns a function that ends this, and so does onBack. */

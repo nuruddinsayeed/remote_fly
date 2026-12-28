@@ -26,7 +26,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
 }
-/* words only: seven views with an icon each need ~160px more than the bar
+/* words only: eight views with an icon each need ~180px more than the bar
    can spare beside the status pills and the arm switch (the bottom bar on
    narrow screens keeps the icons, stacked over the words) */
 .tab {
@@ -39,12 +39,16 @@
 .tab:hover { color: var(--text); background: var(--panel-3); }
 .active { color: var(--text); background: var(--panel-3); box-shadow: inset 0 -2px 0 var(--accent); }
 
-.status { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; overflow: hidden; }
+.status { flex: 1 1 0; min-width: 0; display: flex; gap: 8px; }
 
-/* the flight controller's own identity: reference, not live state, so it is
-   the first thing dropped when the bar runs out of room */
-.fc { display: flex; align-items: center; gap: 6px; flex: none; }
-.fc:empty { display: none; }
+/* The pills give way by themselves, whatever the language: what does not fit
+   goes into a second row that nobody sees, the last pill first. That row is a
+   little apart, or its edge would show on a screen that is scaled to 125%. The
+   empty element in front lets even the first one go. The flight controller's own
+   identity is reference, not live state, so it gets what the others leave. */
+.fc, .live { min-width: 0; height: 28px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; overflow: hidden; }
+.fc { flex: 1 1 0; align-items: center; }
+.fc::before, .live::before { content: ''; height: 28px; margin-right: -8px; }
 .board {
   padding: 3px 9px; border-radius: 999px;
   background: var(--live-soft); border: 1px solid rgba(var(--live-rgb), 0.3);
@@ -61,69 +65,31 @@
    nothing until the board restarts, so the restart has to be to hand */
 .arm { flex: none; display: flex; align-items: center; gap: 8px; }
 
-/* The status row sheds items as it narrows. The indices count the flight
-   controller's identity as the first child, which is why it is always in the
-   markup even when it is empty. */
-/* six tabs now, so the status row gives way sooner */
-/* The bar sheds its least load-bearing pill first and the live state last.
-   Moved up about 50px again for the language flag at the right-hand end.
-   The thresholds moved up a step when the type grew and the theme toggle
-   arrived: between them they ask for about 140px more than before, and a bar
-   that clips "MODE STABILIZE" to "MOD" is worse than one that drops a pill
-   the operator can still read on the Flight view. */
-@media (max-width: 2050px) {
-  .status > :nth-child(4) { display: none; }      /* mission */
-}
-@media (max-width: 1910px) {
-  .fc { display: none; }                          /* board and firmware */
-}
-@media (max-width: 1670px) {
-  .status > :nth-child(3) { display: none; }      /* mode */
-}
-@media (max-width: 1500px) {
+/* The rest has fixed widths, and gives way in steps, the buttons with it:
+   testtools/browser/web.js looks for anything that gets cut off. Connect keeps
+   its words to the end, it is the button to find. */
+@media (max-width: 1720px) {
   .brandText span { display: none; }              /* "Mission Control" */
+  .tab { padding: 0 10px; }
 }
-@media (max-width: 1400px) {
-  .tab { padding: 0 10px; }          /* the last stretch before the tabs leave */
-}
-@media (max-width: 1380px) {
-  .brandText { display: none; }      /* the logo alone (its tooltip names the app) */
-}
-/* German tab names are longer (Konfigurieren, Parameter): each step comes
-   sooner, and the tabs pack tighter */
-@media (max-width: 2090px) {
-  :global(html[lang="de"]) .status > :nth-child(4) { display: none; }
-}
-@media (max-width: 1950px) {
-  :global(html[lang="de"]) .fc { display: none; }
-}
-@media (max-width: 1710px) {
-  :global(html[lang="de"]) .status > :nth-child(3) { display: none; }
-}
-@media (max-width: 1540px) {
-  :global(html[lang="de"]) .brandText span { display: none; }
-  :global(html[lang="de"]) .tab { padding: 0 10px; }
-}
-@media (max-width: 1420px) {
-  :global(html[lang="de"]) .brandText { display: none; }
-  :global(html[lang="de"]) .tab { padding: 0 8px; }
+@media (max-width: 1560px) {
+  .brandText { display: none; }                   /* the logo alone (its tooltip names the app) */
+  .bar { gap: 14px; }
+  :global(html[lang="de"]) .tab { padding: 0 8px; }                /* Konfigurieren, Parameter */
 }
 @media (max-width: 1200px) {
-  .tabs { display: none; }           /* the bottom bar takes over: tabs + LAND */
-}
-@media (max-width: 520px) {
-  .brandText { display: none; }      /* the logo alone; the buttons need the room */
+  .tabs { display: none; }                        /* the bottom bar takes over: tabs + LAND */
 }
 @media (max-width: 800px) {
-  .status > :not(:nth-child(2)) { display: none; }   /* the link, and no more */
-  .brandText span { display: none; }
   .bar { gap: 10px; padding: 0 12px; }
 }
-@media (max-width: 430px) {
-  .arm { gap: 5px; }                 /* phones: the flag needs the room */
-  .status > :nth-child(2) > :nth-child(2) { display: none; }   /* the dot and SIM / UP, without "Link" */
+@media (max-width: 560px) {
+  .arm { gap: 5px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .bar { gap: 6px; padding: 0 8px; }
   .arm { gap: 3px; }
+}
+@media (max-width: 350px) {
+  .brand { display: none; }
 }

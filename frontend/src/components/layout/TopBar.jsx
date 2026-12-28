@@ -17,6 +17,7 @@ export const TABS = [
   { id: 'config', label: 'Configure', short: 'Configure|short', icon: 'wrench', full: 'Configure Flight Controller' },
   { id: 'params', label: 'Params', icon: 'sliders' },
   { id: 'logs', label: 'Logs', icon: 'log' },
+  { id: 'firmware', label: 'Firmware', icon: 'chip' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
 ]
 
@@ -48,8 +49,7 @@ export default function TopBar({ tab, onTab }) {
 
       <div className={styles.status}>
         {/* What the flight controller says it is. The board's name comes from
-            its boot banner, which nothing else carries. Always rendered, even
-            while empty, so the widths below stay predictable. */}
+            its boot banner, which nothing else carries. */}
         <span className={styles.fc}>
           {t?.fc?.board && <span className={`${styles.board} mono`}>{t.fc.board}</span>}
           {t?.fc?.version && (
@@ -58,11 +58,13 @@ export default function TopBar({ tab, onTab }) {
             </span>
           )}
         </span>
-        <StatusPill tone={link[0]} label={tr('Link')} value={link[1]} pulse={link[0] === 'danger'} />
-        <StatusPill tone={t?.armed ? 'accent' : 'idle'} label={tr('Mode')} value={t?.mode || '—'} />
-        <StatusPill tone={missionTone} label={tr('Mission')} value={missionWord(ms).toUpperCase()}
-          pulse={ms === 'running'} />
-        {system?.sim && <StatusPill tone="warn" label={tr('Simulator')} />}
+        <span className={styles.live}>
+          <StatusPill tone={link[0]} label={tr('Link')} value={link[1]} pulse={link[0] === 'danger'} />
+          <StatusPill tone={t?.armed ? 'accent' : 'idle'} label={tr('Mode')} value={t?.mode || '—'} />
+          <StatusPill tone={missionTone} label={tr('Mission')} value={missionWord(ms).toUpperCase()}
+            pulse={ms === 'running'} />
+          {system?.sim && <StatusPill tone="warn" label={tr('Simulator')} />}
+        </span>
       </div>
 
       {/* the emergency button is in each view (and in the bottom bar on narrow screens) */}

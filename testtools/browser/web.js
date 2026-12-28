@@ -2,8 +2,9 @@
 // port, look around, change parameters, fetch logs, arm, land, pull the cable.
 // run_web.sh starts what each part needs and runs them side by side.
 //
-//   node web.js pages|air|cable|bluetooth|search|twoports|relay|layout|status|loading
+//   node web.js pages|air|cable|bluetooth|search|twoports|relay|layout|status|loading|firmware|dfu
 const { readFileSync } = require('fs')
+const { gzipSync } = require('zlib')
 const { chromium } = require('playwright')
 const { seen } = require('./picture')
 const OUT = process.env.OUT || '.'
@@ -17,6 +18,7 @@ const ok = (c, what, d = '') => {
 
 let page
 const errs = []
+const WIDE = { width: 1760, height: 1000 }      // from 1720 px on the top bar has room for all its words
 const until = async (fn, secs = 10) => {
   for (const end = Date.now() + secs * 1000; Date.now() < end;) {
     if (await fn()) return true
@@ -77,11 +79,40 @@ const lastWord = () => page.locator('[role="progressbar"] + [role="status"]')
 const DRONE = 'main [role="img"] canvas'
 const DISPLAY = 'main canvas[role="img"]'
 
+/** The Firmware page, with made-up firmware in place of ArduPilot's. */
+const firmwarePage = async () => {
+  const { apj, entry, hex, LIST, made } = await import('../fake_firmware.mjs')
+  const image = made(200_000), whole = made(90_000, [20_000, 50_000])
+  const list = gzipSync(JSON.stringify({ firmware: [...LIST, entry('MicoAir743v2-bdshot', 1179, '4.7.3')] }))
+  let online = false
+  const fetched = []
+  await page.route('https://autotest.ardupilot.org/**', (route) => {
+    if (!online) return route.abort()
+    const { pathname } = new URL(route.request().url())
+    fetched.push(pathname)
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' },
+      body: /manifest/.test(pathname) ? list : Buffer.from(/\.apj$/.test(pathname) ? apj(image) : hex(whole)) })
+  })
+  const panel = page.locator('main section')
+  const mode = (name) => page.locator('main nav button', { hasText: name }).last().click()
+  const act = (name) => panel.getByRole('button', { name, exact: true })
+  const press = (name) => act(name).click()
+  const twice = async (name) => { await press(name); await press(name) }       // the second one says yes
+  const says = (what, secs = 5) => until(async () => what.test(await panel.innerText()), secs)
+  const board = panel.getByRole('combobox', { name: 'Board' })
+  const chosen = (name) => until(async () => await board.inputValue() === name, 12)
+  const pick = async (name) => { await board.fill(name); await board.press('Enter') }
+  const file = (name, bytes) => panel.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
+  const flashed = async () => Buffer.from(await (await fetch(`${B}/test/flashed`)).arrayBuffer())
+  const isBack = () => until(async () => (await (await fetch(`${B}/test/ports`)).json()).some((p) => p.product === 0x5740), 6)
+  return { apj, made, image, whole, fetched, internet: (yes) => { online = yes }, panel, mode, act, press, twice, says, board, chosen, pick, file, flashed, isBack }
+}
+
 const PARTS = {
   // a board on the bench, and every page once
   async pages () {
     const tabs = await page.locator('nav[aria-label="Views"]').first().locator('button').allInnerTexts()
-    ok(tabs.join() === 'Status,Configure,Params,Logs', 'there are four tabs', tabs.join())
+    ok(tabs.join() === 'Status,Configure,Params,Logs,Firmware', 'there are five tabs', tabs.join())
     ok(/NO LINK/.test(await bar()) && /CONNECT/.test(await bar()), 'nothing is connected by itself')
     await choose(-1)
     ok(await until(async () => /No port was chosen/.test(await popover().innerText()), 3), 'closing the browser\'s list is no accident', await popover().innerText())
@@ -167,7 +198,7 @@ const PARTS = {
       const text = (await page.locator('body').innerText()).replace(/Mission (Control|Planner)/gi, '')
       if (words.test(text)) found.push(`${where}: ${text.split('\n').filter((l) => words.test(l)).slice(0, 2).join(' / ')}`)
     }
-    for (const t of ['Status', 'Configure', 'Params', 'Logs']) {
+    for (const t of ['Status', 'Configure', 'Params', 'Firmware', 'Logs']) {
       await tab(t)
       if (t === 'Params') await page.locator('[class*="search"] input').fill('FRAME_CLASS')      // not what ArduPilot writes about the others
       await page.waitForTimeout(200)
@@ -252,6 +283,13 @@ const PARTS = {
     ok(await up() && await shows('connected'), 'a paired module is connected', await bar())
     ok(await until(async () => /VIA\s+Bluetooth\b/i.test(await main()), 4), 'and said to be how', (await main()).slice(-500))
     ok(await tableLoaded(), 'the parameters are loaded')
+    await page.setViewportSize({ width: 390, height: 800 })
+    const word = link().locator('strong'), sign = link().locator('svg')
+    ok(await word.isVisible() && !await sign.isVisible(), 'on a phone the word takes the place of the sign')
+    await page.locator('header button[aria-pressed]').click()
+    ok(await page.locator('header [data-asking]').isVisible() && await sign.isVisible(), 'and the other way round while a button asks')
+    await page.setViewportSize(WIDE)
+    await until(async () => !await page.locator('header [data-asking]').count(), 6)
 
     await cable('leave')
     ok(await toast('Bluetooth has lost the board'), 'out of reach, that is said')
@@ -430,10 +468,13 @@ const PARTS = {
     const back = await seen(page, DRONE)
     ok(Math.abs(back.light - d.light) < 4 && Math.abs(back.body.share - d.body.share) < 0.01, 'it is back after the graphics card was gone', JSON.stringify([d, back]))
 
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
+    const was = await theme()
     await page.locator('header button[aria-label^="Switch to"]').click()
     await page.waitForTimeout(600)
     const other = await seen(page, DRONE)
-    ok(Math.abs(other.light - d.light) > 15, 'the other theme has other colours', JSON.stringify([d.light, other.light]))
+    const looks = { [was]: back, [await theme()]: other }
+    ok(looks.light?.white.share < looks.dark?.white.share / 4, 'each theme has colours of its own: the antennas are white only in the dark one', JSON.stringify(Object.entries(looks).map(([k, p]) => [k, p.white.share])))
     for (let i = 0; i < 20; i++) { await tab(i % 2 ? 'Status' : 'Logs'); await page.waitForTimeout(60) }
     await page.waitForTimeout(400)
     const again = await seen(page, DRONE)
@@ -517,7 +558,7 @@ const PARTS = {
         }, what)
         if (bad) wrong.push(`${name} ${w}: ${bad}`)
       }
-      await page.setViewportSize({ width: 1500, height: 1000 })
+      await page.setViewportSize(WIDE)
       return wrong
     }
     const LINE = '[role="progressbar"]', WORD = `${LINE} + [role="status"]`
@@ -557,25 +598,223 @@ const PARTS = {
     ok(await until(async () => /FRAME CLASS/i.test(await main()), 3), 'and the pages have what they need', (await main()).slice(0, 200))
   },
 
+  // ArduPilot on the board, over its own USB port
+  async firmware () {
+    const { apj, made, image, fetched, internet, panel, mode, act, press, twice, says, board, chosen, pick, file, flashed, isBack } = await firmwarePage()
+    const DONE = /Done\. The board starts with the new firmware/
+
+    await tab('Firmware')
+    ok(await says(/could not be loaded/) && await board.isDisabled(), 'without internet it is said that there is no list')
+    errs.length = 0                                       // the browser reports that itself
+    internet(true)
+    await press('Try again')
+    ok(await until(() => board.isEnabled(), 5) && await act('Flash').isDisabled(), 'with it there is one, and nothing is chosen')
+    await board.fill('mico')
+    ok((await panel.getByRole('option').allInnerTexts()).map((t) => t.split('\n')[0]).join() === 'MicoAir743v2,MicoAir743v2-bdshot', 'typing finds the board',
+      (await panel.getByRole('option').allInnerTexts()).join())
+    await board.press('Enter')
+    const [vehicle, version] = ['Vehicle', 'Version'].map((name) => panel.getByLabel(name))
+    ok(await vehicle.inputValue() === 'Copter' && await version.inputValue() === '4.7.3', 'the newest stable version is chosen', await version.inputValue())
+    ok((await version.locator('option').allInnerTexts()).join() === '4.10.0-dev,4.7.4-beta1,4.7.3,4.6.3', 'and there are the others', (await version.locator('option').allInnerTexts()).join())
+    await vehicle.selectOption('Plane')
+    ok((await version.locator('option').allInnerTexts()).join() === '4.7.3', 'each vehicle has its own')
+    await vehicle.selectOption('Copter')
+    await page.screenshot({ path: `${OUT}/78-web-firmware.png` })
+
+    await press('Flash')
+    ok(await says(/Flash Copter 4\.7\.3\s· MicoAir743v2\?/), 'it asks before it begins', await panel.innerText())
+    await press('Cancel')
+    await page.evaluate(() => { window.__pick = -1 })
+    await twice('Flash')
+    ok(await says(/No port was chosen/), 'closing the browser\'s list is no accident')
+    await page.evaluate(() => { window.__pick = 0 })
+    await twice('Flash')
+    ok(await says(/The board has restarted\. Choose it once more/, 12), 'its bootloader is another device, which has to be allowed once', await panel.innerText())
+    await press('Choose port')
+    ok(await until(async () => await strip().count() && Number(await strip().getAttribute('aria-valuenow')) > 25, 5), 'how far it is can be seen')
+    ok(await leaving() && await link().isDisabled(), 'meanwhile the page asks before it is closed, and nobody can connect')
+    await page.screenshot({ path: `${OUT}/78-web-flashing.png` })
+    ok(await says(DONE, 20), 'the firmware is written', await panel.innerText())
+    ok((await flashed()).equals(Buffer.from(image)) && fetched.at(-1) === '/binaries/Copter/stable-4.7.3/MicoAir743v2/arducopter.apj', 'every byte of it', fetched.join())
+    ok(!await leaving() && await isBack(), 'and the page may be closed')
+
+    await choose()
+    ok(await up(10), 'then the board is connected like any other', JSON.stringify(await via()))
+    await until(async () => (await drone()).fc.board, 5)
+    await page.waitForTimeout(400)                        // the page hears of it a moment later
+    await pick('kakute')
+    await press('Detect')
+    ok(await chosen('MicoAir743v2') && (await drone()).connected, 'a connected board has said which one it is', await panel.innerText())
+    await version.selectOption('4.6.3')
+    await twice('Flash')
+    ok(await says(DONE, 20) && /4\.6\.3/.test(fetched.at(-1)), 'another version over the same cable, and nothing is asked', await panel.innerText())
+    ok((await via()).transport === null && await isBack(), 'the connection was given up for it')
+
+    await pick('kakute')
+    await press('Detect')
+    ok(await chosen('MicoAir743v2'), 'a board that is not connected is asked', await panel.innerText())
+    await cable('unplug')
+    await page.evaluate(() => { window.__pick = -1 })
+    await press('Detect')
+    ok(await says(/Could not detect the flight controller/), 'without one it is said in one sentence', await panel.innerText())
+    await page.evaluate(() => { window.__pick = 0 })
+    await twice('Flash')
+    ok(await says(/Firmware does not go over Bluetooth/), 'a Bluetooth module is no way for it', await panel.innerText())
+    await cable('plug')
+
+    await file('other.apj', apj(image, { board_id: 9, summary: 'fmuv3' }))
+    ok(await says(/other\.apj\s+fmuv3/), 'a file of one\'s own', await panel.innerText())
+    const before = fetched.length
+    await twice('Flash')
+    ok(await says(/This firmware is for another board/, 12) && (await flashed()).equals(Buffer.from(image)), 'for another board it is refused')
+    await press('Remove the file')
+    await file('broken.apj', apj(image).subarray(0, 5000))
+    ok(await says(/This file is damaged/), 'so is a damaged one')
+    const own = made(30_000)
+    await file('mine.apj', apj(own))
+    await twice('Flash')
+    ok(await says(DONE, 20) && (await flashed()).equals(Buffer.from(own)) && fetched.length === before, 'the right one is flashed, without the internet', await panel.innerText())
+    await press('Remove the file')
+    await isBack()
+
+    await pick('mico')
+    await cable('unplug?at=100000')
+    await twice('Flash')
+    ok(await says(/The connection to the board was lost/, 20), 'a cable that is pulled in the middle is noticed', await panel.innerText())
+    await cable('plug')
+    await press('Detect')
+    ok(await says(/It is one of these/, 12) && await panel.getByRole('option').count() === 2, 'the board waits in its bootloader, which knows only a number', await panel.innerText())
+    await board.press('Enter')
+    await twice('Flash')
+    ok(await says(DONE, 20) && (await flashed()).equals(Buffer.from(image)) && await isBack(), 'and it can be repeated', await panel.innerText())
+
+    await choose()
+    ok(await up(10), 'connected again')
+    await page.waitForTimeout(400)
+    for (const again of [1, 2]) { void again; await page.locator('header button[aria-pressed]').click(); await page.waitForTimeout(250) }
+    ok(await says(/The drone is armed\. Disarm it first/) && await act('Flash').isDisabled(), 'an armed drone is not flashed')
+    await mode('Erase only')
+    ok(await says(/The drone is armed/) && await act('Erase').isDisabled(), 'nor erased')
+    for (const again of [1, 2]) { void again; await page.locator('header button[aria-pressed]').click(); await page.waitForTimeout(250) }
+    ok(await says(/still connected\. Unplug it, then plug it in with BOOT held/) && await act('Erase').isDisabled(), 'nor one that is connected: it cannot be in DFU mode')
+    await cable('unplug')
+    ok(await until(() => act('Erase').isEnabled(), 4), 'until it is unplugged', await panel.innerText())
+    await page.evaluate(() => { window.__chip = new window.FakeChip({}) })
+    await twice('Erase')
+    ok(await says(/Done\. The chip is empty/, 10), 'then it is erased, while RemoteFly waits for the drone', await panel.innerText())
+    await cable('plug')
+    ok(await up(10), 'and finds it when it is back', JSON.stringify(await via()))
+  },
+
+  // the same in DFU mode, whatever is on the board
+  async dfu () {
+    const { apj, made, whole, fetched, internet, panel, mode, act, press, twice, says, board, chosen, pick, file } = await firmwarePage()
+    const chip = (about) => page.evaluate((a) => { window.__chip = new window.FakeChip(a) }, about)
+    const inChip = () => page.evaluate(() => [...window.__chip.flash]).then((all) => Buffer.from(all))
+    internet(true)
+    await tab('Firmware')
+    await until(() => board.isEnabled(), 5)
+    await mode('Erase and flash')
+    ok(await says(/hold BOOT while plugging in USB/), 'it is said how to get there')
+    await pick('kakute')
+    await page.evaluate(() => { window.__pick = 0 })
+    await press('Detect')
+    ok(await chosen('MicoAir743v2'), 'before that the board can still say which one it is', await panel.innerText())
+    await cable('unplug')
+    await page.evaluate(() => { window.__pick = -1 })
+    await press('Detect')
+    ok(await says(/Could not detect the flight controller/) && await chosen('MicoAir743v2'), 'in that mode it cannot, and what was chosen stays', await panel.innerText())
+    const version = panel.getByLabel('Version')
+    await file('mine.apj', apj(made(30_000)))
+    ok(await says(/An \.apj has no bootloader/) && await act('Erase and flash').isDisabled(), 'an .apj is not enough after a full erase')
+    await press('Remove the file')
+    await version.selectOption('4.7.4-beta1')
+    ok(await says(/has no file with a bootloader for this version/) && await act('Erase and flash').isDisabled(), 'nor is a version without a bootloader')
+    await version.selectOption('4.7.3')
+    await press('Erase and flash')
+    ok(await says(/Erase everything on the board, settings included, and flash Copter/), 'it asks before it erases')
+    await press('Erase and flash')
+    ok(await says(/No board in DFU mode was chosen/), 'without such a board nothing happens', await panel.innerText())
+    await chip({ once: true, hangs: 0x08100000 })
+    await twice('Erase and flash')
+    ok(await says(/Done\. If the board does not start by itself, plug it in again/, 20), 'the chip is erased and written', await panel.innerText())
+    const all = await inChip()
+    ok(all.subarray(0, whole.length).equals(Buffer.from(whole)) && all.subarray(whole.length).every((b) => b === 0xff) && /_with_bl\.hex$/.test(fetched.at(-1)), 'every byte of it, and nothing else is left')
+    await chip({})
+    await mode('Erase only')
+    await twice('Erase')
+    ok(await says(/Done\. The chip is empty/, 10) && (await inChip()).every((b) => b === 0xff), 'or only erased', await panel.innerText())
+    ok(!(await page.evaluate(() => window.__chip.complaints)).length, 'by the rules')
+    await chip({ fail: 'open' })
+    await twice('Erase')
+    ok(await says(/The board could not be opened: Access denied\./), 'a board that cannot be opened', await panel.innerText())
+  },
+
   // the top bar, for the longest flight mode, in both languages
   async layout () {
-    for (const lang of ['de', 'en']) {
-      await page.evaluate((l) => { localStorage.setItem('rf.lang', l); location.reload() }, lang)
-      await page.waitForTimeout(1500)
-      const cut = []
-      for (let w = 360; w <= 2200; w += 20) {
+    /** The widths, from a small phone to a large monitor, at which something in
+        the top bar is cut off, and at which Connect is not its biggest button.
+        With a button to click: while it asks for the second click. */
+    const sweep = async (asker) => {
+      const cut = [], small = []
+      let words = ''
+      const measure = () => page.evaluate(() => {
+        const header = document.querySelector('header')
+        const kids = [...header.children].filter((e) => e.offsetWidth)
+        const box = (e) => e.getBoundingClientRect()
+        // where there is no room for all the readings some are left out, in a
+        // row well below the one that is seen, but none is shown in part
+        const inPart = (e) => {
+          const r = box(e), row = box(e.parentElement)
+          return r.width && r.top < row.bottom + 2 && (r.left < row.left - 1 || r.right > row.right + 1 || r.bottom > row.bottom + 1)
+        }
+        const asks = header.querySelector('[data-asking] strong')
+        const connect = box(header.querySelector('button[aria-haspopup="dialog"]'))
+        const others = [...header.querySelectorAll('button:not([aria-haspopup="dialog"])')]
+          .filter((e) => e.offsetWidth && !e.closest('nav')).map(box)
+        return {
+          cut: kids.some((e) => e.scrollWidth > e.clientWidth + 1)
+            || kids.slice(1).some((e, i) => box(e).left < box(kids[i]).right - 1)
+            || [...header.querySelectorAll('[class*="_live_"] > *, [class*="_fc_"] > *')].some(inPart)
+            || document.documentElement.scrollWidth > window.innerWidth,
+          small: !others.length || others.some((r) => r.height > connect.height || r.width * r.height >= connect.width * connect.height),
+          asks: asks && (asks.offsetWidth ? asks.innerText : ''),
+        }
+      })
+      for (let w = 360; w <= 2200; w += asker && w >= 660 ? 60 : 20) {
         await page.setViewportSize({ width: w, height: 900 })
-        const bad = await page.evaluate(() => {
-          const kids = [...document.querySelector('header').children].filter((e) => e.offsetWidth)
-          const right = (e) => e.getBoundingClientRect().right
-          return kids.some((e) => e.scrollWidth > e.clientWidth + 1)
-            || kids.slice(1).some((e, i) => e.getBoundingClientRect().left < right(kids[i]) - 1)
-            || document.documentElement.scrollWidth > window.innerWidth
-        })
-        if (bad) cut.push(w)
+        let bad = await measure()
+        while (asker && bad.asks === null) {               // it asks for four seconds only
+          await asker.click()
+          await page.locator('header [data-asking]').waitFor()
+          bad = await measure()
+        }
+        if (asker) words = bad.asks || words
+        if (bad.cut || bad.asks === '') cut.push(w)
+        if (bad.small) small.push(w)
       }
-      ok(!cut.length, `nothing in the top bar is cut off (${lang})`, cut.join(' '))
+      return { cut, small, words }
     }
+    for (const lang of ['de', 'en']) {
+      for (const there of [true, false]) {
+        await cable(there ? 'plug' : 'unplug')
+        await page.evaluate((l) => { localStorage.setItem('rf.lang', l); location.reload() }, lang)
+        await page.waitForTimeout(1500)
+        await page.locator('header nav button', { hasText: 'Logs' }).click()      // without the 3D drone it is much faster
+        const linked = /ARMED|SCHARF/.test(await bar())
+        const { cut, small } = await sweep()
+        const when = `(${lang}, ${there ? 'a drone' : 'no drone'})`
+        ok(linked === there && !cut.length, `nothing in the top bar is cut off ${when}`, `${linked} ${cut.join(' ')}`)
+        ok(!small.length, `and Connect is its biggest button ${when}`, small.join(' '))
+        if (lang === 'en' || !there) continue
+        for (const [asker, what] of [['title^="Flugcontroller neu starten"', 'BESTÄTIGEN'], ['aria-pressed', 'SCHARF?']]) {
+          const asking = await sweep(page.locator(`header button[${asker}]`))
+          ok(asking.words === what && !asking.cut.length, `nor while a button asks: ${what}`, `${asking.words} ${asking.cut.join(' ')}`)
+          await until(async () => !await page.locator('header [data-asking]').count(), 6)
+        }
+      }
+    }
+    await cable('plug'); await up()
     await tab('Params'); await tableLoaded()
     const cut = []
     for (let w = 360; w <= 2200; w += 40) {
@@ -592,11 +831,11 @@ const PARTS = {
 
 ;(async () => {
   const browser = await chromium.launch()
-  page = await (await browser.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true })).newPage()
+  page = await (await browser.newContext({ viewport: WIDE, acceptDownloads: true })).newPage()
   if (PART !== 'layout') await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))
   page.on('pageerror', (e) => errs.push(String(e)))
-  // that the pretend module is out of reach is found out by asking
-  page.on('console', (m) => { if (m.type() === 'error' && !/\/test\/module' failed/.test(m.text())) errs.push(m.text()) })
+  // that a pretend port or module is not there is found out by asking
+  page.on('console', (m) => { if (m.type() === 'error' && !/\/test\/(module|usb\/\d+)' failed/.test(m.text())) errs.push(m.text()) })
   await page.goto(B, { waitUntil: 'networkidle' })
   try {
     await PARTS[PART]()

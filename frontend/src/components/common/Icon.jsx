@@ -30,6 +30,17 @@ const PATHS = {
   // a plug, not the USB trident: at 18px the trident's prongs and dot turn
   // into a squiggle, and this has to read at a glance next to "Wired"
   usb: 'M9 2v3M15 2v3M7 5h10v5a5 5 0 0 1-10 0zM12 15v7',
+  // the same plug, about to go in: Connect
+  plug: 'M14.5 3L11 6.5M21 9.5L17.5 13M9 5l10 10-1.8 1.8a5.8 5.8 0 0 1-8.2 0l-1.8-1.8a5.8 5.8 0 0 1 0-8.2zM8 16l-5 5',
+  nolink: 'M11 6.300l1.7-1.700a4.7 4.7 0 0 1 6.7 6.700L17.7 13M13 17.700l-1.7 1.700a4.7 4.7 0 0 1-6.7-6.700L6.3 11M5 5l14 14',
+  // a serial port, from the front
+  port: 'M4.5 6h15a2 2 0 0 1 2 2.300l-1.3 7.900a2.2 2.2 0 0 1-2.2 1.800H6a2.2 2.2 0 0 1-2.2-1.800L2.5 8.300a2 2 0 0 1 2-2.300zM7.5 10.300h.01M12 10.300h.01M16.5 10.300h.01M9.7 14h.01M14.3 14h.01',
+  // from the side, with its propeller on
+  motor: 'M3 4h18M12 4v4M7 8h10a1.5 1.5 0 0 1 1.5 1.500V15h-13V9.500A1.5 1.5 0 0 1 7 8zM8 15v5M16 15v5M5 20h14',
+  // a chip, and something going into it: the Firmware tab
+  chip: 'M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.500h3M3 14.500h3M18 9.500h3M18 14.500h3M12 9v5.500M9.7 12.300l2.3 2.3 2.3-2.3',
+  // rubs everything out: Erase and flash
+  eraser: 'M11.8 6.2a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8l-6.8 6.8H9.4l-4.2-4.2a2 2 0 0 1 0-2.8zM8.5 9.500l6.8 6.8M11.8 19.800H20',
   plane: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
   plus: 'M12 5v14M5 12h14',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',

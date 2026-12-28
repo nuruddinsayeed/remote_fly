@@ -48,7 +48,7 @@ export default function PortsSection({ form, telemetry, notify }) {
   return (
     <>
       {ports.length > 0 && (
-        <Panel title={tr('What is connected')} icon="link">
+        <Panel title={tr('What is connected')} icon="port">
           <p className={styles.sectionHint}>
             {tr('Press a port on the flight controller to choose the device that is plugged into it. Its protocol, baud rate and options are filled in for you, and nothing is sent until you write the changes.')}
           </p>

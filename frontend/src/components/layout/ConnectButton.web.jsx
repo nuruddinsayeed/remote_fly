@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { useDrone } from '../../context/DroneContext'
+import { useFlashing } from '../../flash/flasher'
 import { shell } from '../../lib/shell'
 import { ON_ANDROID } from '../../lib/system'
 import { webSerialUnavailable } from '../../lib/webSerial'
@@ -38,6 +39,7 @@ export default function ConnectButton () {
   const [ports, setPorts] = useState([])       // in the app: what is plugged in,
   const [picked, setPicked] = useState(null)   // and which of it was chosen
   const box = useRef(null)
+  const flashing = useFlashing()
 
   const link = t?.link
   const usb = link?.transport === 'browser'
@@ -113,10 +115,11 @@ export default function ConnectButton () {
     return () => clearInterval(id)
   }, [open])
 
-  // Plugging a board in connects it, unless there is a connection already.
+  // Plugging a board in connects it, unless there is a connection already. Its
+  // bootloader, which comes first, is another device and says nothing.
   const plugged = useRef(null)
   plugged.current = (p) => {
-    if (usb || radio || bluetooth || busy) return
+    if (usb || radio || bluetooth || busy || flashing || /-BL$/.test(p.at.name)) return
     run(async () => {
       await api.connectPort(p, baud)
       setOpened((n) => n + 1)
@@ -169,10 +172,10 @@ export default function ConnectButton () {
 
   return (
     <div className={styles.wrap} ref={box}>
-      <button type="button" className={`${styles.btn} ${styles[tone]}`}
-        onClick={() => { setError(null); setPage(null); setOpen((v) => !v) }}
+      <button type="button" className={`${styles.btn} ${styles[tone]} ${bluetooth ? styles.long : ''}`}
+        onClick={() => { setError(null); setPage(null); setOpen((v) => !v) }} disabled={flashing}
         aria-haspopup="dialog" aria-expanded={open} title={tr('Connect the drone by radio, Bluetooth or USB')}>
-        <Icon name={usb ? 'usb' : radio ? 'radio' : bluetooth ? 'bluetooth' : 'link'} size={16} strokeWidth={2.2} />
+        <Icon name={usb ? 'usb' : radio ? 'radio' : bluetooth ? 'bluetooth' : 'plug'} size={20} strokeWidth={2.2} />
         <span className={styles.text}>
           <strong>{label}</strong>
           <small>{sub}</small>

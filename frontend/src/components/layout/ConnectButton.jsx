@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { useDrone } from '../../context/DroneContext'
+import { useFlashing } from '../../flash/flasher'
 import { MISSION_ACTIVE } from '../../lib/status'
 import {
   connectWebSerial, subscribeWebSerial, webSerialState, webSerialUnavailable,
@@ -29,6 +30,7 @@ export default function ConnectButton() {
   const [baud, setBaud] = useState(115200)
   const [ws, setWs] = useState(webSerialState())
   const box = useRef(null)
+  const flashing = useFlashing()
 
   useEffect(() => subscribeWebSerial(setWs), [])
   useEffect(() => {
@@ -83,13 +85,13 @@ export default function ConnectButton() {
 
   return (
     <div className={styles.wrap} ref={box}>
-      <button type="button" disabled={sim}
+      <button type="button" disabled={sim || flashing}
         className={`${styles.btn} ${styles[tone] || ''}`}
         onClick={() => { setError(null); setOpen((v) => !v) }}
         aria-haspopup="dialog" aria-expanded={open}
         title={sim ? tr('The backend is running the simulator.') : tr('Choose how the dashboard reaches the drone')}>
-        <Icon name={transport === 'browser' || transport === 'serial' ? 'usb' : transport === 'udp' ? 'radio' : 'link'}
-          size={16} strokeWidth={2.2} />
+        <Icon name={transport === 'browser' || transport === 'serial' ? 'usb' : transport === 'udp' ? 'radio' : 'plug'}
+          size={20} strokeWidth={2.2} />
         <span className={styles.text}>
           <strong>{label}</strong>
           <small>{sub}</small>

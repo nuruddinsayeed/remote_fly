@@ -33,7 +33,10 @@ const LIES = {
   const page = await browser.newPage({
     viewport: { width: 1680, height: 1180 }, deviceScaleFactor: 2,
   })
-  await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))   // the checks read English
+  await page.addInitScript(() => {
+    localStorage.setItem('rf.lang', 'en')        // the checks read English
+    localStorage.setItem('rf.theme', 'dark')     // and look for the antennas, which are white in this one only
+  })
   if (PLAIN) {
     await page.addInitScript(() => {
       const real = HTMLCanvasElement.prototype.getContext

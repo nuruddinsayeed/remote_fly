@@ -17,8 +17,8 @@ const POLICY = [
   "form-action 'none'",
 ].join('; ')
 
-const DESCRIPTION = 'Set up an ArduPilot drone in the browser, over USB or the ELRS radio: '
-  + 'calibration, motors, ports, failsafes, parameters, logs and filters.'
+const DESCRIPTION = 'Set up an ArduPilot drone in the browser, over USB, Bluetooth or the ELRS radio: '
+  + 'firmware, calibration, motors, ports, failsafes, parameters, logs and filters.'
 
 const checksum = (data) => `sha256-${createHash('sha256').update(data).digest('base64')}`
 

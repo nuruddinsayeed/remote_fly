@@ -107,7 +107,7 @@ async function run (context) {
   start('node', [join(__dirname, 'web_server.mjs'), '8067'], { RF_UDP_PORT: String(UDP + 1) })
   await until(() => listens(8067), 5)
   const browser = await chromium.launch()
-  const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true })
+  const context = await browser.newContext({ viewport: { width: 1760, height: 1000 }, acceptDownloads: true })
   try {
     await run(context)
   } catch (e) {

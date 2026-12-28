@@ -8,7 +8,9 @@ import ParamsLine from './components/layout/ParamsLine'
 import Toasts from './components/layout/Toasts'
 import TopBar from './components/layout/TopBar'
 import { DroneProvider, useDrone } from './context/DroneContext'
+import { useFlashing } from './flash/flasher'
 import ConfigView from './views/ConfigView'
+import FirmwareView from './views/FirmwareView'
 import LogsView from './views/LogsView'
 import ParamsView from './views/ParamsView'
 import StatusView from './views/StatusView'
@@ -19,7 +21,7 @@ import { FROM_HERE } from './lib/system'
 import { stored as chosenTheme, useTheme } from './lib/theme'
 import styles from './App.module.css'
 
-const VIEWS = { status: StatusView, config: ConfigView, params: ParamsView, logs: LogsView }
+const VIEWS = { status: StatusView, config: ConfigView, params: ParamsView, logs: LogsView, firmware: FirmwareView }
 
 const tabInAddress = () => {
   const t = window.location.hash.replace('#', '').split('/')[0]
@@ -46,18 +48,19 @@ function InShell () {
   const { telemetry, logProgress, notify } = useDrone()
   const theme = useTheme()
   const connected = !!telemetry?.connected
+  const flashing = useFlashing()
   const back = useRef(null)
   // Android's back button: close what is open, else the page before, else leave
   back.current = () => {
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     if (!document.dispatchEvent(escape)) return
     if (window.navigation.canGoBack) window.history.back()
-    else if (telemetry?.armed || logProgress?.transfer?.status === 'running') {
+    else if (telemetry?.armed || flashing || logProgress?.transfer?.status === 'running') {
       notify(tr('Stay in the app: in the background, Android soon stops the connection.'), 'warn', 6000)
     } else shell.leave()
   }
 
-  useEffect(() => { shell.keepAwake(connected) }, [connected])
+  useEffect(() => { shell.keepAwake(connected || flashing) }, [connected, flashing])
   useEffect(() => { shell.look(chosenTheme()) }, [theme])
   useEffect(() => shell.onBack(() => back.current()), [])
   return null

@@ -1,7 +1,7 @@
-// Web Serial and Web Bluetooth as Chrome has them, except that the ports and
-// the Bluetooth module are those of web_server.mjs, which puts this file in
-// front of the page and of its worker, after ../fake_bluetooth.mjs and
-// ../serial_options.mjs.
+// Web Serial, Web Bluetooth and WebUSB as Chrome has them, except that the
+// ports and the Bluetooth module are those of web_server.mjs, which puts this
+// file in front of the page and of its worker, after ../fake_bluetooth.mjs,
+// ../fake_flash.mjs and ../serial_options.mjs.
 //
 //   window.__pick = 1        what the operator chooses in the browser's list:
 //                            the USB ports come first, then the paired module
@@ -13,6 +13,7 @@
 //   window.__mac = 1         the first attempt at a paired module connects it
 //                            and hears nothing, as on a Mac; 2: nor does the
 //                            next one
+//   window.__chip = new FakeChip()   a board in DFU mode is plugged in
 (() => {
   const inWorker = !('document' in self)
   const server = self.location.origin
@@ -81,27 +82,33 @@
     }
   }
 
+  /** The browser shows its lists only right after a click. */
+  const clicked = () => {
+    if (!navigator.userActivation.isActive) throw new DOMException('Must be handling a user gesture to show a permission request.', 'SecurityError')
+  }
+
   let allowed = false                  // the operator has chosen the paired module
   /** The page, its frames and its worker each have objects of their own. */
   const makeSerial = () => {
     const paired = new Port({ module: true })
     const known = new Map()              // a port is the same object every time
+    const plugged = async () => (await (await fetch(`${server}/test/ports`)).json()).map((about) => {
+      if (!known.has(about.id)) known.set(about.id, new Port(about))
+      return Object.assign(known.get(about.id), { about })
+    })
     const serial = {
       async getPorts () {
-        const list = await (await fetch(`${server}/test/ports`)).json()
-        const ports = list.map((about) => {
-          if (!known.has(about.id)) known.set(about.id, new Port(about))
-          return known.get(about.id)
-        })
+        const ports = (await plugged()).filter((p) => p.about.allowed)
         return allowed ? [...ports, paired] : ports
       },
       async requestPort ({ filters, allowedBluetoothServiceClassIds: ids } = {}) {
+        clicked()
         if (filters && self.__old) throw new TypeError('A filter must provide a property to filter by.')
         if (filters && (filters[0].bluetoothServiceClassId !== 0x1101 || ids[0] !== 0x1101)) throw new Error('this is not how to ask for paired modules')
-        const usb = (await serial.getPorts()).filter((p) => p !== paired)
-        const port = [...filters ? [] : usb, paired][self.__pick ?? 0]
+        const port = [...filters ? [] : await plugged(), paired][self.__pick ?? 0]
         if (!port) throw new DOMException('No port selected by the user.', 'NotFoundError')
         if (port === paired) allowed = true
+        else await fetch(`${server}/test/allow?product=${port.about.product}`)
         return port
       },
     }
@@ -145,6 +152,19 @@
       },
     }
     Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: bluetooth })
+
+    self.FakeChip = FakeChip
+    let mine = null                      // the operator has chosen it
+    const chip = () => (self.__chip?.plugged ? self.__chip : null)
+    Object.defineProperty(navigator, 'usb', { configurable: true, value: {
+      getDevices: async () => (chip() && chip() === mine ? [mine] : []),
+      async requestDevice ({ filters: [only] }) {
+        clicked()
+        if (!chip() || only.vendorId !== chip().vendorId || only.productId !== chip().productId) throw new DOMException('No device selected.', 'NotFoundError')
+        mine = chip()
+        return mine
+      },
+    } })
     return
   }
   // The server can call the drone code in here as the page does, which is how

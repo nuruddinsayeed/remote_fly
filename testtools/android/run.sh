@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Android app in a simulated phone: every part of app.js, one after another,
-# because there is only one phone. About five minutes.
+# because there is only one phone. About seven minutes.
 #
 #   bash android/run.sh              all parts
 #   bash android/run.sh usb          just one
@@ -20,7 +20,7 @@
 cd "$(dirname "$0")" || exit 1
 export OUT=${OUT:-$(mktemp -d)}
 rc=0
-parts="radio phone usb files"
+parts="radio phone usb firmware files"
 "${BUMBLE:-python3}" -I -c "import bumble, grpc" 2> /dev/null && parts="bluetooth modules $parts" || echo "without Bluetooth: there is no Bumble"
 for part in ${*:-$parts}; do node app.js "$part" || rc=1; done
 echo "screenshots: $OUT"

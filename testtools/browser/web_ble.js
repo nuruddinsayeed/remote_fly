@@ -155,7 +155,7 @@ async function run (context) {
 ;(async () => {
   await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve))
   const browser = await chromium.launch()
-  const context = await browser.newContext({ viewport: { width: 1500, height: 1000 } })
+  const context = await browser.newContext({ viewport: { width: 1760, height: 1000 } })
   try {
     await Promise.race([run(context), wait(70000).then(() => { throw new Error('it took too long') })])
   } catch (e) {

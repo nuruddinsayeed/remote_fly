@@ -245,7 +245,7 @@ const iris = () => picture(256, 256, (g) => {
 // ───────────── what it is made of
 const LOOKS = {
   dark: { shell: '#bcc7d3', hatch: '#2a323c', carbon: '#98a3b0', metal: '#4a545f', bell: '#66717d', front: '#3590da', rear: '#c93a36', cap: '#f1f4f7' },
-  light: { shell: '#33404f', hatch: '#1d252e', carbon: '#6c7681', metal: '#3a434d', bell: '#4b5662', front: '#2f8fd8', rear: '#c42b29', cap: '#dde4ea' },
+  light: { shell: '#33404f', hatch: '#1d252e', carbon: '#6c7681', metal: '#3a434d', bell: '#4b5662', front: '#2f8fd8', rear: '#c42b29', cap: '#14181d' },
 }
 const BLUE = '#2d89cc'           // the logo's
 

@@ -42,6 +42,8 @@ run 11 bluetooth "--reboot-s 3 --drop 0"
 run 12 search   "--drop 0"
 all () { for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=(); }
 all
+run 15 firmware "--reboot-s 2 --drop 0"  RF_BOOT_S=1.2
+run 16 dfu      ""
 for name in radio site ble; do    # these start their own of everything
   if [ -n "$ONLY" ] && [ "$ONLY" != $name ]; then continue; fi
   (PYTHON=$PYTHON node web_$name.js > "$OUT/$name.txt" 2>&1; rc=$?

@@ -37,9 +37,11 @@ function pixel (x, y) {
 const isLight = (colour) => colour.reduce((a, b) => a + b) > 384
 
 // ───────────── what Android itself shows
+/** All that is on the screen, as XML. The phone's command for it fails now and then. */
+const dump = () => sh('rm -f /sdcard/ui.xml; for i in 1 2 3; do uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && break; done; cat /sdcard/ui.xml 2> /dev/null || true')
 /** The texts and buttons on the screen that do not belong to the page. */
 function screen () {
-  return [...sh('rm -f /sdcard/ui.xml; for i in 1 2 3; do uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && break; done; cat /sdcard/ui.xml 2> /dev/null || true').matchAll(/<node ([^>]*)>/g)].map(([, node]) => {
+  return [...dump().matchAll(/<node ([^>]*)>/g)].map(([, node]) => {
     const get = (name) => node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? ''
     const [l, t, r, b] = get('bounds').match(/\d+/g).map(Number)
     return { text: get('text') || get('content-desc'), id: get('resource-id').replace(/.*\//, ''), app: get('package'), x: (l + r) / 2, y: (t + b) / 2, top: t, bottom: b }
@@ -101,8 +103,7 @@ async function attach () {
     /** With a finger: Android shows the keyboard only then. */
     touch: async (what) => {
       const box = await what.boundingBox(), dpr = await page.evaluate(() => window.devicePixelRatio)
-      sh('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1')
-      const top = Number(sh('cat /sdcard/ui.xml').match(/class="android.webkit.WebView"[^>]*bounds="\[\d+,(\d+)\]/)[1])
+      const top = Number(dump().match(/class="android.webkit.WebView"[^>]*bounds="\[\d+,(\d+)\]/)[1])
       tap({ x: (box.x + box.width / 2) * dpr, y: top + (box.y + box.height / 2) * dpr })
     },
     /** Open the Connect panel, once it knows what is plugged in. */
@@ -177,14 +178,27 @@ async function radio (...args) {
 async function board (...args) {
   const fc = createSocket('udp4')
   let line, at
+  const it = { heard: () => {}, stop () { p.kill(); line?.destroy(); server.close(); fc.close() } }
   const server = createServer((c) => {
     line = c
-    c.setNoDelay(true).on('error', () => {}).on('data', (m) => { if (at) fc.send(m, at.port, at.address) })
+    c.setNoDelay(true).on('error', () => {}).on('data', (m) => { it.heard(m); if (at) fc.send(m, at.port, at.address) })
   })
   fc.on('message', (m, from) => { at = from; line?.write(m) })
   await Promise.all([bind(fc, 14656), new Promise((resolve) => { server.listen(14700, '127.0.0.1', resolve) })])
   const p = flightController(14656, args)
-  return { stop () { p.kill(); line?.destroy(); server.close(); fc.close() } }
+  return it
+}
+/** A board's bootloader (../fake_flash.mjs), for plug({ tcp: 14701 }). */
+async function bootloader (about) {
+  const { FakeLoader } = await import('../fake_flash.mjs')
+  let line
+  const loader = new FakeLoader({ ...about, say: (bytes) => line?.write(bytes) })
+  const server = createServer((c) => {
+    line = c
+    c.setNoDelay(true).on('error', () => {}).on('data', (m) => loader.hear(m))
+  })
+  await new Promise((resolve) => { server.listen(14701, '127.0.0.1', resolve) })
+  return Object.assign(loader, { stop () { line?.destroy(); server.close() } })
 }
 const bluetoothIs = (on) => until(() => sh('settings get global bluetooth_on').trim() === (on ? '1' : '0'), 10)
 /** Forget every device that was paired. */
@@ -219,7 +233,7 @@ async function bluetoothModule (about, ...args) {
 
 const NAME = 'MicoAir743v2'
 const inPhone = (script, ...args) => sh(`sh /data/local/tmp/${script}.sh ${args.join(' ')}`)
-const plug = ({ ports = 2, name = NAME, speaks = true, product = '0x5740' } = {}) => inPhone('board', 'plug', ports, name, speaks ? 14700 : 0, product)
+const plug = ({ ports = 2, name = NAME, speaks = true, product = '0x5740', tcp = 14700 } = {}) => inPhone('board', 'plug', ports, name, speaks ? tcp : 0, product)
 const unplug = () => inPhone('board', 'unplug')
 
 /** Make the phone ready: 10.0.0.1 is this computer, and with `usb` it takes a USB device. */
@@ -236,4 +250,4 @@ async function prepare (usb) {
   if (!await until(awake, 90)) throw new Error('no USB host in this phone')
 }
 
-module.exports = { API, APP, NAME, adb, answer, attach, bluetoothIs, bluetoothModule, board, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unpair, unplug, until, visit, wait }
+module.exports = { API, APP, NAME, adb, answer, attach, bluetoothIs, bluetoothModule, board, bootloader, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unpair, unplug, until, visit, wait }

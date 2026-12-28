@@ -1,6 +1,7 @@
 // What the pictures of the drone show, for the checks: it is drawn on a canvas,
 // so there is nothing to read but its colours. In front the drone is blue, at
-// the back it is red and has two white antennas, which stand up from its top.
+// the back it is red and has two antennas, which stand up from its top. In the
+// dark theme they are white.
 
 /** What is where in the picture of a canvas: how much of it has a colour, the
     middle of that (0 to 1 from the left and from the top), and how much lower

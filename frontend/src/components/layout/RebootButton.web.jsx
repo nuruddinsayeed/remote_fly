@@ -79,7 +79,7 @@ export default function RebootButton () {
       + tr('Click, then click again within 4 s.')
 
   return (
-    <button type="button" onClick={click} disabled={armed || !!phase} title={title}
+    <button type="button" onClick={click} disabled={armed || !!phase} title={title} data-asking={confirm || undefined}
       className={`${styles.btn} ${confirm ? styles.confirm : ''} ${phase ? styles.busy : ''}`}>
       <Icon name="refresh" size={16} strokeWidth={2.2} />
       <span className={styles.text}>

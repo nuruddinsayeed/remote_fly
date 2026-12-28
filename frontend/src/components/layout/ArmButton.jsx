@@ -43,7 +43,7 @@ export default function ArmButton() {
     : busy ? (armed ? tr('DISARMING…') : tr('ARMING…'))
       : confirm ? (armed ? tr('CONFIRM DISARM') : tr('CONFIRM ARM'))
         : armed ? tr('ARMED') : tr('DISARMED')
-  const sub = !known ? tr('state unknown')
+  const sub = !known ? null
     : locked ? tr('mission in control')
       : confirm ? tr('click again to send') : armed ? tr('click to disarm') : tr('click to arm')
   const tone = !known ? styles.unknown : confirm ? styles.confirm : armed ? styles.armed : styles.disarmed
@@ -54,11 +54,12 @@ export default function ArmButton() {
 
   return (
     <button type="button" onClick={click} disabled={!known || locked || busy}
-      className={`${styles.btn} ${tone}`} aria-pressed={armed} aria-busy={busy} title={title}>
-      <span className={styles.icon}><Icon name="power" size={17} strokeWidth={2.4} /></span>
+      className={`${styles.btn} ${tone}`} aria-pressed={armed} aria-busy={busy} title={title}
+      data-asking={confirm || busy || undefined}>
+      <span className={styles.icon}><Icon name={known ? 'power' : 'nolink'} size={17} strokeWidth={2.4} /></span>
       <span className={styles.text}>
         <strong>{label}</strong>
-        <small>{sub}</small>
+        {sub && <small>{sub}</small>}
       </span>
       {confirm && <span className={styles.bar} style={{ animationDuration: `${CONFIRM_MS}ms` }} />}
     </button>

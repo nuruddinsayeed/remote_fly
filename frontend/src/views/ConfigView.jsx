@@ -30,11 +30,11 @@ import { trb } from '../i18n/backend'
 // flight going wrong.
 const SECTIONS = [
   { id: 'frame', label: 'Frame type', icon: 'frame', Body: FrameSection },
-  { id: 'ports', label: 'Ports', icon: 'link', Body: PortsSection },
+  { id: 'ports', label: 'Ports', icon: 'port', Body: PortsSection },
   { id: 'accel', label: 'Accelerometer', icon: 'speed', Body: AccelSection },
   { id: 'compass', label: 'Compass', icon: 'compass', Body: CompassSection },
   { id: 'rc', label: 'RC input', icon: 'radio', Body: RcSection },
-  { id: 'motors', label: 'Motors', icon: 'power', Body: MotorsSection },
+  { id: 'motors', label: 'Motors', icon: 'motor', Body: MotorsSection },
   { id: 'tune', label: 'Auto tuning', icon: 'bolt', Body: TuneSection },
   { id: 'ekf', label: 'EKF', icon: 'gps', Body: EkfSection },
   { id: 'failsafe', label: 'Fail safe', icon: 'shield', Body: FailsafeSection },

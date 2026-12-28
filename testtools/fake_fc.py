@@ -71,6 +71,7 @@ ap.add_argument("--log-drop", type=int, default=5)
 ap.add_argument("--log-rate", type=int, default=40)
 ap.add_argument("--seed", type=int, default=7)
 ap.add_argument("--board", default="MicoAir743v2")
+ap.add_argument("--board-id", type=int, default=1179)
 ap.add_argument("--fw", default="ArduCopter V4.7.1 (3eff1e1a)")
 # a link ArduPilot considers private or unicast: it drops every STATUSTEXT
 # bound for it, including the boot banner, while telemetry and commands
@@ -94,6 +95,7 @@ NUM = {v: k for k, v in mavutil.mode_mapping_acm.items()}
 NAME = dict(mavutil.mode_mapping_acm)
 mav = ml.MAVLink(None, srcSystem=1, srcComponent=1)
 parser = ml.MAVLink(None)
+parser.robust_parsing = True     # what is not MAVLink is ignored, as by the real board
 if a.serial:
     import serial as pyserial
     port = pyserial.Serial(a.serial, 921600, timeout=0.05)
@@ -547,11 +549,19 @@ while time.time() - t0 < a.seconds:
                     armed, armed_at = True, time.time()
                     say(f"starting motor test (seq {int(m.param1)})")
                 send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
+            elif m.get_type() == "COMMAND_LONG" and m.command == 512:
+                # REQUEST_MESSAGE: what firmware this is, for which board
+                if int(m.param1) == 148:
+                    send(mav.autopilot_version_encode(0, 0x040701FF, 0, 0, a.board_id << 16, bytes(8), bytes(8), bytes(8), 0x1209, 0x5740, 0))
+                    send(mav.command_ack_encode(m.command, ml.MAV_RESULT_ACCEPTED))
             elif m.get_type() == "COMMAND_LONG" and m.command == 246:
                 # PREFLIGHT_REBOOT_SHUTDOWN. The real board never acks this:
                 # it is already gone. It comes back a few seconds later having
-                # re-read its parameters, and prints its banner again.
-                if float(m.param1) >= 1:
+                # re-read its parameters, and prints its banner again. 3 is for
+                # staying in the bootloader, which web_server.mjs plays.
+                if armed:
+                    send(mav.command_ack_encode(m.command, ml.MAV_RESULT_FAILED))
+                elif float(m.param1) >= 1:
                     print(f"FAKE FC: rebooting for {a.reboot_s:g} s", flush=True)
                     down_until = time.time() + a.reboot_s
             elif m.get_type() == "COMMAND_LONG" and m.command == 511:

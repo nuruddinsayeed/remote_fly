@@ -86,6 +86,9 @@ public class DronePlugin extends Plugin {
     private final ScheduledExecutorService soon = new ScheduledThreadPoolExecutor(1, new ThreadPoolExecutor.DiscardPolicy());
     private UsbManager usb;
     private volatile PluginCall asking; // allowUsb, until the user has answered
+    private volatile boolean asked; // whether that question is on the screen
+    private volatile boolean inFront = true; // nothing of Android's covers the app
+    private UsbControl chip; // the one being flashed
     private BluetoothAdapter bluetooth; // null in a phone that has none
     private BluetoothSearch search;
     private volatile PluginCall searching; // the search the page wants
@@ -136,6 +139,7 @@ public class DronePlugin extends Plugin {
             Wire wire = wires.remove(id);
             if (wire != null) wire.close();
         }
+        closeChip();
     }
 
     // ------------- the wires
@@ -147,7 +151,7 @@ public class DronePlugin extends Plugin {
     private void open(PluginCall call, Opening opening) {
         int id = call.getInt("id", 0);
         try {
-            wires.put(id, opening.open(new ToPage(id)));
+            wires.put(id, opening.open(new ToPage(id, call.getBoolean("prompt", false))));
             call.resolve();
         } catch (BindException e) {
             call.reject(e.getMessage(), "TAKEN");
@@ -172,21 +176,25 @@ public class DronePlugin extends Plugin {
 
     /**
      * One wire's way to the page. What arrives is gathered for a moment first:
-     * a page that is woken for every few bytes gets nothing else done.
+     * a page that is woken for every few bytes gets nothing else done. Only
+     * where it waits for each answer, as while flashing, it is told at once.
      */
     private final class ToPage implements Wire.Listener {
 
         private final int id;
+        private final boolean prompt;
         private final ByteArrayOutputStream waiting = new ByteArrayOutputStream();
 
-        ToPage(int id) {
+        ToPage(int id, boolean prompt) {
             this.id = id;
+            this.prompt = prompt;
         }
 
         @Override
         public synchronized void onBytes(byte[] data, int length) {
-            if (waiting.size() == 0) soon.schedule(this::pass, GATHER_MS, TimeUnit.MILLISECONDS);
+            if (waiting.size() == 0 && !prompt) soon.schedule(this::pass, GATHER_MS, TimeUnit.MILLISECONDS);
             waiting.write(data, 0, length);
+            if (prompt) pass();
         }
 
         private synchronized void pass() {
@@ -222,15 +230,9 @@ public class DronePlugin extends Plugin {
     public void usbPorts(PluginCall call) {
         JSArray ports = new JSArray();
         for (UsbSerialDriver driver : UsbSerialProber.getDefaultProber().findAllDrivers(usb)) {
-            UsbDevice device = driver.getDevice();
             for (int number = 0; number < driver.getPorts().size(); number++) {
-                JSObject port = new JSObject();
-                port.put("device", device.getDeviceName()); // another one each time it is plugged in
+                JSObject port = about(driver.getDevice());
                 port.put("port", number);
-                port.put("vendor", device.getVendorId());
-                port.put("product", device.getProductId());
-                port.put("name", device.getProductName());
-                port.put("allowed", usb.hasPermission(device));
                 ports.put(port);
             }
         }
@@ -239,16 +241,37 @@ public class DronePlugin extends Plugin {
         call.resolve(answer);
     }
 
-    /** Let Android ask the user whether the app may use a device. Answers { allowed }. */
+    private JSObject about(UsbDevice device) {
+        JSObject it = new JSObject();
+        it.put("device", device.getDeviceName()); // another one each time it is plugged in
+        it.put("vendor", device.getVendorId());
+        it.put("product", device.getProductId());
+        it.put("name", device.getProductName());
+        it.put("allowed", usb.hasPermission(device));
+        return it;
+    }
+
+    /**
+     * Let Android ask the user whether the app may use a device. Answers { allowed }.
+     * For a board that was just plugged in it asks by itself, and one question is
+     * enough: ours waits until the app is in front again.
+     */
     @PluginMethod
     public void allowUsb(PluginCall call) {
-        UsbDevice device = usb.getDeviceList().get(call.getString("device"));
-        if (device == null || usb.hasPermission(device)) {
-            allowed(call, device != null);
-            return;
-        }
         if (asking != null) allowed(asking, false);
         asking = call;
+        asked = false;
+        if (inFront) askForUsb();
+    }
+
+    private void askForUsb() {
+        UsbDevice device = usb.getDeviceList().get(asking.getString("device"));
+        if (device == null || usb.hasPermission(device)) {
+            allowed(asking, device != null);
+            asking = null;
+            return;
+        }
+        asked = true;
         Intent answer = new Intent(usbQuestion()).setPackage(getContext().getPackageName());
         int filledInByAndroid = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
         usb.requestPermission(device, PendingIntent.getBroadcast(getContext(), 0, answer, filledInByAndroid));
@@ -261,6 +284,17 @@ public class DronePlugin extends Plugin {
             asking = null;
         }
     };
+
+    @Override
+    protected void handleOnPause() {
+        inFront = false;
+    }
+
+    @Override
+    protected void handleOnResume() {
+        inFront = true;
+        if (asking != null && !asked) askForUsb();
+    }
 
     private String usbQuestion() {
         return getContext().getPackageName() + ".USB_ANSWER";
@@ -280,6 +314,78 @@ public class DronePlugin extends Plugin {
             return;
         }
         open(call, (to) -> new UsbWire(usb, device, call.getInt("port", 0), call.getInt("baud", 115200), to));
+    }
+
+    // A board in DFU mode has no serial port. The page speaks to its chip by
+    // control transfers, one at a time.
+
+    /** All that is plugged in, with a serial port or without. */
+    @PluginMethod
+    public void usbDevices(PluginCall call) {
+        JSArray devices = new JSArray();
+        for (UsbDevice device : usb.getDeviceList().values()) devices.put(about(device));
+        JSObject answer = new JSObject();
+        answer.put("devices", devices);
+        call.resolve(answer);
+    }
+
+    @PluginMethod
+    public void openChip(PluginCall call) {
+        closeChip();
+        UsbDevice device = usb.getDeviceList().get(call.getString("device"));
+        withChip(call, () -> {
+            if (device == null) throw new IOException("it is not plugged in any more");
+            chip = new UsbControl(usb, device);
+            return new JSObject();
+        });
+    }
+
+    @PluginMethod
+    public void useInterface(PluginCall call) {
+        withChip(call, () -> {
+            chip.use(call.getInt("number", 0), call.getInt("alternate", 0));
+            return new JSObject();
+        });
+    }
+
+    /**
+     * One control transfer: with `data` to send, or a `length` to ask for.
+     * Answers { stall } when the chip has refused it, else { data }.
+     */
+    @PluginMethod
+    public void control(PluginCall call) {
+        withChip(call, () -> {
+            String text = call.getString("data");
+            byte[] data = text == null ? new byte[call.getInt("length", 0)] : Base64.decode(text, Base64.DEFAULT);
+            int length = chip.transfer(call.getInt("type", 0), call.getInt("request", 0), call.getInt("value", 0), call.getInt("index", 0), data);
+            JSObject answer = new JSObject();
+            answer.put("stall", length < 0);
+            if (text == null && length >= 0) answer.put("data", Base64.encodeToString(data, 0, length, Base64.NO_WRAP));
+            return answer;
+        });
+    }
+
+    @PluginMethod
+    public void closeChip(PluginCall call) {
+        closeChip();
+        call.resolve();
+    }
+
+    private void closeChip() {
+        if (chip != null) chip.close();
+        chip = null;
+    }
+
+    private interface ChipWork {
+        JSObject run() throws IOException;
+    }
+
+    private static void withChip(PluginCall call, ChipWork work) {
+        try {
+            call.resolve(work.run());
+        } catch (IOException | RuntimeException e) {
+            call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+        }
     }
 
     /**
@@ -414,7 +520,7 @@ public class DronePlugin extends Plugin {
             call.getBoolean("classic", false),
             call.getBoolean("low", false),
             services(call),
-            new ToPage(id)
+            new ToPage(id, false)
         );
         wires.put(id, wire);
         new Thread(

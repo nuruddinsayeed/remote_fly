@@ -12,3 +12,4 @@
 }
 .btn:hover { background: var(--panel-4); color: var(--text); border-color: var(--accent); }
 .btn:active { transform: translateY(1px); }
+@media (max-width: 560px) { .btn { width: 36px; height: 36px; } }

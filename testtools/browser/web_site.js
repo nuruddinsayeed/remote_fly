@@ -77,7 +77,7 @@ async function run (browser, server) {
   const offline = () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() })
   // the browser says so when it cannot reach the helper, or look for a new version
   const expected = new RegExp(`127\\.0\\.0\\.1:${HELPER}|/sw\\.js`)
-  const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true, ignoreHTTPSErrors: true })
+  const context = await browser.newContext({ viewport: { width: 1760, height: 1000 }, acceptDownloads: true, ignoreHTTPSErrors: true })
   const version = async (v) => (await v.page.locator('[title^="RemoteFly Mission Control v"]').getAttribute('title')).split(' v')[1]
   const reload = async (v) => { await v.page.reload({ waitUntil: 'load' }); await v.page.locator('header').first().waitFor() }
   const files = readdirSync(DIST, { recursive: true }).filter((f) => extname(f) && f !== 'sw.js').length

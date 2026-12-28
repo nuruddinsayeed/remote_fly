@@ -35,8 +35,8 @@ export const within = (promise, seconds, why = 'no answer from the port') => Pro
 export class UsbPort {
   /** onBytes(bytes) for whatever arrives; onState('gone') when the board went
       away by itself, onState('back') once it speaks again. */
-  constructor ({ serial, baud, onBytes, onState = () => {}, openS = OPEN_S, lookS = LOOK_S }) {
-    Object.assign(this, { serial, baud, onBytes, onState, openS, lookS })
+  constructor ({ serial, baud, onBytes, onState = () => {}, openS = OPEN_S, lookS = LOOK_S, options = {} }) {
+    Object.assign(this, { serial, baud, onBytes, onState, openS, lookS, options })
     this.opening = null          // the port that is being opened
     this.port = null
     this.writer = null
@@ -68,7 +68,7 @@ export class UsbPort {
   }
 
   async _open (port) {
-    const opening = port.open({ baudRate: this.baud, bufferSize: BUFFER })
+    const opening = port.open({ baudRate: this.baud, bufferSize: BUFFER, ...this.options })
     this.opening = port
     try {
       await within(opening, this.openS)
