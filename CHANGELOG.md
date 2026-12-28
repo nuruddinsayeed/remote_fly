@@ -4,6 +4,21 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.4.3] - 2026-12-28
+
+Fixed
+
+- **Bluetooth on the website:** a module that is paired with the computer, like
+  the one on the MicoAir743 v2 or an HC-05, could not be connected at all
+  ("Required member is undefined").
+- On a Mac the browser does not hear that such a module has answered. RemoteFly
+  now asks a second time and is connected within seconds. What a browser on a
+  Mac still cannot do is open the same port again: then the page says to quit
+  the browser with ⌘Q first.
+- On the website and in the Android app, a module that misses some calls, as
+  happens beside a radio, is called more often.
+- In a low window the connection panel can be scrolled.
+
 ## [1.4.2] - 2026-12-28
 
 Added

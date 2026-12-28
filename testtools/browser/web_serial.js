@@ -1,6 +1,7 @@
 // Web Serial and Web Bluetooth as Chrome has them, except that the ports and
 // the Bluetooth module are those of web_server.mjs, which puts this file in
-// front of the page and of its worker, after ../fake_bluetooth.mjs.
+// front of the page and of its worker, after ../fake_bluetooth.mjs and
+// ../serial_options.mjs.
 //
 //   window.__pick = 1        what the operator chooses in the browser's list:
 //                            the USB ports come first, then the paired module
@@ -9,6 +10,9 @@
 //   window.__kind = 'hm10'   what kind of Bluetooth Low Energy module there is
 //   window.__off = true      Bluetooth is switched off
 //   window.__old = true      a browser that knows nothing of paired modules
+//   window.__mac = 1         the first attempt at a paired module connects it
+//                            and hears nothing, as on a Mac; 2: nor does the
+//                            next one
 (() => {
   const inWorker = !('document' in self)
   const server = self.location.origin
@@ -20,24 +24,39 @@
   const lost = (why) => new DOMException(why, 'NetworkError')
 
   const SERIAL_PORT = '00001101-0000-1000-8000-00805f9b34fb'
+  let connected = false                // the paired module
   class Port {
     constructor (about) {
       this.about = about
       this.ws = this.readable = this.writable = null
+      this.trying = false
+    }
+
+    get connected () { return !this.about.module || connected }
+
+    async _unheard () {
+      this.trying = connected = true
+      await new Promise((resolve) => { setTimeout(resolve, 4000) })
+      this.trying = false
+      throw lost('Failed to open serial port.')
     }
 
     getInfo () {
       return this.about.module ? { bluetoothServiceClassId: SERIAL_PORT } : { usbVendorId: this.about.vendor, usbProductId: this.about.product }
     }
 
-    open () {
+    open (options) {
+      try { checkOptions(options) } catch (e) { return Promise.reject(e) }
       if (this.ws) return Promise.reject(new DOMException('The port is already open.', 'InvalidStateError'))
+      if (this.trying) return Promise.reject(new DOMException('A call to open() is already in progress.', 'InvalidStateError'))
       if (self.__busy) return Promise.reject(lost('Failed to open serial port.'))
+      if (this.about.module && self.__mac && (!connected || self.__mac === 2)) return this._unheard()
       return new Promise((resolve, reject) => {
         const ws = socket(this.about.module ? '/test/module' : `/test/usb/${this.about.id}`)
         let out = null
         ws.onopen = () => {
           this.ws = ws
+          if (this.about.module) connected = true
           this.readable = new ReadableStream({ start: (c) => { out = c } })
           this.writable = new WritableStream({ write: (chunk) => ws.send(chunk) })
           resolve()
@@ -46,6 +65,7 @@
         ws.onclose = () => {
           if (this.ws !== ws) { reject(lost('Failed to open serial port.')); return }
           this.ws = this.readable = this.writable = null
+          if (this.about.module) connected = false
           try { out.error(lost('The device has been lost.')) } catch { /* the same */ }
         }
       })
@@ -56,32 +76,51 @@
       if (this.readable?.locked || this.writable?.locked) throw new TypeError('Cannot cancel a locked stream')
       const ws = this.ws
       this.ws = this.readable = this.writable = null
+      if (this.about.module) connected = false
       await new Promise((resolve) => { ws.addEventListener('close', resolve); ws.close() })
     }
   }
 
-  const paired = new Port({ module: true })
-  const known = new Map()              // a port is the same object every time
-  const serial = {
-    async getPorts () {
-      const list = await (await fetch(`${server}/test/ports`)).json()
-      return list.map((about) => {
-        if (!known.has(about.id)) known.set(about.id, new Port(about))
-        return known.get(about.id)
-      })
-    },
-    async requestPort ({ filters, allowedBluetoothServiceClassIds: allowed } = {}) {
-      if (filters && self.__old) throw new TypeError('A filter must provide a property to filter by.')
-      if (filters && (filters[0].bluetoothServiceClassId !== 0x1101 || allowed[0] !== 0x1101)) throw new Error('this is not how to ask for paired modules')
-      const port = [...filters ? [] : await serial.getPorts(), paired][self.__pick ?? 0]
-      if (!port) throw new DOMException('No port selected by the user.', 'NotFoundError')
-      return port
-    },
+  let allowed = false                  // the operator has chosen the paired module
+  /** The page, its frames and its worker each have objects of their own. */
+  const makeSerial = () => {
+    const paired = new Port({ module: true })
+    const known = new Map()              // a port is the same object every time
+    const serial = {
+      async getPorts () {
+        const list = await (await fetch(`${server}/test/ports`)).json()
+        const ports = list.map((about) => {
+          if (!known.has(about.id)) known.set(about.id, new Port(about))
+          return known.get(about.id)
+        })
+        return allowed ? [...ports, paired] : ports
+      },
+      async requestPort ({ filters, allowedBluetoothServiceClassIds: ids } = {}) {
+        if (filters && self.__old) throw new TypeError('A filter must provide a property to filter by.')
+        if (filters && (filters[0].bluetoothServiceClassId !== 0x1101 || ids[0] !== 0x1101)) throw new Error('this is not how to ask for paired modules')
+        const usb = (await serial.getPorts()).filter((p) => p !== paired)
+        const port = [...filters ? [] : usb, paired][self.__pick ?? 0]
+        if (!port) throw new DOMException('No port selected by the user.', 'NotFoundError')
+        if (port === paired) allowed = true
+        return port
+      },
+    }
+    return serial
   }
   const missing = inWorker && self.__relay
-  Object.defineProperty(navigator, 'serial', { configurable: true, value: missing ? undefined : serial })
+  Object.defineProperty(navigator, 'serial', { configurable: true, value: missing ? undefined : makeSerial() })
 
   if (!inWorker) {
+    const { get } = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')
+    const has = new WeakSet()
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get () {
+      const w = get.call(this)
+      if (w && !has.has(w)) {
+        has.add(w)
+        Object.defineProperty(w.navigator, 'serial', { configurable: true, value: makeSerial() })
+      }
+      return w
+    } })
     const bluetooth = {
       getAvailability: async () => !self.__off,
       async requestDevice ({ acceptAllDevices, optionalServices }) {

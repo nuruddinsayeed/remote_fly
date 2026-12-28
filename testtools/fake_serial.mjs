@@ -6,6 +6,7 @@
 //   port.say(bytes); port.unplug(); port.damage()
 //
 // A board that is plugged in again is a new port object, as in Chrome.
+import { checkOptions } from './serial_options.mjs'
 
 class DOMError extends Error {
   constructor (name, message) { super(message); this.name = name }
@@ -23,7 +24,9 @@ export class FakePort {
 
   getInfo () { return this.vendor === undefined ? {} : { usbVendorId: this.vendor, usbProductId: this.product } }
 
-  async open ({ baudRate, bufferSize }) {
+  async open (options) {
+    checkOptions(options)
+    const { baudRate, bufferSize } = options
     if (this.isOpen) throw new DOMError('InvalidStateError', 'The port is already open.')
     await new Promise((resolve) => { setTimeout(resolve, 5) })
     if (!this.plugged || this.busy-- > 0) throw new DOMError('NetworkError', 'Failed to open serial port.')

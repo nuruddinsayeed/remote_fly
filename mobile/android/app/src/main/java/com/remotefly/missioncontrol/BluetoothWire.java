@@ -39,7 +39,7 @@ final class BluetoothWire implements Wire {
     }
 
     private static final String NO_ANSWER = "it does not answer"; // and this
-    private static final int CLASSIC_TRIES = 2; // with pairing and without
+    private static final int CLASSIC_TRIES = 4; // it misses some calls, above all with a radio beside it
     private static final int LOW_TRIES = 3; // the first one often fails
     private static final long LOW_MS = 15_000; // for all of them
     private static final long PAUSE_MS = 300;
@@ -85,9 +85,17 @@ final class BluetoothWire implements Wire {
                 if (tries > 0) SystemClock.sleep(PAUSE_MS);
                 if (newer && SystemClock.elapsedRealtime() > end) break;
                 boolean last = tries == LOW_TRIES - 1;
-                Link next = newer
-                    ? new GattLink(context, device, services, end, !last, this)
-                    : new ClassicLink(device, paired == (tries == 0), this);
+                // Some modules want to be paired and others do not. Nobody is asked twice to pair one.
+                boolean pair = paired ? tries % 2 == 0 : tries == 1;
+                Link next;
+                try {
+                    next = newer
+                        ? new GattLink(context, device, services, end, !last, this)
+                        : new ClassicLink(device, pair, this);
+                } catch (IOException e) {
+                    why = new IOException(NO_ANSWER, e); // Bluetooth is off, or just starting again
+                    continue;
+                }
                 use(next);
                 try {
                     next.connect();

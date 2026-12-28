@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.4.2-2D89CC)
+![version](https://img.shields.io/badge/version-1.4.3-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 [![Android app](https://img.shields.io/badge/Android_app-download-2D89CC)](https://github.com/nuruddinsayeed/remote_fly/releases/latest)
 
@@ -125,6 +125,9 @@ HC-05 or an HM-10.
 2. **On a computer** there are two kinds. An older module (MicoAir743 v2,
    HC-05, HC-06) has to be paired in the computer's Bluetooth settings first,
    then it is under **Paired device**. On Windows, *Show all devices* lists it.
+   Pairing is enough: the settings go on saying *Not Connected*, and that is
+   fine. On a Mac the browser can open such a port only once. To connect again,
+   quit the browser with ⌘Q and open it again.
    A newer one, with Bluetooth Low Energy (HM-10), is under **Search** and
    needs no pairing. Chrome on Linux does not offer that search.
 3. **In the Android app** both kinds are in one list. If a module wants to be

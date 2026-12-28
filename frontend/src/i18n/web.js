@@ -48,6 +48,8 @@ export default {
   'Bluetooth is switched off, or this device has none.': { de: 'Bluetooth ist ausgeschaltet, oder dieses Gerät hat keines.' },
   'Could not connect: {message}. Is the board on, and no other phone or computer connected to it?':
     { de: 'Verbinden nicht möglich: {message}. Ist das Board eingeschaltet und kein anderes Telefon und kein anderer Computer mit ihm verbunden?' },
+  'On a Mac, the browser cannot open a Bluetooth port a second time. Quit it with ⌘Q, then open it and connect again.':
+    { de: 'Auf dem Mac kann der Browser einen Bluetooth-Port kein zweites Mal öffnen. Mit ⌘Q beenden, wieder öffnen und neu verbinden.' },
   'it does not answer': { de: 'es antwortet nicht' },
   'it has no serial port that RemoteFly knows': { de: 'es hat keinen seriellen Port, den RemoteFly kennt' },
   'Connected: {device}.': { de: 'Verbunden: {device}.' },

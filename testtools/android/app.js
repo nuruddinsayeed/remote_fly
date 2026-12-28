@@ -203,11 +203,12 @@ const PARTS = {
   // modules that make it harder, and Bluetooth that is switched off
   async modules () {
     const { KINDS } = await import('../fake_bluetooth.mjs')
+    const keys = join(mkdtempSync(join(tmpdir(), 'rf-')), 'keys.json')
     await unpair()
     sh(`pm clear ${APP}`)
     for (const what of ['SCAN', 'CONNECT']) sh(`pm grant ${APP} android.permission.BLUETOOTH_${what}`)
     const [hc, both, deaf] = await Promise.all([
-      bluetoothModule({ name: 'HC-05', classic: true, pin: '1234' }, '--drop', '0', '--params', '60'),
+      bluetoothModule({ name: 'HC-05', classic: true, pin: '1234', keys }, '--drop', '0', '--params', '60'),
       bluetoothModule({ name: 'BlueBerryH743', low: KINDS.nordic, hidden: true }, '--drop', '0', '--params', '60'),
       bluetoothModule({ name: 'JDY-23', low: KINDS.hm19 }, '--drop', '0', '--params', '60')])
     v = await visit()
@@ -217,6 +218,12 @@ const PARTS = {
     ok(await v.up(12), 'then it is connected', await v.bar())
     await v.disconnect()
     ok(await v.down(), 'it is disconnected')
+    await hc.leave()
+    await v.module('HC-05')
+    await wait(8000)
+    await hc.come()
+    ok(await v.up(25), 'one that misses the first calls is called again', await v.bar())
+    await v.disconnect(); await v.down()
     await v.module('BlueBerryH743')
     ok(await v.up(12) && await v.tableLoaded(), 'a module that does not say which kind it is')
 

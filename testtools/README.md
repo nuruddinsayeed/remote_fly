@@ -64,10 +64,11 @@ JavaScript, so it is held against the Python original wherever it can be:
     node test_usb_port.mjs               # 20  the USB cable, against a pretend
                                          #     port: restarts, damaged bytes, two
                                          #     ports, another drone beside it
-    node test_bluetooth_port.mjs         # 49  Bluetooth, against pretend modules
+    node test_bluetooth_port.mjs         # 66  Bluetooth, against pretend modules
                                          #     (fake_bluetooth.mjs): their serial
                                          #     ports, messages in pieces, out of
-                                         #     reach and back
+                                         #     reach and back, and a Mac that
+                                         #     keeps an answer to itself
     python3 -I test_radio_helper.py      # 60  the radio helper that people run on
                                          #     their computer (radio/), against
                                          #     pretend radios and pages
@@ -201,7 +202,7 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 229 connecting, the pages, a cable
+    bash browser/run_web.sh              # 231 connecting, the pages, a cable
                                          #     that is pulled, two ports,
                                          #     Bluetooth, the line that shows
                                          #     the parameters loading, a
@@ -216,7 +217,8 @@ against it as well:
 
 `browser/web_server.mjs` serves the built page with a pretend Web Serial and
 Web Bluetooth (`web_serial.js`) in place of the browser's, and `fake_fc.py` at
-the other end of them. It needs the `ws` package beside playwright.
+the other end of them. It needs the `ws` package beside playwright. Pretend
+ports are as strict as Chrome about how they are opened (`serial_options.mjs`).
 
 Three parts start their own of everything, with what they share in `bench.js`:
 
@@ -238,7 +240,7 @@ helper changes (`.github/workflows/radio.yml`).
 The Android app shows the same pages. What it adds to them is tested in a
 simulated phone:
 
-    bash android/run.sh                  # 116 Bluetooth, with and without
+    bash android/run.sh                  # 117 Bluetooth, with and without
                                          #     pairing, out of reach, switched
                                          #     off; the radio, also in a Wi-Fi
                                          #     without internet; a flight

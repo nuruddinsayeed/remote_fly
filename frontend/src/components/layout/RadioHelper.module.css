@@ -11,7 +11,7 @@
 @media (min-width: 521px) {
   .wide.wide { width: 440px; }
 }
-.wide.wide { max-height: calc(100vh - 84px); overflow-y: auto; }
+.pop.pop { max-height: calc(var(--screen-h) - var(--bottombar-h) - 84px); overflow-y: auto; }
 
 .panel { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .panel p { margin: 0; }

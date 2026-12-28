@@ -121,7 +121,7 @@ function onWorker (ws) {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
 const code = (name) => readFileSync(join(here, name), 'utf8').replace(/^export /gm, '')
 const serial = () => `self.__relay = ${process.env.RF_RELAY === '1'};
-{ ${code('../fake_bluetooth.mjs')}; ${code('web_serial.js')}; }
+{ ${code('../fake_bluetooth.mjs')}; ${code('../serial_options.mjs')}; ${code('web_serial.js')}; }
 `
 const rest = serveApi(api)
 

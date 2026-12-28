@@ -274,8 +274,27 @@ const PARTS = {
     await page.screenshot({ path: `${OUT}/77-web-bluetooth-silent.png` })
     await cable('unmute')
     ok(await up() && await says(/Connected: Bluetooth\./), 'once it is, the board is there', await popover().innerText())
-    await button(/^Disconnect/).click()
-    ok(await until(async () => (await via()).transport === null, 3), 'it can be let go')
+    await page.setViewportSize({ width: 756, height: 469 })
+    await button(/^Disconnect/).click({ timeout: 12000 })
+    ok(await until(async () => (await via()).transport === null, 3), 'it can be let go, in a low window too')
+
+    // where the browser does not hear that the module is there
+    const mac = await page.context().newPage()
+    await mac.addInitScript(() => {
+      window.__mac = 1
+      Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => ({ platform: 'macOS' }) })
+    })
+    await mac.goto(B, { waitUntil: 'load' })
+    const connect = async (what) => {
+      await mac.locator(LINK).click()
+      await mac.getByRole('dialog', { name: 'Connection' }).getByRole('button', { name: 'Paired device', exact: true }).click()
+      return mac.getByText(what).first().waitFor({ timeout: 9000 }).then(() => true, () => false)
+    }
+    ok(await connect(/BLUETOOTH\s*connected/), 'on a Mac it is asked for a second time, and connected', await mac.locator('header').first().innerText())
+    await mac.reload({ waitUntil: 'load' })
+    await mac.evaluate(() => { window.__mac = 2 })
+    ok(await connect(/Quit it with ⌘Q/), 'and it is said when the browser cannot open it again', await mac.locator('header').first().innerText())
+    await mac.close()
   },
 
   // a module of the newer kind, found by searching, and the ways between them

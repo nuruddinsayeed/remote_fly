@@ -4,8 +4,9 @@
 // out of reach.
 //
 //   node testtools/test_bluetooth_port.mjs        a quarter of a minute
-import { BluetoothPort, GattPort, SERVICES } from '../frontend/src/engine/bluetoothPort.js'
+import { BluetoothPort, GattPort, PairedPort, SERVICES } from '../frontend/src/engine/bluetoothPort.js'
 import { FakeModule, KINDS } from './fake_bluetooth.mjs'
+import { FakeSerial } from './fake_serial.mjs'
 
 let ok = 0
 const failed = []
@@ -31,6 +32,59 @@ async function connect (about) {
 const message = (n, first = 0) => Uint8Array.from({ length: n }, (_, i) => (first + i) % 256)
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
 
+/** A paired module as Chrome has it on a Mac: an attempt connects the module,
+    and only one that is made while it is connected hears of it. The page and a
+    frame each have the port as an object of their own. */
+function onMac ({ near = true, misses = 0, tells = false } = {}) {
+  const it = { near, connected: false, user: null, asked: [], opened: 0, deaf: false }
+  const lost = () => new DOMException('Failed to open serial port.', 'NetworkError')
+  const make = (name) => {
+    const port = new FakeSerial().plug({ busy: 0 })
+    const real = { open: port.open.bind(port), close: port.close.bind(port), unplug: port.unplug.bind(port) }
+    let trying = false
+    return Object.defineProperty(Object.assign(port, {
+      async open (options) {
+        if (trying) throw new DOMException('A call to open() is already in progress.', 'InvalidStateError')
+        trying = true
+        it.asked.push(name)
+        try {
+          if (!it.connected) {
+            const hears = it.near && misses-- <= 0
+            await sleep(200)
+            it.connected = hears
+            if (!hears || !tells) { await sleep(GIVES_UP - 200); throw lost() }
+          }
+          await sleep(100)
+          if (it.deaf) { await sleep(GIVES_UP - 100); throw lost() }
+          if (it.user) throw lost()
+          await real.open(options)
+          it.user = port
+          it.opened++
+        } finally { trying = false }
+      },
+      async close () { await real.close(); if (it.user === port) it.user = null },
+    }), 'connected', { get: () => it.connected })
+  }
+  const [page, frame] = [make('page'), make('frame')]
+  return Object.assign(it, {
+    paired: new PairedPort(page, async () => frame),
+    leave () {
+      const { user } = it
+      Object.assign(it, { near: false, connected: false, user: null })
+      user?.unplug()
+      if (user) user.plugged = true          // paired it stays, reachable or not
+    },
+  })
+}
+const GIVES_UP = 3000                        // Chrome waits for ten seconds
+const keep = (it) => {
+  const seen = { from: [], states: [] }
+  const port = new BluetoothPort({ onBytes: (b) => seen.from.push(...b), onState: (s) => seen.states.push(s) })
+  const since = Date.now()
+  const opened = port.open(it.paired).then(() => '', (e) => e.message).then((said) => ({ said, ms: Date.now() - since }))
+  return { port, seen, opened }
+}
+
 const TESTS = {
   async 'every kind of module' () {
     for (const kind of Object.keys(KINDS).filter((k) => k !== 'loudspeaker')) {
@@ -44,6 +98,101 @@ const TESTS = {
       await port.close()
       check(`${kind}: closing lets go of it`, !it.device.gatt.connected && !port.isOpen && !port.write(message(3)))
     }
+  },
+
+  async 'a paired one, which is a port of Web Serial' () {
+    const from = [], states = []
+    const it = new FakeSerial().plug({ busy: 0 })
+    const port = new BluetoothPort({ onBytes: (b) => from.push(...b), onState: (s) => states.push(s) })
+    let said = ''
+    await port.open(it).catch((e) => { said = e.message })
+    check('is opened the way the browser wants it', port.isOpen && !said, said)
+    if (said) return
+    it.say(message(45))
+    port.write(message(45, 100))
+    check('both directions', await until(() => from.length === 45 && it.written.length === 1) && same(it.written[0], message(45, 100)) && same(from, message(45)))
+    await port.close()
+    check('closing lets go of it', !it.isOpen && !port.isOpen && !states.length, states.join())
+  },
+
+  async 'a paired one on a Mac' () {
+    const it = onMac()
+    const { port, seen, opened } = keep(it)
+    const { said, ms } = await opened
+    check('is asked again as soon as it is connected', !said && ms < 2200 && it.asked.join() === 'page,frame', `${said} ${ms} ${it.asked}`)
+    it.user.say(message(45))
+    port.write(message(45, 100))
+    check('both directions', await until(() => seen.from.length === 45 && it.user.written.length === 1) && same(it.user.written[0], message(45, 100)))
+    await sleep(GIVES_UP - ms + 300)
+    it.user.say(message(5))
+    check('the end of the first attempt does no harm', await until(() => seen.from.length === 50) && port.isOpen && it.opened === 1)
+    await port.close()
+    check('closing lets go of it', !it.user && !port.isOpen && !seen.states.length)
+  },
+
+  async 'a Mac that tells what it found' () {
+    const it = onMac({ tells: true })
+    const { port, opened } = keep(it)
+    const { said, ms } = await opened
+    await sleep(1800)
+    check('is asked only once', !said && ms < 600 && it.asked.join() === 'page' && port.isOpen, `${said} ${ms} ${it.asked}`)
+    await port.close()
+  },
+
+  async 'a paired one that misses the first calls' () {
+    const it = onMac({ misses: 2 })
+    const { port, opened } = keep(it)
+    const { said } = await opened
+    check('is called again', !said && it.asked.join() === 'page,page,page,frame', `${said} ${it.asked}`)
+    await port.close()
+    const never = onMac({ near: false })
+    const { said: why, ms } = await keep(never).opened
+    check('but not for ever', why === 'it does not answer' && never.asked.length === 3 && ms < 3 * GIVES_UP + 500, `${why} ${ms} ${never.asked}`)
+  },
+
+  async 'a paired one chosen again while the first attempt goes on' () {
+    const it = onMac()
+    const first = keep(it)
+    await first.opened
+    await first.port.close()
+    const again = keep(it)
+    const { said, ms } = await again.opened
+    check('is connected at once', !said && ms < 600 && it.asked.join() === 'page,frame,frame', `${said} ${ms} ${it.asked}`)
+    await again.port.close()
+    check('and let go of', !it.user)
+  },
+
+  async 'a paired one that Chrome cannot open again' () {
+    const it = Object.assign(onMac(), { deaf: true })
+    const { said, ms } = await keep(it).opened
+    check('is given up with what helps', /⌘Q/.test(said) && it.asked.join() === 'page,frame' && ms < GIVES_UP + 2200, `${said} ${ms} ${it.asked}`)
+  },
+
+  async 'a paired one given up while it is called' () {
+    const it = onMac({ near: false })
+    const { port, opened } = keep(it)
+    await sleep(500)
+    await port.close()
+    it.near = true
+    await opened
+    await sleep(500)
+    check('is not called again', it.asked.join() === 'page' && !it.user, it.asked.join())
+  },
+
+  async 'a paired one out of reach and back' () {
+    const it = onMac()
+    const { port, seen, opened } = keep(it)
+    await opened
+    it.user.say(message(3))
+    await until(() => seen.from.length === 3)
+    it.leave()
+    check('is noticed at once', await until(() => seen.states[0] === 'gone', 300) && !port.isOpen)
+    await sleep(1000)
+    it.near = true
+    check('it is connected again', await until(() => port.isOpen, 9000), it.asked.join())
+    it.user?.say(message(5))
+    check('and speaks', await until(() => seen.states[1] === 'back') && seen.from.length === 8, seen.states.join())
+    await port.close()
   },
 
   async 'messages' () {

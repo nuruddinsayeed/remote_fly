@@ -9,7 +9,7 @@
 // Bluetooth, and with everything on a phone or a tablet, where the app around
 // the page has the USB cable and the radio (lib/shell.web.js).
 import radioHelper from '../../../radio/remotefly_radio.py?raw'
-import { BluetoothPort, GattPort, SERIAL_PORT, SERVICES } from '../engine/bluetoothPort'
+import { BluetoothPort, GattPort, ONLY_ONCE, PairedPort, SERIAL_PORT, SERVICES } from '../engine/bluetoothPort'
 import { HELPER, NO_HELPER, OTHER_SITE, TOO_OLD } from '../engine/radioPort'
 import { UsbPort, usbIds } from '../engine/usbPort'
 import { tr } from '../i18n'
@@ -164,7 +164,7 @@ async function connectUsb (baud) {
   } catch (e) {
     throw e?.name === 'NotFoundError' ? new Error(tr('No port was chosen.')) : e
   }
-  if (port.getInfo().bluetoothServiceClassId) return connectModule(port)     // they are in that list too
+  if (port.getInfo().bluetoothServiceClassId) return connectPaired(port)     // they are in that list too
   keepStorage()
   const ids = usbIds(port)
   const about = { ids, baud, label: ids ? `USB ${ids}` : 'USB' }
@@ -196,11 +196,26 @@ async function connectModule (port, name) {
   try {
     res = await relay('relayBluetooth', BluetoothPort, port, { label: ['Bluetooth', name].filter(Boolean).join(' ') })
   } catch (e) {
+    if (e.message === ONLY_ONCE) throw new Error(tr(ONLY_ONCE))
     throw new Error(tr('Could not connect: {message}. Is the board on, and no other phone or computer connected to it?', reason(e)))
   }
   onRadio(false)
   return res
 }
+
+let frame = null                 // hidden, and only there for the ports it has
+/** The same port of Web Serial as another object: the one a frame gets. */
+async function twin (port) {
+  if (!frame) {
+    frame = document.createElement('iframe')
+    frame.hidden = true
+    document.body.append(frame)
+  }
+  const at = (await navigator.serial.getPorts()).indexOf(port)
+  return (await frame.contentWindow.navigator.serial.getPorts())[at]
+}
+
+const connectPaired = (port) => connectModule(new PairedPort(port, SYSTEM === 'mac' ? twin : null))
 
 /** Let the operator choose among the Bluetooth Low Energy devices nearby. */
 async function searchBluetooth () {
@@ -226,7 +241,7 @@ async function pairedBluetooth () {
     if (e instanceof TypeError) throw new Error(tr('This browser cannot list paired devices. Use the newest Chrome or Edge.'))
     throw e.name === 'NotFoundError' ? new Error(tr('Nothing was chosen. Only paired devices are listed: pair the board in the system settings first.')) : e
   }
-  return connectModule(port)
+  return connectPaired(port)
 }
 
 // ───────────── the radio

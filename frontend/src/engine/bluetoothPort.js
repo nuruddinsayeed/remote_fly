@@ -31,6 +31,9 @@ export const SERVICES = [
   '49535343-fe7d-4ae5-8fa9-9fafd205e455',      // Microchip
 ]
 
+const BAUD = 115200           // Web Serial opens no port without one; over Bluetooth it means nothing
+const CALLS = 3               // a paired module misses some, above all with a radio beside it
+const LATE_S = 1.5            // once it is connected, its port is open by then
 const CONNECT_S = 15          // a module that is there answers in one or two
 const TRIES = 3               // the first attempt often fails, above all after one that was given up
 const PAUSE_S = 0.5
@@ -39,14 +42,86 @@ const STALE_S = 3             // what has waited this long is not sent any more
 
 export const NO_ANSWER = 'it does not answer'
 export const NO_PORT = 'it has no serial port that RemoteFly knows'
+export const ONLY_ONCE = 'On a Mac, the browser cannot open a Bluetooth port a second time. Quit it with ⌘Q, then open it and connect again.'
 
 /** Keeps a module like usbPort.js keeps a board, with more patience:
     connecting takes seconds, and the operator may be asked to pair first. */
 export class BluetoothPort extends UsbPort {
-  constructor (about) { super({ ...about, openS: 60, lookS: 2 }) }
+  constructor (about) { super({ ...about, baud: BAUD, openS: 60, lookS: 2 }) }
 
   /** It never comes back as another port. */
   async _alike (port) { return [port] }
+}
+
+/** A module that is paired with the computer: a port of Web Serial.
+
+    On a Mac the first attempt does connect the module, but macOS does not tell
+    Chrome what it found there, and after ten seconds Chrome gives up. Asked
+    again while the module is connected, it opens the port at once. A port takes
+    one attempt at a time, so the second one is made on its twin: the same port
+    as another object.
+
+    A port that Chrome has closed cannot be opened again on a Mac until Chrome
+    is restarted: macOS opens it, and Chrome never hears of that. */
+export class PairedPort {
+  /** twin(port) finds it. Leave it out where the first attempt is enough. */
+  constructor (port, twin = null) {
+    Object.assign(this, { port, twin, used: null, wanted: null })
+  }
+
+  getInfo () { return this.port.getInfo() }
+  get readable () { return this.used?.readable ?? null }
+  get writable () { return this.used?.writable ?? null }
+
+  async open (options) {
+    const mine = this.wanted = {}
+    for (let left = CALLS - 1; ; left--) {
+      try {
+        this.used = await this._open(options)
+        return
+      } catch (e) {
+        if (e.name !== 'NetworkError') throw e
+        if (!left || this.wanted !== mine) throw new Error(NO_ANSWER)
+      }
+    }
+  }
+
+  /** The one of the two that opens. */
+  async _open (options) {
+    const ask = (port) => port.open(options).then(() => port)
+    const asked = [ask(this.port)]
+    if (this.twin && await this._stuck(asked[0])) {
+      const twin = await this.twin(this.port).catch(() => null)
+      if (twin) asked.push(ask(twin))
+    }
+    const used = await Promise.any(asked).catch(({ errors }) => {
+      const e = errors.at(-1)
+      throw e.name === 'NetworkError' && asked.length > 1 && this.port.connected ? new Error(ONLY_ONCE) : e
+    })
+    // should the other one open after all
+    asked.forEach((a) => a.then((port) => port !== used && port.close()).catch(() => {}))
+    return used
+  }
+
+  /** Wait for the first attempt. True if it goes on although the module is
+      connected, or could not begin because the last one still goes on. */
+  async _stuck (attempt) {
+    let end = null
+    let since = null
+    attempt.then(() => { end = 'open' }, (e) => { end = e.name })
+    while (!end) {
+      if (!this.port.connected) since = null
+      else if (mono() - (since ??= mono()) > LATE_S) return true
+      await sleep(0.1)
+    }
+    return end === 'InvalidStateError'
+  }
+
+  async close () {
+    const { used } = this
+    this.used = this.wanted = null
+    await used?.close()
+  }
 }
 
 const none = (e) => { if (e.name === 'NotFoundError') return []; throw e }
