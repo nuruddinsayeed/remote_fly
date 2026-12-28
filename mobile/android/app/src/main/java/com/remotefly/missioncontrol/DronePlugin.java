@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.app.UiModeManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -11,6 +13,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -21,6 +24,7 @@ import androidx.activity.result.ActivityResult;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
+import androidx.core.location.LocationManagerCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -37,16 +41,20 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.BindException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONException;
 
 /**
- * What the pages cannot do in a web view: use the USB cable and the radio, and
- * save a file. The pages' half is frontend/src/lib/shell.web.js.
+ * What the pages cannot do in a web view: use the USB cable, Bluetooth and the
+ * radio, and save a file. The pages' half is frontend/src/lib/shell.web.js.
  *
  * A connection to the drone (Wire) gets its number from the page. What it has
  * to say goes there as the event "wire", with that number as `id` and one of
@@ -56,26 +64,41 @@ import java.util.concurrent.TimeUnit;
  *   end     true: it ended by itself
  *
  * The other events are "plugged", when Android has opened the app for a board
- * that was plugged in, and "back", for Android's back button or gesture.
+ * that was plugged in, "bluetooth", for a device that the search has found, and
+ * "back", for Android's back button or gesture.
  */
 @CapacitorPlugin(
     name = "Drone",
-    permissions = @Permission(alias = DronePlugin.NETWORK, strings = Manifest.permission.ACCESS_LOCAL_NETWORK)
+    permissions = {
+        @Permission(alias = DronePlugin.NETWORK, strings = Manifest.permission.ACCESS_LOCAL_NETWORK),
+        @Permission(alias = DronePlugin.BLUETOOTH, strings = { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT }),
+        @Permission(alias = DronePlugin.LOCATION, strings = Manifest.permission.ACCESS_FINE_LOCATION)
+    }
 )
 public class DronePlugin extends Plugin {
 
     static final String NETWORK = "network";
+    static final String BLUETOOTH = "bluetooth";
+    static final String LOCATION = "location";
     private static final int GATHER_MS = 15;
 
     private final Map<Integer, Wire> wires = new ConcurrentHashMap<>();
     private final ScheduledExecutorService soon = new ScheduledThreadPoolExecutor(1, new ThreadPoolExecutor.DiscardPolicy());
     private UsbManager usb;
     private volatile PluginCall asking; // allowUsb, until the user has answered
+    private BluetoothAdapter bluetooth; // null in a phone that has none
+    private BluetoothSearch search;
+    private volatile PluginCall searching; // the search the page wants
+    private boolean askedForLocation;
     private OutputStream file; // the one being saved
 
     @Override
     public void load() {
         usb = getContext().getSystemService(UsbManager.class);
+        BluetoothManager manager = getContext().getSystemService(BluetoothManager.class);
+        bluetooth = manager == null ? null : manager.getAdapter();
+        if (bluetooth != null) search = new BluetoothSearch(getContext(), bluetooth, this::found);
+        getContext().registerReceiver(bluetoothSwitch, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
         ContextCompat.registerReceiver(getContext(), usbAnswer, new IntentFilter(usbQuestion()), ContextCompat.RECEIVER_NOT_EXPORTED);
         getActivity()
             .getOnBackPressedDispatcher()
@@ -94,15 +117,18 @@ public class DronePlugin extends Plugin {
     /** A page has been loaded. It knows nothing of what the one before it had open. */
     @PluginMethod
     public void start(PluginCall call) {
+        endSearch();
         closeAll();
         call.resolve();
     }
 
     @Override
     protected void handleOnDestroy() {
+        endSearch();
         closeAll();
         soon.shutdown();
         getContext().unregisterReceiver(usbAnswer);
+        getContext().unregisterReceiver(bluetoothSwitch);
     }
 
     private void closeAll() {
@@ -268,6 +294,143 @@ public class DronePlugin extends Plugin {
         JSObject plugged = new JSObject();
         plugged.put("device", device.getDeviceName());
         notifyListeners("plugged", plugged, true); // kept until the page is there
+    }
+
+    // ------------- Bluetooth
+
+    /**
+     * Look for devices, until stopSearch() or openBluetooth(). `services` are
+     * those a module may have its serial port in. Answers { nearby } once it has
+     * begun: an Android before 12 only finds what is nearby if the app may know
+     * where the phone is, as if that was what this is about. Without that there
+     * are the paired ones.
+     */
+    @PluginMethod
+    public void searchBluetooth(PluginCall call) {
+        if (bluetooth == null) {
+            call.reject("this device has no Bluetooth", "NONE");
+            return;
+        }
+        searching = call;
+        boolean old = Build.VERSION.SDK_INT < 31;
+        if (getPermissionState(old ? LOCATION : BLUETOOTH) == PermissionState.GRANTED || (old && askedForLocation)) {
+            switchBluetoothOn(call);
+        } else {
+            askedForLocation = old;
+            requestPermissionForAlias(old ? LOCATION : BLUETOOTH, call, "bluetoothAnswer");
+        }
+    }
+
+    @PermissionCallback
+    private void bluetoothAnswer(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31 || getPermissionState(BLUETOOTH) == PermissionState.GRANTED) switchBluetoothOn(call);
+        else call.reject("the user did not allow it", "DENIED");
+    }
+
+    private void switchBluetoothOn(PluginCall call) {
+        if (bluetooth.isEnabled()) searchNow(call);
+        else startActivityForResult(call, new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), "bluetoothSwitched");
+    }
+
+    @ActivityCallback
+    private void bluetoothSwitched(PluginCall call, ActivityResult result) {
+        if (result.getResultCode() == Activity.RESULT_OK) searchNow(call);
+        else call.reject("Bluetooth is switched off", "OFF");
+    }
+
+    private void searchNow(PluginCall call) {
+        boolean nearby = Build.VERSION.SDK_INT >= 31 || (getPermissionState(LOCATION) == PermissionState.GRANTED &&
+            LocationManagerCompat.isLocationEnabled(getContext().getSystemService(LocationManager.class)));
+        if (searching == call) search.start(services(call), nearby); // the user may have gone on while Android was asking
+        JSObject answer = new JSObject();
+        answer.put("nearby", nearby);
+        call.resolve(answer);
+    }
+
+    private static List<UUID> services(PluginCall call) {
+        List<UUID> all = new ArrayList<>();
+        try {
+            for (String uuid : call.getArray("services").<String>toList()) all.add(UUID.fromString(uuid));
+        } catch (JSONException e) {
+            throw new IllegalArgumentException(e);
+        }
+        return all;
+    }
+
+    private void found(BluetoothSearch.Device it) {
+        JSObject device = new JSObject();
+        device.put("address", it.device.getAddress());
+        device.put("name", it.name);
+        device.put("paired", it.paired);
+        device.put("likely", it.isLikely());
+        device.put("classic", it.classic);
+        device.put("low", it.low);
+        notifyListeners("bluetooth", device);
+    }
+
+    @PluginMethod
+    public void stopSearch(PluginCall call) {
+        endSearch();
+        call.resolve();
+    }
+
+    private void endSearch() {
+        searching = null;
+        if (search != null) search.stop();
+    }
+
+    /** It takes a lot of power, so it rests while nobody sees the app. */
+    @Override
+    protected void handleOnStop() {
+        if (search != null) search.pause();
+    }
+
+    @Override
+    protected void handleOnStart() {
+        if (search != null) search.resume();
+    }
+
+    private final BroadcastReceiver bluetoothSwitch = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) != BluetoothAdapter.STATE_OFF) return;
+            for (Wire wire : wires.values()) if (wire instanceof BluetoothWire) ((BluetoothWire) wire).switchedOff();
+        }
+    };
+
+    /**
+     * Connect to a device that was found: with one kind of Bluetooth or, when
+     * both `classic` and `low` are set, with the one that works. Answers { low }
+     * to say which. That takes seconds, and longer if the user has to pair the
+     * two; close() ends it.
+     */
+    @PluginMethod
+    public void openBluetooth(PluginCall call) {
+        endSearch(); // the two get in each other's way
+        int id = call.getInt("id", 0);
+        BluetoothWire wire = new BluetoothWire(
+            getContext(),
+            search.get(call.getString("address")),
+            call.getBoolean("classic", false),
+            call.getBoolean("low", false),
+            services(call),
+            new ToPage(id)
+        );
+        wires.put(id, wire);
+        new Thread(
+            () -> {
+                try {
+                    JSObject answer = new JSObject();
+                    answer.put("low", wire.connect());
+                    call.resolve(answer);
+                } catch (IOException | RuntimeException e) {
+                    wires.remove(id, wire);
+                    wire.close();
+                    call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+            },
+            "bluetooth"
+        ).start();
     }
 
     // ------------- the radio

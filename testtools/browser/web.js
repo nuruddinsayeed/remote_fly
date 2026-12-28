@@ -2,7 +2,7 @@
 // port, look around, change parameters, fetch logs, arm, land, pull the cable.
 // run_web.sh starts what each part needs and runs them side by side.
 //
-//   node web.js pages|air|cable|twoports|relay|layout|status|loading
+//   node web.js pages|air|cable|bluetooth|search|twoports|relay|layout|status|loading
 const { readFileSync } = require('fs')
 const { chromium } = require('playwright')
 const { seen } = require('./picture')
@@ -33,8 +33,12 @@ const tab = (name) => page.locator('nav[aria-label="Views"] button', { hasText: 
 const button = (name) => page.getByRole('button', { name }).first()
 const toast = (text, secs = 6) => page.locator('[role="status"][aria-live] > div', { hasText: text }).first()
   .waitFor({ timeout: secs * 1000 }).then(() => true, () => false)
-const link = () => page.locator('button[title="Connect the drone by USB or radio"]')
+const LINK = 'button[title="Connect the drone by radio, Bluetooth or USB"]'
+const link = () => page.locator(LINK)
 const popover = () => page.getByRole('dialog', { name: 'Connection' })
+const says = (what, secs = 3) => until(async () => what.test(await popover().innerText().catch(() => '')), secs)
+const via = async () => (await drone()).link
+const shows = (state) => until(async () => new RegExp(`BLUETOOTH\\s+${state}`).test(await bar()), 4)
 const leaving = () => page.evaluate(() => {
   const e = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(e)
@@ -45,6 +49,12 @@ const choose = async (n = 0) => {
   await page.evaluate((i) => { window.__pick = i }, n)
   if (!await popover().count()) await link().click()
   await button(/^(Choose|Change) port$/).click()
+}
+/** Choose a Bluetooth module, with the button for one kind or the other. */
+const chooseModule = async (how, n = 0) => {
+  await page.evaluate((i) => { window.__pick = i }, n)
+  if (!await popover().count()) await link().click()
+  await popover().getByRole('button', { name: how, exact: true }).click()
 }
 const saved = async (click) => {
   const [file] = await Promise.all([page.waitForEvent('download'), click()])
@@ -84,7 +94,7 @@ const PARTS = {
     await page.screenshot({ path: `${OUT}/70-web-status.png` })
 
     ok(await tableLoaded(), 'the parameters are loaded by themselves', (await main()).slice(0, 200))
-    ok(/421 parameters/.test(await main()), 'all of them')
+    ok(await until(async () => /421 parameters/.test(await main()), 3), 'all of them', (await main()).slice(0, 200))
     const row = page.locator('[class*="rowWrap"]').first()
     await page.locator('[class*="search"] input').fill('ATC_RAT_RLL_P')
     await row.locator('input').fill('0.12')
@@ -191,7 +201,7 @@ const PARTS = {
 
     const other = await page.context().newPage()
     await other.goto(B, { waitUntil: 'networkidle' })
-    await other.locator('button[title="Connect the drone by USB or radio"]').click()
+    await other.locator('button[title="Connect the drone by radio, Bluetooth or USB"]').click()
     await other.getByRole('button', { name: 'Choose port' }).click()
     ok(await other.getByText('Could not open the port: Failed to open serial port. Is another program').waitFor({ timeout: 4000 }).then(() => true, () => false),
       'but not in a second window at the same time', await other.getByRole('dialog').innerText())
@@ -229,6 +239,80 @@ const PARTS = {
     await choose()
     ok(await up(), 'until it is chosen again')
     ok(await tableLoaded(), 'and everything works')
+  },
+
+  // a board with a Bluetooth module that is paired with the computer
+  async bluetooth () {
+    await link().click()
+    ok(await says(/MicoAir743 v2, HC-05: pair it in the system settings first/), 'it is said what has to be paired first', await popover().innerText())
+    await page.screenshot({ path: `${OUT}/76-web-connect.png` })
+    await chooseModule('Paired device', -1)
+    ok(await says(/Only paired devices are listed/), 'nothing to choose from is explained', await popover().innerText())
+    await chooseModule('Paired device')
+    ok(await up() && await shows('connected'), 'a paired module is connected', await bar())
+    ok(await until(async () => /VIA\s+Bluetooth\b/i.test(await main()), 4), 'and said to be how', (await main()).slice(-500))
+    ok(await tableLoaded(), 'the parameters are loaded')
+
+    await cable('leave')
+    ok(await toast('Bluetooth has lost the board'), 'out of reach, that is said')
+    ok(!(await drone()).connected && await shows('waiting for board'), 'and nothing pretends to be connected', await bar())
+    await cable('return')
+    ok(await up(12) && await tableLoaded(), 'back in reach it is connected by itself')
+
+    await button(/REBOOT/).click()
+    await button(/CONFIRM/).click()
+    ok(await until(async () => !(await drone()).connected, 4) && !await toast('The flight controller is back up', 1), 'a restart is waited for')
+    ok(await toast('The flight controller is back up', 12) && await up(1), 'the module has stayed connected, and the board is there again', JSON.stringify(await via()))
+    ok(await until(async () => await strip().count() > 0, 6) && await tableLoaded(), 'its parameters are loaded again')
+
+    // chosen while a board is there, which must not pass for one on the new connection
+    await cable('mute')
+    await chooseModule('Paired device')
+    ok(await toast('Nothing arrives over Bluetooth', 9), 'a module whose port is not set up is noticed')
+    await link().click()
+    ok(await says(/MAVLink 2 and 115200 baud/) && await says(/SERIAL8/), 'and the reason given', await popover().innerText())
+    await page.screenshot({ path: `${OUT}/77-web-bluetooth-silent.png` })
+    await cable('unmute')
+    ok(await up() && await says(/Connected: Bluetooth\./), 'once it is, the board is there', await popover().innerText())
+    await button(/^Disconnect/).click()
+    ok(await until(async () => (await via()).transport === null, 3), 'it can be let go')
+  },
+
+  // a module of the newer kind, found by searching, and the ways between them
+  async search () {
+    await chooseModule('Search', -1)
+    ok(await says(/Was the board not in the list\?/), 'a board that cannot be found is explained', await popover().innerText())
+    await page.evaluate(() => { window.__kind = 'loudspeaker' })
+    await chooseModule('Search')
+    ok(await says(/Could not connect: it has no serial port that RemoteFly knows/, 8), 'something that is no module is refused', await popover().innerText())
+    for (const kind of ['hm10', 'nordic']) {
+      await page.evaluate((k) => { window.__kind = k }, kind)
+      await chooseModule('Search')
+      ok(await until(async () => (await via()).device === 'Bluetooth HMSoft', 5) && await up(), `a module that was found is connected: ${kind}`, JSON.stringify(await via()))
+    }
+    ok(await tableLoaded(), 'the parameters come in pieces')
+    await cable('leave')
+    ok(await until(async () => (await via()).away === 'unplugged', 4) && await shows('waiting for board'), 'out of reach, that is said', await bar())
+    await cable('return')
+    ok(await up(12), 'and back in reach it is there again')
+
+    await chooseModule('Search', -1)
+    ok(await says(/Was the board not in the list\?/) && await up(1) && (await via()).device === 'Bluetooth HMSoft', 'choosing nothing leaves it connected')
+    await choose(0)
+    ok(await until(async () => (await via()).transport === 'browser', 5) && await up(), 'the cable can be chosen instead', JSON.stringify(await via()))
+    await choose(1)
+    ok(await until(async () => (await via()).device === 'Bluetooth', 5) && await up(), 'a paired module is also in the list of ports, and known for what it is', JSON.stringify(await via()))
+
+    const old = await page.context().newPage()
+    await old.addInitScript(() => { window.__old = window.__off = true })
+    await old.goto(B, { waitUntil: 'load' })
+    await old.locator(LINK).click()
+    const told = async (how, what) => {
+      await old.getByRole('dialog', { name: 'Connection' }).getByRole('button', { name: how, exact: true }).click()
+      return old.getByText(what).waitFor({ timeout: 3000 }).then(() => true, () => false)
+    }
+    ok(await told('Paired device', 'Use the newest Chrome or Edge'), 'a browser that cannot list them is told apart')
+    ok(await told('Search', 'Bluetooth is switched off, or this device has none.'), 'and so is Bluetooth that is off')
   },
 
   // a board with two ports, of which only the second one speaks MAVLink
@@ -272,7 +356,7 @@ const PARTS = {
       window.__busy = true
     })
     await linux.goto(B, { waitUntil: 'load' })
-    await linux.locator('button[title="Connect the drone by USB or radio"]').click()
+    await linux.locator('button[title="Connect the drone by radio, Bluetooth or USB"]').click()
     await linux.getByRole('button', { name: /^Choose port/ }).click()
     ok(await linux.getByText('usermod -aG dialout').waitFor({ timeout: 6000 }).then(() => true, () => false), 'on Linux it says how to get the right to')
     await linux.close()
@@ -356,12 +440,11 @@ const PARTS = {
     ok(!await newest.count(), 'the log is on the page of a big monitor')
     await page.setViewportSize({ width: 360, height: 740 })
     ok(await until(() => newest.count(), 3), 'on a phone, where it is further down, its newest line floats')
-    await page.waitForTimeout(300)                        // it slides in
-    const line = await page.evaluate(() => {
+    const floating = () => page.evaluate(() => {
       const float = document.querySelector('[data-floating-log]'), box = float.getBoundingClientRect(), tabs = [...document.querySelectorAll('nav')].pop().getBoundingClientRect()
       return { same: float.innerText.trim() === [...document.querySelectorAll('main [class*="_list_"] [class*="_text_"]')].pop().innerText.trim(), gap: tabs.top - box.bottom, left: box.left, right: innerWidth - box.right }
     })
-    ok(line.same && line.gap > 0 && line.left >= 0 && line.right >= 0, 'just above the tabs', JSON.stringify(line))
+    ok(await until(async () => { const f = await floating(); return f.same && f.gap > 0 && f.left >= 0 && f.right >= 0 }, 3), 'just above the tabs', JSON.stringify(await floating()))     // it slides in
     await newest.click()
     ok(await whole.count() === 1 && await whole.locator('[class*="_line_"]').count() > 3 && !await newest.count(), 'a tap opens the whole log')
     await page.screenshot({ path: `${OUT}/77-web-status-log.png` })
@@ -493,7 +576,8 @@ const PARTS = {
   page = await (await browser.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true })).newPage()
   if (PART !== 'layout') await page.addInitScript(() => localStorage.setItem('rf.lang', 'en'))
   page.on('pageerror', (e) => errs.push(String(e)))
-  page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })
+  // that the pretend module is out of reach is found out by asking
+  page.on('console', (m) => { if (m.type() === 'error' && !/\/test\/module' failed/.test(m.text())) errs.push(m.text()) })
   await page.goto(B, { waitUntil: 'networkidle' })
   try {
     await PARTS[PART]()

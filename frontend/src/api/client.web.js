@@ -5,10 +5,11 @@
 // here.
 //
 // The worker opens the USB port itself. Where a browser does not let it, the
-// page opens the port and passes the bytes on (relay below). So it does on a
-// phone or a tablet, where the app around the page has the USB cable and the
-// radio (lib/shell.web.js).
+// page opens the port and passes the bytes on (relay below). So it does with
+// Bluetooth, and with everything on a phone or a tablet, where the app around
+// the page has the USB cable and the radio (lib/shell.web.js).
 import radioHelper from '../../../radio/remotefly_radio.py?raw'
+import { BluetoothPort, GattPort, SERIAL_PORT, SERVICES } from '../engine/bluetoothPort'
 import { HELPER, NO_HELPER, OTHER_SITE, TOO_OLD } from '../engine/radioPort'
 import { UsbPort, usbIds } from '../engine/usbPort'
 import { tr } from '../i18n'
@@ -25,7 +26,7 @@ let worker = null
 let last = 0                     // the last number given to a call or a port
 const waiting = new Map()        // the calls not answered yet: number -> { resolve, reject }
 const sockets = new Set()
-let own = null                   // the port this page passes on: { key, port }
+let own = null                   // the port this page passes on: { key, port, name }
 
 function start () {
   if (worker) return worker
@@ -106,7 +107,7 @@ const letGo = async () => {
     given up once that has worked. */
 async function passOn (port, name, about) {
   const before = own
-  own = { key: about.key, port }
+  own = { key: about.key, port, name }
   try {
     const res = await call(name, about)
     before?.port.close()
@@ -118,28 +119,40 @@ async function passOn (port, name, about) {
   }
 }
 
-// ───────────── the USB cable
-async function relay (serial, port, about) {
+/** Open `port` here and have the worker use it: `name` is its function for
+    that, and `Port` what keeps such a port. */
+async function relay (name, Port, port, about) {
   await call('linkSwitchable')
-  const cable = own?.port instanceof UsbPort
-  if (cable) await letGo()       // it may be the same port
+  const again = own?.name === name
+  if (again) await letGo()       // it may be the same port
   const key = ++last
-  const usb = new UsbPort({ serial, baud: about.baud,
-    onBytes: (bytes) => start().postMessage({ bytes, key }), onState: (state) => start().postMessage({ usb: state, key }) })
+  const kept = new Port({ ...about,
+    onBytes: (bytes) => start().postMessage({ bytes, key }), onState: (state) => start().postMessage({ state, key }) })
   try {
-    await usb.open(port)
+    await kept.open(port)
   } catch (e) {
-    if (cable) await call('linkDisconnect')
-    const why = tr('Could not open the port: {message}. Is another program (QGroundControl, Mission Planner) using it?',
-      { message: trb(e.message.replace(/\.$/, '')) })
-    throw new Error(SYSTEM === 'linux' && !shell
-      ? `${why} ${tr('On Linux your account also needs the right to use serial ports: run “sudo usermod -aG dialout $USER”, then log in again.')}` : why)
+    if (again) await call('linkDisconnect')
+    throw e
   }
-  return passOn(usb, 'relayUsb', { ...about, key })
+  return passOn(kept, name, { baud: about.baud, label: about.label, key })
 }
 
 /** The backups and logs are worth keeping when the disk gets full. */
 const keepStorage = () => { navigator.storage?.persist?.().catch(() => {}) }
+
+/** What a browser or Android says about a failure, as part of a sentence. */
+const reason = (e) => ({ message: trb(e.message.replace(/\.$/, '')) })
+
+// ───────────── the USB cable
+async function relayUsb (serial, port, about) {
+  try {
+    return await relay('relayUsb', UsbPort, port, { ...about, serial })
+  } catch (e) {
+    const why = tr('Could not open the port: {message}. Is another program (QGroundControl, Mission Planner) using it?', reason(e))
+    throw new Error(SYSTEM === 'linux' && !shell
+      ? `${why} ${tr('On Linux your account also needs the right to use serial ports: run “sudo usermod -aG dialout $USER”, then log in again.')}` : why)
+  }
+}
 
 /** Ask the operator for a port, and connect to it. */
 async function connectUsb (baud) {
@@ -151,12 +164,13 @@ async function connectUsb (baud) {
   } catch (e) {
     throw e?.name === 'NotFoundError' ? new Error(tr('No port was chosen.')) : e
   }
+  if (port.getInfo().bluetoothServiceClassId) return connectModule(port)     // they are in that list too
   keepStorage()
   const ids = usbIds(port)
   const about = { ids, baud, label: ids ? `USB ${ids}` : 'USB' }
   const index = (await navigator.serial.getPorts()).indexOf(port)
   let res = await call('openUsb', { ...about, index })
-  if (!res.here) res = await relay(navigator.serial, port, about)
+  if (!res.here) res = await relayUsb(navigator.serial, port, about)
   onRadio(false)
   return res
 }
@@ -165,9 +179,54 @@ async function connectUsb (baud) {
 async function connectPort (port, baud) {
   if (!await shell.allow(port)) throw new Error(tr('Android did not get your permission to use this port.'))
   keepStorage()
-  const res = await relay(shell.serial, port, { baud, label: port.at.name || `USB ${usbIds(port)}` })
+  const res = await relayUsb(shell.serial, port, { baud, label: port.at.name || `USB ${usbIds(port)}` })
   onRadio(false)
   return res
+}
+
+// ───────────── Bluetooth
+/** The two ways to a module in this browser (engine/bluetoothPort.js): whether
+    it can search for one, and whether it lists those that are paired. */
+const bluetooth = { search: !!navigator.bluetooth?.requestDevice, paired: 'serial' in navigator }
+
+/** Connect to a module: a port like those of Web Serial. */
+async function connectModule (port, name) {
+  keepStorage()
+  let res
+  try {
+    res = await relay('relayBluetooth', BluetoothPort, port, { label: ['Bluetooth', name].filter(Boolean).join(' ') })
+  } catch (e) {
+    throw new Error(tr('Could not connect: {message}. Is the board on, and no other phone or computer connected to it?', reason(e)))
+  }
+  onRadio(false)
+  return res
+}
+
+/** Let the operator choose among the Bluetooth Low Energy devices nearby. */
+async function searchBluetooth () {
+  let device
+  try {
+    device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES })
+  } catch (e) {
+    if (e.name !== 'NotFoundError') throw e
+    throw new Error(await navigator.bluetooth.getAvailability()
+      ? tr('Nothing was chosen. Was the board not in the list? Then pair it in the system settings first, and choose “Paired device”.')
+      : tr('Bluetooth is switched off, or this device has none.'))
+  }
+  return connectModule(new GattPort(device), device.name)
+}
+
+/** Let the operator choose among the devices that are paired with this computer. */
+async function pairedBluetooth () {
+  let port
+  try {
+    port = await navigator.serial.requestPort({
+      filters: [{ bluetoothServiceClassId: SERIAL_PORT }], allowedBluetoothServiceClassIds: [SERIAL_PORT] })
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error(tr('This browser cannot list paired devices. Use the newest Chrome or Edge.'))
+    throw e.name === 'NotFoundError' ? new Error(tr('Nothing was chosen. Only paired devices are listed: pair the board in the system settings first.')) : e
+  }
+  return connectModule(port)
 }
 
 // ───────────── the radio
@@ -278,6 +337,11 @@ export const api = {
   connectUsb,
   connectPort,
   connectRadio,
+  bluetooth,
+  searchBluetooth,
+  pairedBluetooth,
+  /** In the app: one of the devices that shell.searchBluetooth() has found. */
+  connectBluetooth: (device) => connectModule(shell.bluetoothPort(device), device.name),
   helperAccess,
   helperMayBeBlocked,
   aboutHelper,

@@ -19,6 +19,22 @@ export default {
     { en: 'Nothing arrives on this USB port. Tap the USB symbol at the top for help.',
       de: 'Auf diesem USB-Port kommt nichts an. Oben auf das USB-Symbol tippen, dort steht Hilfe.' },
 
+  'A flight controller with a Bluetooth module.': { de: 'Ein Flugcontroller mit Bluetooth-Modul.' },
+  'Looking for devices': { de: 'Sucht nach Geräten' },
+  'Connecting': { de: 'Verbindet' },
+  'paired': { de: 'gekoppelt' },
+  'Not in the list? Switch the board on. On a MicoAir743 a blue light shows that Bluetooth is on: if it is dark, hold BOOT for two seconds.':
+    { de: 'Nicht in der Liste? Das Board einschalten. Beim MicoAir743 zeigt ein blaues Licht, dass Bluetooth an ist: Ist es dunkel, BOOT zwei Sekunden halten.' },
+  'Only paired devices are listed. Pair the board in the Bluetooth settings of Android first, or let the app use the location: without it, older Androids do not search.':
+    { de: 'Hier stehen nur gekoppelte Geräte. Das Board zuerst in den Bluetooth-Einstellungen von Android koppeln oder der App den Standort erlauben: Ohne ihn suchen ältere Androids nicht.' },
+  'This device has no Bluetooth.': { de: 'Dieses Gerät hat kein Bluetooth.' },
+  'Bluetooth is switched off.': { de: 'Bluetooth ist ausgeschaltet.' },
+  'Android keeps Bluetooth from this app. Allow “Nearby devices” in the settings of the app.':
+    { de: 'Android lässt die App nicht an Bluetooth. In den Einstellungen der App „Geräte in der Nähe“ erlauben.' },
+  'Nothing arrives over Bluetooth. Click BLUETOOTH at the top for help.':
+    { en: 'Nothing arrives over Bluetooth. Tap the Bluetooth symbol at the top for help.',
+      de: 'Über Bluetooth kommt nichts an. Oben auf das Bluetooth-Symbol tippen, dort steht Hilfe.' },
+
   'Through a small helper program on this computer.':
     { en: 'In the Wi-Fi of the ELRS module, “ExpressLRS TX Backpack\u00a0…”.',
       de: 'Im WLAN des ELRS-Moduls, „ExpressLRS TX Backpack\u00a0…“.' },

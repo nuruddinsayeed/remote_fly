@@ -1,7 +1,7 @@
 {
   "name": "RemoteFly Mission Control",
   "short_name": "RemoteFly",
-  "description": "Set up an ArduPilot drone in the browser, over USB or the ELRS radio",
+  "description": "Set up an ArduPilot drone in the browser, over USB, Bluetooth or the ELRS radio",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

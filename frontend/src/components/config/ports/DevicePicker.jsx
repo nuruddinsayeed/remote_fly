@@ -16,9 +16,12 @@ import { trx } from '../../../i18n/rich'
 // anything is staged: a device stands for up to a dozen parameters, and the
 // person pressing the button should see which.
 export default function DevicePicker ({
-  form, n, on, mavOptions, onConnect, onRemove, onClose, onByHand,
+  form, n, on, mavOptions, bluetooth, onConnect, onRemove, onClose, onByHand,
 }) {
-  const [pick, setPick] = useState(() => (on?.id ? startChoice(form, n, on.id, on) : null))
+  const [pick, setPick] = useState(() => {
+    const id = on?.id || (!on && bluetooth ? 'bluetooth' : null)      // built in, and switched off
+    return id && startChoice(form, n, id, on)
+  })
   useEffect(() => {
     const key = (e) => { if (e.key === 'Escape') { onClose(); e.preventDefault() } }
     window.addEventListener('keydown', key)

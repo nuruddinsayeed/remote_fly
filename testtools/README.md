@@ -58,12 +58,16 @@ JavaScript, so it is held against the Python original wherever it can be:
                                          #     it takes from pymavlink and the
                                          #     backend (without --check: write them)
     python3 -I test_engine_frames.py     #     its MAVLink against pymavlink
-    python3 -I test_engine_same.py       # 72  the same questions to both, with a
+    python3 -I test_engine_same.py       # 74  the same questions to both, with a
                                          #     fake board each: same answers,
                                          #     same log lines
     node test_usb_port.mjs               # 20  the USB cable, against a pretend
                                          #     port: restarts, damaged bytes, two
                                          #     ports, another drone beside it
+    node test_bluetooth_port.mjs         # 49  Bluetooth, against pretend modules
+                                         #     (fake_bluetooth.mjs): their serial
+                                         #     ports, messages in pieces, out of
+                                         #     reach and back
     python3 -I test_radio_helper.py      # 60  the radio helper that people run on
                                          #     their computer (radio/), against
                                          #     pretend radios and pages
@@ -197,24 +201,24 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 180 connecting, the pages, a cable
-                                         #     that is pulled, two ports, the
-                                         #     line that shows the parameters
-                                         #     loading, a landing, the drone in
-                                         #     3D, what is below it and the
-                                         #     flight display, the floating
-                                         #     log, the radio, the website (a
-                                         #     minute)
+    bash browser/run_web.sh              # 229 connecting, the pages, a cable
+                                         #     that is pulled, two ports,
+                                         #     Bluetooth, the line that shows
+                                         #     the parameters loading, a
+                                         #     landing, the drone in 3D, what is
+                                         #     below it and the flight display,
+                                         #     the floating log, the radio, the
+                                         #     website (a minute)
     bash browser/run_web.sh cable        #     or one part of it
 
     RF_PLUGGED=1 node browser/web_server.mjs 8011     # and fake_fc.py, then
     node browser/config.js                            # any of them
 
-`browser/web_server.mjs` serves the built page with a pretend Web Serial
-(`web_serial.js`) in place of the browser's, and `fake_fc.py` at the other end
-of it. It needs the `ws` package beside playwright.
+`browser/web_server.mjs` serves the built page with a pretend Web Serial and
+Web Bluetooth (`web_serial.js`) in place of the browser's, and `fake_fc.py` at
+the other end of them. It needs the `ws` package beside playwright.
 
-Two parts start their own of everything, with what they share in `bench.js`:
+Three parts start their own of everything, with what they share in `bench.js`:
 
 - `web_radio.js` runs the real radio helper beside a page that this computer
   serves. There can be only one helper on a computer, so it is left out while
@@ -224,6 +228,9 @@ Two parts start their own of everything, with what they share in `bench.js`:
   languages, goes offline on the first visit, publishes new versions, half of one too, lets the network hang, moves
   to another address and puts the page into a frame. It needs `openssl` for the
   certificate.
+- `web_ble.js` leaves Web Bluetooth as Chromium has it, with its chooser and
+  its rules, and has Chromium pretend the modules. No device near the computer
+  is looked for.
 
 GitHub also runs `test_radio_helper.py` on Windows, Mac and Linux whenever the
 helper changes (`.github/workflows/radio.yml`).
@@ -231,12 +238,15 @@ helper changes (`.github/workflows/radio.yml`).
 The Android app shows the same pages. What it adds to them is tested in a
 simulated phone:
 
-    bash android/run.sh                  # 84  the radio, also in a Wi-Fi without
-                                         #     internet; a flight controller that
-                                         #     is plugged in, restarts and is
-                                         #     pulled out; saving and opening
-                                         #     files; the back button, the
-                                         #     keyboard, other sizes of screen
+    bash android/run.sh                  # 116 Bluetooth, with and without
+                                         #     pairing, out of reach, switched
+                                         #     off; the radio, also in a Wi-Fi
+                                         #     without internet; a flight
+                                         #     controller that is plugged in,
+                                         #     restarts and is pulled out;
+                                         #     saving and opening files; the
+                                         #     back button, the keyboard, other
+                                         #     sizes of screen (five minutes)
     bash android/run.sh usb              #     or one part of it
 
 `android/run.sh` says which phone it needs. The pretend radio is the address of
@@ -244,6 +254,8 @@ an ELRS backpack that leads to this computer (`host.sh`), and the pretend
 flight controller is a real USB device of the phone's own Linux (`board.sh`),
 so the app's USB code runs as it does with a cable. Beside ArduPilot's own USB
 ports it knows the usual adapter chips, but nothing here pretends to be one.
+A Bluetooth module is played by Google's Bumble (`bluetooth.py`), and the phone
+finds it, pairs with it and talks to it with its own Bluetooth.
 
 Two drives want a setup of their own rather than the shared one, so they are
 not in `run_all.sh`:

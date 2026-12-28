@@ -31,9 +31,11 @@ export default function FcLogList({
   const blocked = missionActive || !gate?.ok
   const why = missionActive ? tr('A mission is flying on this link.') : trb(gate?.why)
   const rate = transfer?.rate_bps || 0
-  // A USB cable is far quicker, unless it goes to a radio, which reports a
-  // signal strength. The version with Auto-Flight reckons with the radio.
-  const wire = __AUTOFLIGHT__ ? 0 : telemetry?.link?.transport === 'browser' && telemetry.link.rssi == null ? 200000 : 0
+  // A USB cable is far quicker, and Bluetooth still a few times, unless there
+  // is a radio at the other end, which reports a signal strength. The version
+  // with Auto-Flight reckons with the radio.
+  const wire = __AUTOFLIGHT__ || telemetry?.link?.rssi != null ? 0
+    : { browser: 200000, bluetooth: 5000 }[telemetry?.link?.transport] || 0
 
   return (
     <Panel title={tr('Logs on the flight controller')} icon="log"

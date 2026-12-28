@@ -4,7 +4,7 @@ import BoardArt, { Cable, Plug } from './BoardArt'
 import DeviceArt from './DeviceArt'
 import DevicePicker from './DevicePicker'
 import {
-  IS_MAV, baudRate, chosenFor, deviceById, deviceOn, mavChannel, notesFor,
+  IS_MAV, baudRate, chosenFor, deviceById, deviceOn, hasBluetooth, mavChannel, notesFor,
   planDevice, planRemove, portsOf, protocolName, protocolOf, remember, unfinished,
 } from './devices'
 import styles from './Ports.module.css'
@@ -110,7 +110,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
   const all = portsOf(form)
   const ports = all.slice(0, MAX_SHOWN)
   const L = useMemo(() => (W ? layout(W, ports) : null), [W, ports.join()])
-  const on = new Map(ports.map((n) => [n, deviceOn(form, n, mavOptions, chosen[n])]))
+  const on = new Map(ports.map((n) => [n, deviceOn(form, n, mavOptions, chosen[n], board)]))
 
   const choose = useCallback((n, choice) => setChosen(remember(board, n, choice)), [board])
 
@@ -152,7 +152,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
     // only said when it could be true: a sensor is nobody's way in, and over
     // USB the port in question is not the one in use
     const wayIn = IS_MAV(was.protocol) && !deviceById(was.id)?.sensor
-      && telemetry?.link?.transport === 'udp'
+      && ['udp', 'bluetooth'].includes(telemetry?.link?.transport)
     notify(tr('{name} taken off SERIAL{n}: protocol None, options 0. Write it with the bar at the bottom, then reboot.{v}{v2}', { name: was.name, n, v: rebootPart(plan), v2: wayIn ? tr(' If this dashboard reaches the drone through SERIAL{n}, the link is gone after that, and only USB gets you back in.', { n }) : '' }),
     wayIn || plan.later.length ? 'warn' : 'ok', wayIn || plan.later.length ? 16000 : 9000)
   }
@@ -189,7 +189,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
               {L.sockets.map((s) => (
                 <PortSpot key={s.n} s={s} h={L.cardH} device={on.get(s.n)} on={open === s.n}
                   mav={IS_MAV(protocolOf(form, s.n)) ? mavChannel(form, s.n) : null}
-                  removed={removed(s.n)}
+                  removed={removed(s.n)} bluetooth={hasBluetooth(board, s.n)}
                   onPick={() => setOpen(open === s.n ? null : s.n)} />
               ))}
             </svg>
@@ -233,7 +233,7 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
       {open != null && (
         <div ref={picker} className={styles.pickerWrap}>
           <DevicePicker key={open} form={form} n={open} on={on.get(open)}
-            mavOptions={mavOptions} onConnect={(c) => connect(open, c)}
+            mavOptions={mavOptions} bluetooth={hasBluetooth(board, open)} onConnect={(c) => connect(open, c)}
             onRemove={() => remove(open)} onClose={() => setOpen(null)}
             onByHand={() => { const n = open; setOpen(null); onByHand(n) }} />
         </div>
@@ -244,12 +244,13 @@ export default function PortsVisual ({ form, telemetry, mavOptions, notify, onBy
 
 // One port: the part of the picture you press. A port in use has its plug in;
 // an empty one has a wire that ends where a device would be.
-function PortSpot ({ s, h, device, on, mav, removed, onPick }) {
+function PortSpot ({ s, h, device, on, mav, removed, bluetooth, onPick }) {
   const { n, x, y, dir } = s
   const inside = x - dir * 34
   const end = cardEdge(s)
   const side = dir > 0 ? 'start' : 'end'
-  const what = device ? device.name : tr('nothing connected')
+  const empty = bluetooth ? tr('Bluetooth module, off') : tr('empty')
+  const what = device ? device.name : bluetooth ? empty : tr('nothing connected')
   return (
     <g className={`${styles.spot} ${on ? styles.spotOn : ''} ${device ? '' : styles.spotEmpty}`}
       role="button" tabIndex={0} aria-expanded={on}
@@ -268,7 +269,7 @@ function PortSpot ({ s, h, device, on, mav, removed, onPick }) {
             <Plug x={end + dir * 4} y={s.cardY} dir={-dir} open />
             <text x={end + dir * 26} y={s.cardY + 4} textAnchor={side}
               className={removed ? styles.emptyStaged : styles.emptyText}>
-              {removed ? tr('removed, not written yet') : tr('empty')}
+              {removed ? tr('removed, not written yet') : empty}
             </text>
           </g>
         </>

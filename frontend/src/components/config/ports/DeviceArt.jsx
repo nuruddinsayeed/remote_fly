@@ -137,6 +137,17 @@ const DRAW = {
       <circle cx="32" cy="32" r="2.6" fill={`url(#${id}-red)`} />
     </>
   ),
+  // a Bluetooth module: a narrow board with its antenna printed on one end
+  bluetooth: (id) => (
+    <>
+      <Board x={17} y={8} w={30} h={44} r={3} fill={`url(#${id}-blue)`} edge="#0b1a33" />
+      <path d="M22 20.5v-7h4v5.5h4v-5.5h4v5.5h4v-5.5h4v7" fill="none" stroke={GOLD} strokeWidth="1.5" strokeLinejoin="round" />
+      <Pads x={18.5} y={27} n={5} />
+      <Chip x={26} y={26.5} w={16} />
+      <circle cx="41" cy="47.6" r="1.7" fill="#7cc0ff" />
+      <path d="M26 47.6h9" stroke="#9fc0ea" strokeWidth="1" opacity="0.6" />
+    </>
+  ),
   // anything else: a plain board with a chip
   sensor: (id) => (
     <>
@@ -162,6 +173,7 @@ export default function DeviceArt ({ art = 'sensor', size = 56, className }) {
       <defs>
         {grad('pcb', PCB)}
         {grad('green', ['#23805a', '#0f4a33'])}
+        {grad('blue', ['#2f64ad', '#16386a'])}
         {grad('metal', ['#aab8c6', '#5c6b7a'])}
         {grad('dark', ['#3a4858', '#131a23'])}
         {grad('patch', ['#eadcc0', '#bfa981'])}

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Start RemoteFly Mission Control (macOS / Linux). There are two versions:
-#   ./start.sh                      Status, Configure, Params and Logs, over USB or
-#                                   the ELRS radio. Everything happens in the browser
-#                                   (Chrome or Edge), without a backend. The radio
-#                                   helper (radio/remotefly_radio.py) runs beside it.
+#   ./start.sh                      Status, Configure, Params and Logs, over USB,
+#                                   Bluetooth or the ELRS radio. Everything happens in
+#                                   the browser (Chrome or Edge), without a backend.
+#                                   The radio helper (radio/remotefly_radio.py) runs
+#                                   beside it.
 #   ./start.sh --with-auto-flight   Flight, Mission and Setup as well, with the
 #                                   Python backend: see start_autoflight.sh
 #   PORT=9000 ./start.sh            another port than 8080

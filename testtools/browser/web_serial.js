@@ -1,9 +1,14 @@
-// Web Serial as Chrome has it, except that the ports are those of
-// web_server.mjs, which puts this file in front of the page and of its worker.
+// Web Serial and Web Bluetooth as Chrome has them, except that the ports and
+// the Bluetooth module are those of web_server.mjs, which puts this file in
+// front of the page and of its worker, after ../fake_bluetooth.mjs.
 //
-//   window.__pick = 1        what the operator chooses in the browser's list
+//   window.__pick = 1        what the operator chooses in the browser's list:
+//                            the USB ports come first, then the paired module
 //   window.__pick = -1       the list is closed without choosing
 //   window.__busy = true     the page cannot open a port: another program has it
+//   window.__kind = 'hm10'   what kind of Bluetooth Low Energy module there is
+//   window.__off = true      Bluetooth is switched off
+//   window.__old = true      a browser that knows nothing of paired modules
 (() => {
   const inWorker = !('document' in self)
   const server = self.location.origin
@@ -14,19 +19,22 @@
   }
   const lost = (why) => new DOMException(why, 'NetworkError')
 
+  const SERIAL_PORT = '00001101-0000-1000-8000-00805f9b34fb'
   class Port {
     constructor (about) {
       this.about = about
       this.ws = this.readable = this.writable = null
     }
 
-    getInfo () { return { usbVendorId: this.about.vendor, usbProductId: this.about.product } }
+    getInfo () {
+      return this.about.module ? { bluetoothServiceClassId: SERIAL_PORT } : { usbVendorId: this.about.vendor, usbProductId: this.about.product }
+    }
 
     open () {
       if (this.ws) return Promise.reject(new DOMException('The port is already open.', 'InvalidStateError'))
       if (self.__busy) return Promise.reject(lost('Failed to open serial port.'))
       return new Promise((resolve, reject) => {
-        const ws = socket(`/test/usb/${this.about.id}`)
+        const ws = socket(this.about.module ? '/test/module' : `/test/usb/${this.about.id}`)
         let out = null
         ws.onopen = () => {
           this.ws = ws
@@ -52,6 +60,7 @@
     }
   }
 
+  const paired = new Port({ module: true })
   const known = new Map()              // a port is the same object every time
   const serial = {
     async getPorts () {
@@ -61,8 +70,10 @@
         return known.get(about.id)
       })
     },
-    async requestPort () {
-      const port = (await serial.getPorts())[self.__pick ?? 0]
+    async requestPort ({ filters, allowedBluetoothServiceClassIds: allowed } = {}) {
+      if (filters && self.__old) throw new TypeError('A filter must provide a property to filter by.')
+      if (filters && (filters[0].bluetoothServiceClassId !== 0x1101 || allowed[0] !== 0x1101)) throw new Error('this is not how to ask for paired modules')
+      const port = [...filters ? [] : await serial.getPorts(), paired][self.__pick ?? 0]
       if (!port) throw new DOMException('No port selected by the user.', 'NotFoundError')
       return port
     },
@@ -70,7 +81,33 @@
   const missing = inWorker && self.__relay
   Object.defineProperty(navigator, 'serial', { configurable: true, value: missing ? undefined : serial })
 
-  if (!inWorker) return
+  if (!inWorker) {
+    const bluetooth = {
+      getAvailability: async () => !self.__off,
+      async requestDevice ({ acceptAllDevices, optionalServices }) {
+        if (self.__off) throw new DOMException('Bluetooth adapter not available.', 'NotFoundError')
+        if (self.__pick === -1) throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError')
+        if (!acceptAllDevices || !optionalServices.every((s) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s))) throw new TypeError('this is not how to ask for a module')
+        // It is in reach for as long as the server takes the connection.
+        const it = new FakeModule({ kind: self.__kind ?? 'hm10', near: false, heard: (bytes) => ws.send(bytes) })
+        let ws = null, wanted = false
+        const reach = () => {
+          if (!wanted || ws) return
+          ws = socket('/test/module')
+          ws.onopen = () => it.comeBack()
+          ws.onmessage = ({ data }) => it.say(new Uint8Array(data))
+          ws.onclose = () => { ws = null; it.leave(); setTimeout(reach, 200) }
+        }
+        const { gatt } = it.device
+        const { connect, disconnect } = gatt
+        gatt.connect = () => { wanted = true; reach(); return connect.call(gatt) }
+        gatt.disconnect = () => { wanted = false; ws?.close(); disconnect.call(gatt) }
+        return it.device
+      },
+    }
+    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: bluetooth })
+    return
+  }
   // The server can call the drone code in here as the page does, which is how
   // it answers the backend's addresses. Its calls are numbered with text.
   const post = self.postMessage.bind(self)

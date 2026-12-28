@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Android app, for phones and tablets. It shows the same pages as
-# ./start.sh and gives them the USB cable and the radio.
+# ./start.sh and gives them the USB cable, Bluetooth and the radio.
 #   ./build_android.sh              makes mobile/RemoteFly-<version>.apk
 #   ./build_android.sh --install    and puts it on the phone on the USB cable
 # It needs Node 24, Java 21 and the Android SDK, or newer ones: see README.md.

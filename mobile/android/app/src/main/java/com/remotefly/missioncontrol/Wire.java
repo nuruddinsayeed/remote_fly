@@ -1,6 +1,6 @@
 package com.remotefly.missioncontrol;
 
-/** A connection to the drone: the USB cable or the radio. */
+/** A connection to the drone: the USB cable, a Bluetooth module or the radio. */
 interface Wire {
     /** Returns at once. What cannot be sent is lost, as it would be on the air. */
     void write(byte[] data);

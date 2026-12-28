@@ -4,6 +4,25 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.4.2] - 2026-12-28
+
+Added
+
+- **Bluetooth**, on the website and in the Android app, for every flight
+  controller with a Bluetooth module: built in, like on the MicoAir743 v2, or
+  on a serial port, like an HC-05 or an HM-10. Both kinds of Bluetooth work.
+  A module that was out of reach, or whose board restarts, is connected again
+  by itself. How to set it up:
+  <https://github.com/nuruddinsayeed/remote_fly#bluetooth>.
+- **Configure → Ports** knows Bluetooth modules, in both versions: choosing one
+  sets the port to MAVLink 2 and 115200 baud, and a built-in module whose port
+  is off is shown as such.
+
+Fixed
+
+- Without Auto-Flight: switching from a working connection to a USB port on
+  which nothing arrives did not bring up the help for that.
+
 ## [1.4.1] - 2026-12-28
 
 Added

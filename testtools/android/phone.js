@@ -1,5 +1,5 @@
 // The simulated phone for app.js: the app in it, Android around the app, and
-// the pretend drones at its two ends, the radio and the USB cable.
+// the pretend drones at its three ends: the radio, the USB cable and Bluetooth.
 const { execFileSync, spawn } = require('child_process')
 const { createSocket } = require('dgram')
 const { existsSync, readFileSync, writeFileSync } = require('fs')
@@ -12,6 +12,7 @@ const APP = 'com.remotefly.missioncontrol'
 const OUT = process.env.OUT || '.'
 const SDK = [process.env.ANDROID_HOME, `${homedir()}/Library/Android/sdk`, `${homedir()}/Android/Sdk`].find((d) => d && existsSync(`${d}/platform-tools`))
 const PYTHON = process.env.PYTHON || 'python3'
+const BUMBLE = process.env.BUMBLE || 'python3'
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 const until = async (fn, secs = 10) => {
@@ -117,6 +118,17 @@ async function attach () {
       if (n !== undefined) await p.getByRole('combobox', { name: 'Port' }).selectOption(String(n))
       await p.getByRole('button', { name: /^(Connect|Verbinden)$/ }).click()
     },
+    /** The app's list of Bluetooth devices, which goes on growing. */
+    bluetooth: async () => {
+      await v.connect()
+      if (!await v.panel().getByRole('button', { name: /^(Back|Zurück)$/ }).count()) await v.panel().getByRole('button', { name: /^Bluetooth/ }).click()
+      return v.panel().getByRole('listitem')
+    },
+    /** Choose a device in it. Whether it was there. */
+    module: async (name) => {
+      const it = (await v.bluetooth()).filter({ hasText: name }).getByRole('button')
+      return await it.waitFor({ timeout: 25000 }).then(() => true, () => false) && (await it.click(), true)
+    },
     disconnect: async () => (await v.connect()).getByRole('button', { name: /^(Disconnect|Trennen)/ }).click(),
     /** Connected to a drone, and by what: 'ELRS module at …' or 'USB cable (…)'. */
     via: async () => {
@@ -174,6 +186,37 @@ async function board (...args) {
   const p = flightController(14656, args)
   return { stop () { p.kill(); line?.destroy(); server.close(); fc.close() } }
 }
+const bluetoothIs = (on) => until(() => sh('settings get global bluetooth_on').trim() === (on ? '1' : '0'), 10)
+/** Forget every device that was paired. */
+async function unpair () {
+  sh('svc bluetooth disable'); await bluetoothIs(false); await wait(1000)
+  sh('rm -f /data/misc/bluedroid/bt_config*')
+  sh('svc bluetooth enable'); await bluetoothIs(true)
+}
+/** A flight controller with a Bluetooth module (bluetooth.py says what it can be). */
+let last = 0
+async function bluetoothModule (about, ...args) {
+  const n = ++last, udp = 14660 + n
+  about = { address: `DA:4C:10:DE:17:${String(n).padStart(2, '0')}`, udp, ...about }
+  const fc = flightController(udp, args)
+  let p
+  const it = {
+    said: '',
+    /** In reach, until it leaves. */
+    async come (more) {
+      it.said = ''
+      p = spawn(BUMBLE, ['-I', join(__dirname, 'bluetooth.py'), JSON.stringify({ ...about, ...more })])
+      for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { it.said += d })
+      if (!await until(() => /^ready$/m.test(it.said), 15)) throw new Error(`no Bluetooth module: ${it.said}`)
+    },
+    leave: () => new Promise((resolve) => { p.on('exit', resolve).kill('SIGKILL') }),
+    async stop () { fc.kill(); await it.leave() },
+  }
+  process.on('exit', () => p?.kill('SIGKILL'))
+  await it.come()
+  return it
+}
+
 const NAME = 'MicoAir743v2'
 const inPhone = (script, ...args) => sh(`sh /data/local/tmp/${script}.sh ${args.join(' ')}`)
 const plug = ({ ports = 2, name = NAME, speaks = true, product = '0x5740' } = {}) => inPhone('board', 'plug', ports, name, speaks ? 14700 : 0, product)
@@ -193,4 +236,4 @@ async function prepare (usb) {
   if (!await until(awake, 90)) throw new Error('no USB host in this phone')
 }
 
-module.exports = { API, APP, NAME, adb, answer, attach, board, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unplug, until, visit, wait }
+module.exports = { API, APP, NAME, adb, answer, attach, bluetoothIs, bluetoothModule, board, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unpair, unplug, until, visit, wait }

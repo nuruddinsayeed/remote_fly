@@ -1,11 +1,13 @@
 // The app around this page (mobile/), on a phone or a tablet. It shows the
 // same pages as the website and does for them what a page cannot do in there:
-// use the USB cable and the radio, save a file. In a browser there is no such
-// app, and `shell` is null.
+// use the USB cable, Bluetooth and the radio, save a file. In a browser there
+// is no such app, and `shell` is null.
 //
 // The app's half is mobile/android/app/src/main/java/com/remotefly/
 // missioncontrol/DronePlugin.java, reached through Capacitor, which puts itself
 // into the page before anything else runs.
+import { SERVICES } from '../engine/bluetoothPort'
+
 const cap = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor : null
 
 const app = (name, args = {}) => cap.nativePromise('Drone', name, args)
@@ -29,16 +31,13 @@ function heard ({ id, data, radio, end }) {
   else if (end) { wires.delete(id); wire?.onEnd() }
 }
 
-async function open (what, args, listener) {
+/** Opens one. `opened` is a promise with what the app has to say about it, and
+    `close` also stops an attempt that is still going on. */
+function open (what, args, listener) {
   const id = ++last
   wires.set(id, listener)
-  try {
-    await app(what, { id, ...args })
-  } catch (e) {
-    wires.delete(id)
-    throw e
-  }
   return {
+    opened: app(what, { id, ...args }).catch((e) => { wires.delete(id); throw e }),
     write: (bytes) => app('write', { id, data: toText(bytes) }),
     close: () => { wires.delete(id); return app('close', { id }) },
   }
@@ -54,15 +53,19 @@ class Port {
 
   getInfo () { return { usbVendorId: this.at.vendor, usbProductId: this.at.product } }
 
-  async open ({ baudRate }) {
+  async open ({ baudRate }) { await this._open('openUsb', { device: this.at.device, port: this.at.port, baud: baudRate }) }
+
+  async _open (what, args) {
     let into                     // what arrives goes in here, until somebody closes it
     const readable = new ReadableStream({ start: (c) => { into = c }, cancel: () => { into = null } })
-    this.wire = await open('openUsb', { device: this.at.device, port: this.at.port, baud: baudRate }, {
+    const wire = this.wire = open(what, args, {
       onBytes: (bytes) => into?.enqueue(bytes),
       onEnd: () => { this.readable = null; into?.close() },
     })
+    const said = await wire.opened
     this.readable = readable
-    this.writable = new WritableStream({ write: this.wire.write })
+    this.writable = new WritableStream({ write: wire.write })
+    return said
   }
 
   async close () {
@@ -71,6 +74,21 @@ class Port {
     await wire?.close()
   }
 }
+
+/** A Bluetooth module: `at` is { address, name, paired, likely, classic, low },
+    where the last two say which kinds of Bluetooth it was seen with. */
+class Module extends Port {
+  getInfo () { return {} }
+
+  /** With one kind, or with either. What has worked once is used from then on. */
+  async open () {
+    const { address, classic, low } = this.at
+    const { low: used } = await this._open('openBluetooth', { address, classic, low, services: SERVICES })
+    Object.assign(this.at, { classic: !used, low: used })
+  }
+}
+
+let found = null                 // is told about the Bluetooth devices
 
 let known = new Map()            // the same port is the same object, for as long as it stays plugged in
 async function ports () {
@@ -117,9 +135,24 @@ export const shell = cap && {
     if (port) listener(port)
   }),
 
+  /** Look for Bluetooth devices, and tell the listener about each one, again
+      if there is more to say about it. Resolves once the search has begun, to
+      { nearby }: false if only the paired ones can be shown. An error has a
+      `code`: 'NONE' in this phone, 'OFF', or 'DENIED' by the operator. */
+  searchBluetooth: (listener) => {
+    found = listener
+    return app('searchBluetooth', { services: SERVICES })
+  },
+  stopSearch: () => { found = null; return app('stopSearch') },
+  bluetoothPort: (at) => new Module({ ...at }),
+
   /** The radio: listen on this UDP port. Gives { write, close }. An error has a
       `code`: 'TAKEN' by another app, or 'DENIED' by the operator. */
-  openRadio: (port, listener) => open('openRadio', { port }, listener),
+  openRadio: async (port, listener) => {
+    const wire = open('openRadio', { port }, listener)
+    await wire.opened
+    return wire
+  },
   wifiSettings: () => app('wifiSettings'),
 
   saveFile,
@@ -134,4 +167,5 @@ export const shell = cap && {
 if (shell) {
   app('start')
   on('wire', heard)
+  on('bluetooth', (device) => found?.(device))
 }

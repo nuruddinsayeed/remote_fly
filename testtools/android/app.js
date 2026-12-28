@@ -1,12 +1,13 @@
 // The Android app (../../mobile), in a simulated phone: what it does that the
 // website cannot. The pages themselves are tested in ../browser.
 //
-//   node app.js radio|usb|files|phone     one part; run.sh says what is needed
+//   node app.js radio|usb|bluetooth|modules|files|phone     one part; run.sh says what
+//                                                           is needed
 const { createSocket } = require('dgram')
 const { mkdtempSync, writeFileSync } = require('fs')
 const { tmpdir } = require('os')
 const { join } = require('path')
-const { API, APP, NAME, adb, answer, attach, board, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unplug, until, visit, wait } = require('./phone')
+const { API, APP, NAME, adb, answer, attach, bluetoothIs, bluetoothModule, board, inFront, inPhone, install, isLight, key, openApp, pixel, plug, prepare, press, radio, screen, sh, shot, stopApp, unpair, unplug, until, visit, wait } = require('./phone')
 
 const PART = process.argv[2]
 const fail = []
@@ -143,6 +144,105 @@ const PARTS = {
     ok(/Allow RemoteFly to access OnePort/.test(await answer(/^OK$/)), 'Android asks for a board it did not open the app for')
     ok(await v.up(), 'then it is connected', await v.bar())
     unplug(); b.stop()
+  },
+
+  async bluetooth () {
+    const { KINDS } = await import('../fake_bluetooth.mjs')
+    const keys = join(mkdtempSync(join(tmpdir(), 'rf-')), 'keys.json')
+    const AUDIO = 0x240404
+    await unpair()
+    sh(`pm clear ${APP}`)                                    // Android has not asked yet
+    const all = await Promise.all([
+      bluetoothModule({ name: NAME, classic: true, keys }, '--drop', '0', '--reboot-s', '3'),
+      bluetoothModule({ name: 'HMSoft', low: KINDS.hm10 }, '--drop', '0', '--params', '60', '--board', 'HmBoard'),
+      bluetoothModule({ name: 'Loudspeaker', classic: true, serial: false, kind: AUDIO }),
+      bluetoothModule({ name: 'Thermometer', low: KINDS.loudspeaker, hidden: true })])
+    const [mico, hm] = all
+    v = await visit()
+    await v.bluetooth()
+    let asked = await answer(/^Don.t allow$/)
+    ok(/find, connect to.*nearby devices/.test(asked), 'Android asks whether the app may use Bluetooth', asked)
+    ok(await v.says(/Android keeps Bluetooth from this app/), 'without permission the way out is shown', await v.panel().innerText())
+    await v.panel().getByRole('button', { name: 'Back' }).click()
+    await v.bluetooth()
+    await answer(/^Allow$/)
+    const list = async () => (await (await v.bluetooth()).allInnerTexts()).map((x) => x.trim())
+    ok(await until(async () => (await list()).length === 4, 25), 'the devices nearby are listed, of both kinds', String(await list()))
+    ok(/HMSoft/.test((await list()).slice(0, 2)) && (await list()).slice(0, 2).join().includes(NAME), 'boards first', String(await list()))
+    shot('98-app-bluetooth')
+
+    await v.module(NAME)
+    asked = await answer(/^Pair$/, { secs: 8 })
+    ok(asked?.includes(NAME), 'Android asks whether the two are to be paired', asked)
+    ok(await v.up() && await v.via() === `Connected: Bluetooth ${NAME}.`, 'then it is connected: the older kind', await v.via())
+    ok(await v.tableLoaded() && /421 parameters/.test(await v.main()), 'the parameters are loaded')
+    await mico.leave()
+    ok(await v.toast('Bluetooth has lost the board', 14), 'out of reach, that is said', await v.bar())
+    await mico.come()
+    ok(await v.up(20), 'back in reach it is connected by itself', await v.bar())
+    await v.button(/REBOOT/).click(); await v.button(/REBOOT|CONFIRM/).click()
+    ok(await v.down() && await v.toast('The flight controller is back up', 14), 'it stays connected while the board restarts', await v.bar())
+
+    await v.module('HMSoft')
+    ok(await until(async () => /HMSoft/.test(await v.via()), 12) && await v.up(), 'the newer kind is connected, without pairing', await v.via())
+    ok(await v.tableLoaded() && await until(async () => /\b61 parameters/.test(await v.main()), 6), 'and its parameters loaded', (await v.main()).slice(0, 300))      // one is the board's own
+    await hm.leave()
+    ok(await v.toast('Bluetooth has lost the board', 14), 'it is missed')
+    await hm.come()
+    ok(await v.up(25), 'and found again', await v.bar())
+    ok((await until(async () => (await list()).some((x) => new RegExp(`${NAME}\\s+paired`).test(x)), 10)), 'the paired one is marked', String(await list()))
+
+    await v.module('Thermometer')
+    ok(await v.says(/it has no serial port that RemoteFly knows/, 20), 'something that is no module is refused', await v.panel().innerText())
+    ok(await v.down(), 'and nothing pretends to be connected', await v.bar())
+    await v.module('Loudspeaker')
+    ok(await v.says(/it does not answer/, 40), 'also of the older kind', await v.panel().innerText())
+    await Promise.all(all.map((m) => m.stop()))
+  },
+
+  // modules that make it harder, and Bluetooth that is switched off
+  async modules () {
+    const { KINDS } = await import('../fake_bluetooth.mjs')
+    await unpair()
+    sh(`pm clear ${APP}`)
+    for (const what of ['SCAN', 'CONNECT']) sh(`pm grant ${APP} android.permission.BLUETOOTH_${what}`)
+    const [hc, both, deaf] = await Promise.all([
+      bluetoothModule({ name: 'HC-05', classic: true, pin: '1234' }, '--drop', '0', '--params', '60'),
+      bluetoothModule({ name: 'BlueBerryH743', low: KINDS.nordic, hidden: true }, '--drop', '0', '--params', '60'),
+      bluetoothModule({ name: 'JDY-23', low: KINDS.hm19 }, '--drop', '0', '--params', '60')])
+    v = await visit()
+    await v.module('HC-05')
+    ok(await until(() => screen().some((x) => /PIN|HC-05/.test(x.text)), 8), 'an old module has a number, which Android asks for')
+    sh('input text 1234'); await press(/^(OK|Pair)$/)
+    ok(await v.up(12), 'then it is connected', await v.bar())
+    await v.disconnect()
+    ok(await v.down(), 'it is disconnected')
+    await v.module('BlueBerryH743')
+    ok(await v.up(12) && await v.tableLoaded(), 'a module that does not say which kind it is')
+
+    ok(await until(async () => (await (await v.bluetooth()).filter({ hasText: 'JDY-23' }).count()) > 0, 20), 'a module')
+    await deaf.leave()
+    await v.module('JDY-23')
+    const t = Date.now()
+    ok(await v.says(/it does not answer/, 25), `that does not answer any more is given up (${((Date.now() - t) / 1000).toFixed(0)} s)`, await v.panel().innerText())
+    await deaf.come()
+    await v.module('JDY-23')
+    ok(await v.up(20), 'and can be tried again', await v.bar())
+
+    sh('svc bluetooth disable')
+    ok(await v.toast('Bluetooth has lost the board', 14), 'without Bluetooth the board is gone')
+    sh('svc bluetooth enable'); await bluetoothIs(true)
+    ok(await v.up(30), 'and comes back with it', await v.bar())
+    await v.disconnect(); await v.down()
+    sh('svc bluetooth disable'); await bluetoothIs(false)
+    await v.bluetooth()
+    ok(/Bluetooth/.test(await answer(/^Deny$/)), 'Android offers to switch it on')
+    ok(await v.says(/Bluetooth is switched off/), 'if nobody wants that, it is said', await v.panel().innerText())
+    await v.panel().getByRole('button', { name: 'Back' }).click()
+    await v.bluetooth()
+    await answer(/^Allow$/)
+    ok(await v.module('HC-05') && await v.up(20), 'otherwise it goes on', await v.bar())
+    await Promise.all([hc, both, deaf].map((m) => m.stop()))
   },
 
   async files () {

@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.4.1-2D89CC)
+![version](https://img.shields.io/badge/version-1.4.2-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 [![Android app](https://img.shields.io/badge/Android_app-download-2D89CC)](https://github.com/nuruddinsayeed/remote_fly/releases/latest)
 
@@ -23,7 +23,7 @@ watch the flight with live FPV video, telemetry and logs.
 
 | | Start it with | What it has | What it needs |
 |---|---|---|---|
-| **Set up a drone** | [the website](https://nuruddinsayeed.github.io/remote_fly/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
+| **Set up a drone** | [the website](https://nuruddinsayeed.github.io/remote_fly/), or `./start.sh` | Status, Configure, Params and Logs, the arm switch and **Emergency Land**, over USB, Bluetooth or the ELRS radio. Everything happens in your browser. | Chrome or Edge on a computer; Python 3.8+ for the radio |
 | | [the Android app](#on-an-android-phone-or-tablet) | The same. | an Android phone or tablet, nothing else |
 | **With Auto-Flight** | `./start.sh --with-auto-flight` | All of that, and Flight, Mission and Setup. | also Python 3.10+, `drone_agent` and an LLM server |
 
@@ -49,8 +49,8 @@ have the radio.
 - **Parameters and logs.** Every parameter is loaded as soon as a drone
   connects: search, edit and back them up. Download dataflash logs and tune
   notch filters from them.
-- **Works over ELRS radio or a USB cable**, in dark or light theme, on a
-  desktop, tablet or phone.
+- **Works over ELRS radio, Bluetooth or a USB cable**, in dark or light theme,
+  on a desktop, tablet or phone.
 
 ## ArduPilot configuration
 
@@ -83,13 +83,17 @@ link, and press **Connect** (top right):
   flight controllers show two ports: if nothing arrives on one, choose the
   other. An external ELRS module on a USB cable works the same way, at
   460800 baud.
+- **Bluetooth:** for a flight controller with a [Bluetooth
+  module](#bluetooth). Press **Search**, or **Paired device** for one that you
+  have paired with the computer.
 - **Radio:** join the ELRS backpack's Wi-Fi ("ExpressLRS TX Backpack …",
   password "expresslrs") and choose **Radio**. In the ELRS Lua script, *Link
   Mode* has to be MAVLink and *Backpack → Telemetry* WiFi.
 
-A board that restarts, or a cable that is plugged in again, is connected again
-by itself. The parameter backups and the fetched logs are kept in your
-browser, for this address only: save what you want to keep as a file.
+A board that restarts, a cable that is plugged in again, or a module that comes
+back in reach is connected again by itself. The parameter backups and the
+fetched logs are kept in your browser, for this address only: save what you
+want to keep as a file.
 
 A web page cannot receive the radio's UDP data. A small program,
 [remotefly_radio.py](radio/remotefly_radio.py), passes it on. The page gives
@@ -108,10 +112,32 @@ cd remote_fly
 
 Then open <http://localhost:8080>.
 
+### Bluetooth
+
+Some flight controllers have a Bluetooth module on the board, the MicoAir743 v2
+for example. Any other one can have a small module on a serial port, like an
+HC-05 or an HM-10.
+
+1. **Set up its port, once, over USB:** *Configure → Ports*, click the port the
+   module is on (SERIAL8 on the MicoAir743 v2) and choose *Bluetooth module*.
+   That sets MAVLink 2 and 115200 baud. A new HC-05 or HC-06 has 9600 baud:
+   choose that instead. Then restart the board.
+2. **On a computer** there are two kinds. An older module (MicoAir743 v2,
+   HC-05, HC-06) has to be paired in the computer's Bluetooth settings first,
+   then it is under **Paired device**. On Windows, *Show all devices* lists it.
+   A newer one, with Bluetooth Low Energy (HM-10), is under **Search** and
+   needs no pairing. Chrome on Linux does not offer that search.
+3. **In the Android app** both kinds are in one list. If a module wants to be
+   paired, Android asks; the number is usually 1234.
+
+On a MicoAir743 a blue light shows that Bluetooth is on. If it is dark, hold
+BOOT for two seconds. Bluetooth reaches a few metres: use it to set up the
+drone, not to fly it.
+
 ### On an Android phone or tablet
 
-The same pages as an app, with the USB cable and the radio, and without the
-Python program. It needs Android 8 or later.
+The same pages as an app, with the USB cable, Bluetooth and the radio, and
+without the Python program. It needs Android 8 or later.
 
 **[Download the app](https://github.com/nuruddinsayeed/remote_fly/releases/latest)**
 on the phone and open the file. Chrome warns about every app that is not from
@@ -124,6 +150,9 @@ old one.
   board restarts. If nothing happens, switch on *OTG* in the phone's settings:
   OnePlus, Oppo, realme and some Xiaomi phones have such a switch, and it goes
   off again after 10 minutes.
+- **Bluetooth:** choose **Bluetooth**, then your board in the list. Android
+  asks once whether the app may find nearby devices, an Android before 12 for
+  the location instead. The board's port has to be [set up](#bluetooth) first.
 - **Radio:** join the ELRS backpack's Wi-Fi, stay in it when Android says that
   it has no internet, and choose **Radio**. Android 17 asks whether the app may
   use nearby devices: that is the radio.

@@ -9,7 +9,7 @@ export default {
   'backend off': { en: 'loading', de: 'lädt' },
   'Radio link': { en: 'Connection', de: 'Verbindung' },
   'Not connected.': { de: 'Nicht verbunden.' },
-  'Connect the drone by USB or radio': { de: 'Die Drohne über USB oder Funk verbinden' },
+  'Connect the drone by radio, Bluetooth or USB': { de: 'Die Drohne über Funk, Bluetooth oder USB verbinden' },
   'The flight controller, or an external ELRS module (460800 baud). Your browser asks which port.':
     { de: 'Der Flugcontroller oder ein externes ELRS-Modul (460800 Baud). Der Browser fragt nach dem Port.' },
   'The port is open ({device}), nothing has arrived yet.': { de: 'Der Port ist offen ({device}), noch nichts angekommen.' },
@@ -32,6 +32,38 @@ export default {
   'no answer from the port': { de: 'keine Antwort vom Port' },
   'On Linux your account also needs the right to use serial ports: run “sudo usermod -aG dialout $USER”, then log in again.':
     { de: 'Unter Linux braucht das Benutzerkonto außerdem das Recht auf serielle Ports: „sudo usermod -aG dialout $USER“ ausführen, dann neu anmelden.' },
+
+  // ── Bluetooth
+  'MicoAir743 v2, HC-05: pair it in the system settings first. Newer modules: search.':
+    { de: 'MicoAir743 v2, HC-05: zuerst in den Systemeinstellungen koppeln. Neuere Module: suchen.' },
+  'Paired device': { de: 'Gekoppeltes Gerät' },
+  'This browser has no Bluetooth for web pages. Use Chrome or Edge.':
+    { de: 'Dieser Browser hat kein Bluetooth für Webseiten. Chrome oder Edge verwenden.' },
+  'This browser cannot list paired devices. Use the newest Chrome or Edge.':
+    { de: 'Dieser Browser kann gekoppelte Geräte nicht auflisten. Das neueste Chrome oder Edge verwenden.' },
+  'Nothing was chosen. Was the board not in the list? Then pair it in the system settings first, and choose “Paired device”.':
+    { de: 'Nichts ausgewählt. War das Board nicht in der Liste? Dann zuerst in den Systemeinstellungen koppeln und „Gekoppeltes Gerät“ wählen.' },
+  'Nothing was chosen. Only paired devices are listed: pair the board in the system settings first.':
+    { de: 'Nichts ausgewählt. Hier stehen nur gekoppelte Geräte: das Board zuerst in den Systemeinstellungen koppeln.' },
+  'Bluetooth is switched off, or this device has none.': { de: 'Bluetooth ist ausgeschaltet, oder dieses Gerät hat keines.' },
+  'Could not connect: {message}. Is the board on, and no other phone or computer connected to it?':
+    { de: 'Verbinden nicht möglich: {message}. Ist das Board eingeschaltet und kein anderes Telefon und kein anderer Computer mit ihm verbunden?' },
+  'it does not answer': { de: 'es antwortet nicht' },
+  'it has no serial port that RemoteFly knows': { de: 'es hat keinen seriellen Port, den RemoteFly kennt' },
+  'Connected: {device}.': { de: 'Verbunden: {device}.' },
+  'Bluetooth is connected, nothing has arrived yet.': { de: 'Bluetooth ist verbunden, noch nichts angekommen.' },
+  'Bluetooth is connected, but the flight controller says nothing over it.':
+    { de: 'Bluetooth ist verbunden, aber der Flugcontroller sagt darüber nichts.' },
+  'Its port on the flight controller must be set to MAVLink 2 and 115200 baud: connect USB, then Configure → Ports → Bluetooth module.':
+    { de: 'Der Port des Moduls am Flugcontroller muss auf MAVLink2 und 115200 Baud stehen: USB verbinden, dann Konfigurieren → Ports → Bluetooth-Modul.' },
+  'On a MicoAir743 v2 this is SERIAL8.': { de: 'Beim MicoAir743 v2 ist das SERIAL8.' },
+  'Nothing arrives over Bluetooth. Click BLUETOOTH at the top for help.':
+    { de: 'Über Bluetooth kommt nichts an. Oben auf BLUETOOTH klicken, dort steht Hilfe.' },
+  'The flight controller is restarting.': { de: 'Der Flugcontroller startet neu.' },
+  'Bluetooth has lost the board. The connection comes back by itself.':
+    { de: 'Bluetooth hat das Board verloren. Die Verbindung kommt von selbst zurück.' },
+  'No heartbeat {s} s after the reboot. Is the board still on?':
+    { de: 'Kein Heartbeat {s} s nach dem Neustart. Ist das Board noch eingeschaltet?' },
 
   // ── the radio and its helper
   'Radio (ELRS over Wi-Fi)': { de: 'Funk (ELRS über WLAN)' },

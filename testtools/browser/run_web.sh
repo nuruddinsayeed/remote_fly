@@ -1,7 +1,7 @@
 #!/bin/bash
 # The version without a backend: build it, then run every part of web.js, each
-# with a page server and a pretend board of its own, web_radio.js and
-# web_site.js. About a minute.
+# with a page server and a pretend board of its own, web_radio.js, web_site.js
+# and web_ble.js. About a minute.
 #
 #   bash browser/run_web.sh              all parts, side by side
 #   bash browser/run_web.sh cable        just one
@@ -37,11 +37,13 @@ run 5 relay    "--reboot-s 2 --drop 0"   RF_BOOT_S=1.2 RF_RELAY=1
 run 6 layout   "--mode GUIDED_NOGPS"     RF_PLUGGED=1
 run 9 status   "--armed --alt 2 --pose=20,-10,90,3.2,-0.6 --battery=13.1,11 --gps=3,14,0.8 --ekf=0.12,1.6,0.55,0.21,0.03" RF_PLUGGED=1
 run 10 loading "--params 600 --drop 0 --burst 6"
-for name in radio site; do        # these two start their own of everything
+run 11 bluetooth "--reboot-s 3 --drop 0"
+run 12 search   "--drop 0"
+for name in radio site ble; do    # these start their own of everything
   if [ -n "$ONLY" ] && [ "$ONLY" != $name ]; then continue; fi
   (PYTHON=$PYTHON node web_$name.js > "$OUT/$name.txt" 2>&1; rc=$?
    echo "══════ $name: $(grep -c PASS "$OUT/$name.txt") passed"
-   grep -E "FAIL|left out" "$OUT/$name.txt"
+   grep -E "FAIL|left out|^Error" "$OUT/$name.txt"
    exit $rc) & pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p" || rc=1; done

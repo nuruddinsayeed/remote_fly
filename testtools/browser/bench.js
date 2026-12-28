@@ -66,7 +66,7 @@ class Visitor {
   bar () { return this.page.locator('header').first().innerText() }
   main () { return this.page.locator('main').innerText() }
   async shows (what) { return new RegExp(`RADIO\\s+${what}`).test(await this.bar()) }
-  connect () { return this.page.locator('button[title="Connect the drone by USB or radio"]') }
+  connect () { return this.page.locator('button[title="Connect the drone by radio, Bluetooth or USB"]') }
   pop () { return this.page.getByRole('dialog', { name: 'Connection' }) }
   says (text, secs = 3) { return until(async () => (await this.pop().innerText()).includes(text), secs) }
   button (name) { return this.page.getByRole('button', { name }).first() }

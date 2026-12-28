@@ -11,7 +11,8 @@
 //                         with { id, result } or { id, error }
 //   { hello }             answered with { hello }, what a new page needs
 //   { bytes, key }        what arrived on a port the page had to open itself
-//   { usb, key }          that a USB port went away ('gone') or came 'back'
+//   { state, key }        that a USB port, or a Bluetooth module, went away
+//                         ('gone') or came 'back'
 //   { radio, key }        the address the radio's messages come from
 //
 // and is sent every event as { event }. Events and hello are JSON text, as
@@ -50,18 +51,19 @@ class PagePort {
 let wire = null               // the port in use: a UsbPort, a PagePort or a RadioPort
 let link = null               // the hub's side of it
 
-/** The hub's side of a USB cable. `port` is set once it is known. */
-function usbLink (label, baud) {
+/** The hub's side of a USB cable ('browser') or of 'bluetooth'. `port` is set
+    once it is known. */
+function boardLink (kind, label, baud = null) {
   let rebootAt = -Infinity
   return {
-    kind: 'browser',
+    kind,
     baud,
     port: null,
     away: null,               // why the board is not there: 'reboot' | 'unplugged'
     send (bytes) { return !!this.port?.write(bytes) },
     ready () { return !!this.port?.isOpen },
     close () { this.port?.close() },
-    describe () { return { transport: 'browser', device: label, baud, drone_addr: null, away: this.away } },
+    describe () { return { transport: kind, device: label, baud, drone_addr: null, away: this.away } },
     expectReboot () { rebootAt = mono() },
     onState (state) {
       if (this !== link) return
@@ -73,7 +75,7 @@ function usbLink (label, baud) {
       }
       const reboot = mono() - rebootAt < REBOOT_S
       this.away = reboot ? 'reboot' : 'unplugged'
-      bus.logline('link', reboot ? 'the board is restarting: waiting for it on USB'
+      bus.logline('link', reboot ? `the board is restarting: waiting for it on ${label}`
         : `the board on ${label} went away: waiting for it to come back`, reboot ? 'info' : 'warn')
       hub.wireGone(reboot)
     },
@@ -114,7 +116,10 @@ function use (next, port, said) {
   next.port = port
   link = next
   wire = port
-  return { here: true, ...hub.use(next, said) }
+  const answer = hub.use(next, said)
+  // before the answer, or the page takes the drone it last heard of for one on this link
+  bus.publish('telemetry', hub.telemetry())
+  return { here: true, ...answer }
 }
 
 const LINKS = {
@@ -127,7 +132,7 @@ const LINKS = {
     if (!port || usbIds(port) !== ids) return { here: false }
     const onUsb = hub.link?.kind === 'browser'
     if (onUsb) await wire.close()       // it may be the same port
-    const next = usbLink(label, baud)
+    const next = boardLink('browser', label, baud)
     const usb = new UsbPort({ serial: navigator.serial, baud,
       onBytes: (bytes) => hub.feed(next, bytes), onState: (state) => next.onState(state) })
     try {
@@ -141,7 +146,12 @@ const LINKS = {
   /** The page has opened a port and passes on what it says. */
   relayUsb ({ key, baud, label }) {
     api.linkSwitchable()
-    return use(usbLink(label, baud), new PagePort(key), `connected over USB: ${label}`)
+    return use(boardLink('browser', label, baud), new PagePort(key), `connected over USB: ${label}`)
+  },
+  /** The same for a Bluetooth module, which only a page can open. */
+  relayBluetooth ({ key, label }) {
+    api.linkSwitchable()
+    return use(boardLink('bluetooth', label), new PagePort(key), `connected over ${label}`)
   },
   /** The radio, through the helper on this computer. The link in use so far is
       only given up once the helper has said yes. */
@@ -180,9 +190,9 @@ self.onmessage = ({ data }) => {
   else if (data.hello) postMessage({ hello: JSON.stringify({ type: 'hello', data: engine.hello() }) })
   else if (data.key === undefined || data.key !== wire?.key) return      // from a port that is no longer used
   else if (data.bytes) hub.feed(link, data.bytes)
-  else if (data.usb) {
-    wire.isOpen = data.usb === 'back'
-    link.onState(data.usb)
+  else if (data.state) {
+    wire.isOpen = data.state === 'back'
+    link.onState(data.state)
   } else if (data.radio) {
     wire.radio = data.radio
     link.onRadio(data.radio)

@@ -1452,6 +1452,7 @@ export default {
   'Stick control, the usual setup.': 'Knüppelsteuerung, der übliche Aufbau.',
   'Optical flow + rangefinder': 'Optischer Fluss + Entfernungssensor',
   'External VIO': 'Externe VIO',
+  'Bluetooth module': 'Bluetooth-Modul',
   'MAVLink device': 'MAVLink-Gerät',
   'MSP device': 'MSP-Gerät',
   'SERIAL{twin} is RCIN already, and the firmware accepts only one. Remove the device on SERIAL{twin}, or this receiver is ignored.':
@@ -1460,6 +1461,8 @@ export default {
     'Bei CRSF stellt die Firmware die Geschwindigkeit selbst ein, egal was die Baudrate sagt.',
   'The receiver and the transmitter have to be set to MAVLink as well, in the ExpressLRS Lua script.':
     'Empfänger und Sender müssen im ExpressLRS-Lua-Skript ebenfalls auf MAVLink gestellt sein.',
+  'The module needs the same baud rate. A new HC-05 or HC-06 has 9600, one that is built into the board 115200.':
+    'Das Modul braucht dieselbe Baudrate. Ein neues HC-05 oder HC-06 hat 9600, ein auf dem Board eingebautes 115200.',
   'VTX_ENABLE is 0, so the flight controller does not talk to the VTX.':
     'VTX_ENABLE ist 0, der Flugcontroller spricht also nicht mit dem VTX.',
   'The firmware always talks to Tramp at 9600, whatever the baud rate says.':
@@ -1503,6 +1506,7 @@ export default {
   'nothing connected': 'nichts angeschlossen',
   'removed, not written yet': 'entfernt, noch nicht geschrieben',
   'empty': 'leer',
+  'Bluetooth module, off': 'Bluetooth-Modul, aus',
 
   // ── camcal/CalVideo
   'The drone\'s camera': 'Die Kamera der Drohne',

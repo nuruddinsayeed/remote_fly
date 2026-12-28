@@ -7,7 +7,7 @@ import { tr } from '../../i18n'
 
 const CONFIRM_MS = 4000
 const BACK_BY_S = 30        // how long to wait for the board before giving up
-const ON_ITS_WAY_MS = 4000  // over the radio, what comes this early was sent before the restart
+const ON_ITS_WAY_MS = 4000  // without a cable, what comes this early was sent before the restart
 
 /**
  * RebootButton.jsx for the version without a backend. The reasons for it and
@@ -19,6 +19,7 @@ export default function RebootButton () {
   const { telemetry: t, notify } = useDrone()
   const connected = !!t?.connected
   const armed = !!t?.armed
+  const cable = t?.link?.transport === 'browser'
   const radio = t?.link?.transport === 'udp'
   const [confirm, setConfirm] = useState(false)
   const [phase, setPhase] = useState(null)   // null | 'going' | 'waiting'
@@ -35,16 +36,17 @@ export default function RebootButton () {
     const over = () => {
       setPhase(null)
       if (connected) notify(tr('The flight controller is back up. Its parameters are being loaded again.'), 'ok', 9000)
+      else if (cable) notify(tr('No heartbeat {s} s after the reboot. Check the USB cable, or choose the port again.', { s: BACK_BY_S }), 'error', 12000)
       else if (radio) notify(tr('No heartbeat {s} s after the reboot. Check power and the radio.', { s: BACK_BY_S }), 'error', 12000)
-      else notify(tr('No heartbeat {s} s after the reboot. Check the USB cable, or choose the port again.', { s: BACK_BY_S }), 'error', 12000)
+      else notify(tr('No heartbeat {s} s after the reboot. Is the board still on?', { s: BACK_BY_S }), 'error', 12000)
     }
     if (phase !== 'waiting') return undefined
     const back = connected && dropped.current
-    const left = since.current + (back ? (radio ? ON_ITS_WAY_MS : 0) : BACK_BY_S * 1000) - Date.now()
+    const left = since.current + (back ? (cable ? 0 : ON_ITS_WAY_MS) : BACK_BY_S * 1000) - Date.now()
     if (back && left <= 0) { over(); return undefined }
     const id = setTimeout(over, left)
     return () => clearTimeout(id)
-  }, [phase, connected, radio, notify])
+  }, [phase, connected, cable, radio, notify])
 
   const click = async () => {
     if (armed || phase) return

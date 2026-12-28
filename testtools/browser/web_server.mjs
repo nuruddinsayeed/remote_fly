@@ -1,5 +1,5 @@
-// The version without a backend (frontend/dist-web) with a pretend USB port,
-// so that it can be driven without a board:
+// The version without a backend (frontend/dist-web) with a pretend USB port and
+// a pretend Bluetooth module, so that it can be driven without a board:
 //
 //   npm --prefix ../../frontend run build:web
 //   node web_server.mjs [port]                           8011 unless given
@@ -15,6 +15,9 @@
 //   RF_RELAY=1    there is no Web Serial in workers: the page opens the port
 //
 //   POST /test/unplug, /test/plug      the cable
+//   POST /test/leave, /test/return     the Bluetooth module, which stays on
+//                                      when the board restarts
+//   POST /test/mute, /test/unmute      its port on the board is not set up
 //
 // The backend's REST addresses are answered by the drone code in the open page.
 // Needs the `ws` package, where the drives find playwright.
@@ -52,11 +55,14 @@ const unplug = () => {
   were.forEach((p) => p.open.forEach((ws) => ws.close()))
 }
 
+const module = { near: true, mute: false, user: null }       // it takes one at a time
+
 const board = createSocket('udp4')
 let peer = null
 board.on('message', (data, from) => {
   peer = from
   ports.find((p) => p.speaks)?.open.forEach((ws) => ws.send(data))
+  if (!module.mute) module.user?.send(data)
 })
 board.bind(UDP, '127.0.0.1')
 
@@ -66,6 +72,20 @@ function toBoard (data) {
   if (!sent.push(new Uint8Array(data)).some((m) => m.name === 'COMMAND_LONG' && m.f.command === REBOOT)) return
   setTimeout(unplug, 100)
   setTimeout(plug, 100 + BOOT_MS)
+}
+
+/** One of the board's ports. Each puts the messages together again by itself,
+    whatever pieces they come in. The app sends MAVLink 1. */
+function wire () {
+  let rest = Buffer.alloc(0)
+  return (data) => {
+    rest = Buffer.concat([rest, data])
+    while (rest.length > 1 && rest.length >= rest[1] + 8) {
+      if (rest[0] !== 0xfe) console.log('a message arrived in pieces that do not fit')
+      toBoard(rest.subarray(0, rest[1] + 8))
+      rest = rest.subarray(rest[1] + 8)
+    }
+  }
 }
 
 // ───────────── the drone code in the page's worker
@@ -99,7 +119,10 @@ function onWorker (ws) {
 
 // ───────────── the page
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
-const serial = () => `self.__relay = ${process.env.RF_RELAY === '1'};\n${readFileSync(join(here, 'web_serial.js'), 'utf8')};\n`
+const code = (name) => readFileSync(join(here, name), 'utf8').replace(/^export /gm, '')
+const serial = () => `self.__relay = ${process.env.RF_RELAY === '1'};
+{ ${code('../fake_bluetooth.mjs')}; ${code('web_serial.js')}; }
+`
 const rest = serveApi(api)
 
 const server = createServer((req, res) => {
@@ -112,6 +135,9 @@ const server = createServer((req, res) => {
   if (pathname === '/test/ports') return send(JSON.stringify(ports.map(({ id, vendor, product }) => ({ id, vendor, product }))))
   if (pathname === '/test/unplug') { unplug(); return send('{}') }
   if (pathname === '/test/plug') { plug(); return send('{}') }
+  if (pathname === '/test/leave') { module.near = false; module.user?.close(); return send('{}') }
+  if (pathname === '/test/return') { module.near = true; return send('{}') }
+  if (/^\/test\/(un)?mute$/.test(pathname)) { module.mute = pathname === '/test/mute'; return send('{}') }
   if (pathname === '/test/serial.js') return send(serial(), TYPES['.js'])
   const file = join(DIST, normalize(pathname === '/' ? '/index.html' : pathname))
   if (!file.startsWith(DIST) || !existsSync(file)) { res.writeHead(404).end(); return undefined }
@@ -123,14 +149,25 @@ const server = createServer((req, res) => {
 
 const sockets = new WebSocketServer({ noServer: true })
 server.on('upgrade', (req, socket, head) => {
+  if (req.url === '/test/module') {
+    if (!module.near || module.user) { socket.destroy(); return }
+    sockets.handleUpgrade(req, socket, head, (ws) => {
+      const port = wire()
+      module.user = ws
+      ws.on('close', () => { module.user = null })
+      ws.on('message', (data) => { if (!module.mute) port(data) })
+    })
+    return
+  }
   const id = /^\/test\/usb\/(\d+)$/.exec(req.url)?.[1]
   const port = ports.find((p) => p.id === Number(id))
   if (id && (!port || (port.open.size && !PLUGGED))) { socket.destroy(); return }     // gone, or in use
   sockets.handleUpgrade(req, socket, head, (ws) => {
     if (!id) { onWorker(ws); return }
+    const input = wire()
     port.open.add(ws)
     ws.on('close', () => port.open.delete(ws))
-    ws.on('message', (data) => { if (port.speaks) toBoard(data) })
+    ws.on('message', (data) => { if (port.speaks) input(data) })
   })
 })
 

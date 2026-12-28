@@ -29,15 +29,15 @@ export function usbIds (port) {
   return vendor === undefined ? null : `${hex(vendor)}:${hex(product ?? 0)}`
 }
 
-const within = (promise, seconds) => Promise.race([promise, sleep(seconds).then(() => {
-  throw new Error('no answer from the port')
-})])
+export const within = (promise, seconds, why = 'no answer from the port') => Promise.race([
+  promise, sleep(seconds).then(() => { throw new Error(why) })])
 
 export class UsbPort {
   /** onBytes(bytes) for whatever arrives; onState('gone') when the board went
       away by itself, onState('back') once it speaks again. */
-  constructor ({ serial, baud, onBytes, onState = () => {} }) {
-    Object.assign(this, { serial, baud, onBytes, onState })
+  constructor ({ serial, baud, onBytes, onState = () => {}, openS = OPEN_S, lookS = LOOK_S }) {
+    Object.assign(this, { serial, baud, onBytes, onState, openS, lookS })
+    this.opening = null          // the port that is being opened
     this.port = null
     this.writer = null
     this.reader = null
@@ -63,16 +63,21 @@ export class UsbPort {
   /** Let go of the port for good. */
   close () {
     this.closed = true
+    this.opening?.close().catch(() => {})         // stops the attempt, where that is possible
     return this._shut()
   }
 
   async _open (port) {
     const opening = port.open({ baudRate: this.baud, bufferSize: BUFFER })
+    this.opening = port
     try {
-      await within(opening, OPEN_S)
+      await within(opening, this.openS)
     } catch (e) {
+      port.close().catch(() => {})
       opening.then(() => port.close()).catch(() => {})      // should it open after all
       throw e
+    } finally {
+      this.opening = null
     }
     if (this.closed) {                            // closed while it was opening
       await within(port.close(), CLOSE_S).catch(() => {})
@@ -170,7 +175,7 @@ export class UsbPort {
         await this._shut()
         break                                     // look again: there may be more by now
       }
-      await sleep(LOOK_S)
+      await sleep(this.lookS)
     }
     return null
   }

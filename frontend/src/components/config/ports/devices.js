@@ -143,9 +143,14 @@ export const DEVICES = [
     protocols: [[18, 19], [1, 115], [2, 115], [32, 115]] },
   { id: 'gps', name: 'GPS', art: 'gps', protocols: [[5, 57]] },
   { id: 'vio', name: 'External VIO', art: 'vio', protocols: [[2, 921]] },
+  { id: 'bluetooth', name: 'Bluetooth module', art: 'bluetooth', protocols: [[2, 115]] },
 ]
 const BY_ID = new Map(DEVICES.map((d) => [d.id, d]))
 export const deviceById = (id) => BY_ID.get(id) || null
+
+// Some boards have a Bluetooth module on them, wired to one of the ports.
+const BLUETOOTH_ON = { MicoAir743v2: 8, 'MicoAir743-Lite': 8, BlueBerryH743: 1 }
+export const hasBluetooth = (board, n) => BLUETOOTH_ON[board] === n
 
 const speaks = (d, protocol) => (d.modes
   ? d.modes.some((m) => m.protocol === protocol)
@@ -201,7 +206,7 @@ function mavDevice (form, n, mavOptions) {
  * long as the port still says the same thing, because a person knows what they
  * plugged in and the parameters often do not.
  */
-export function deviceOn (form, n, mavOptions, chosen) {
+export function deviceOn (form, n, mavOptions, chosen, board) {
   const protocol = protocolOf(form, n)
   if (protocol === -1) return null
   const baud = baudOf(form, n)
@@ -218,6 +223,7 @@ export function deviceOn (form, n, mavOptions, chosen) {
       || chosen.baud === form.onDrone(`SERIAL${n}_BAUD`))) return as(chosen.id)
 
   if (IS_MAV(protocol)) {
+    if (hasBluetooth(board, n)) return as('bluetooth')
     const id = mavDevice(form, n, mavOptions)
     return id ? as(id, false) : { ...other(tr('MAVLink device')), sure: false }
   }
@@ -363,6 +369,9 @@ export function notesFor (form, n, { id, protocol }) {
   }
   if (id === 'elrs' && protocol === 2) {
     note(tr('The receiver and the transmitter have to be set to MAVLink as well, in the ExpressLRS Lua script.'))
+  }
+  if (id === 'bluetooth') {
+    note(tr('The module needs the same baud rate. A new HC-05 or HC-06 has 9600, one that is built into the board 115200.'))
   }
   if (id === 'tramp') {
     if (form.has('VTX_ENABLE') && form.value('VTX_ENABLE', 0) !== 1) {

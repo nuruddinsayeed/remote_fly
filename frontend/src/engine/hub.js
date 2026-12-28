@@ -53,6 +53,8 @@ const STREAMS = [['ATTITUDE', 4], ['VFR_HUD', 4], ['GLOBAL_POSITION_INT', 2],
 // tab's drone to move with the real one.
 const WIRE_ATTITUDE_HZ = 50
 const WIRE_FAST_BAUD = 115200            // below this a "wire" is usually a telemetry radio
+// Bluetooth is in between, and some modules are slow. The backend has none.
+const BLUETOOTH_ATTITUDE_HZ = 10
 
 const SENSOR_MSGS = ['RAW_IMU', 'SCALED_IMU2', 'SCALED_IMU3']
 const SENSOR_INSTANCE = { RAW_IMU: 0, SCALED_IMU2: 1, SCALED_IMU3: 2 }
@@ -548,12 +550,14 @@ export class Hub {
   }
 
   /** The rates to ask for on the link in use: attitude comes much faster over
-      a wire. A radio plugged into USB looks like a wire but is as narrow as
+      a wire, and a little faster over Bluetooth. A radio plugged into USB looks like a wire but is as narrow as
       any radio; it gives itself away by its baud rate or by RADIO_STATUS. */
   streams () {
-    const wire = this.link && this.link.kind !== 'udp'
-    if (!wire || this.t.link.rssi !== null || this.link.baud < WIRE_FAST_BAUD) return STREAMS
-    return STREAMS.map(([name, hz]) => [name, name === 'ATTITUDE' ? WIRE_ATTITUDE_HZ : hz])
+    const { kind = 'udp', baud } = this.link ?? {}
+    const fast = kind === 'bluetooth' ? BLUETOOTH_ATTITUDE_HZ
+      : kind === 'udp' || baud < WIRE_FAST_BAUD ? null : WIRE_ATTITUDE_HZ
+    if (!fast || this.t.link.rssi !== null) return STREAMS
+    return STREAMS.map(([name, hz]) => [name, name === 'ATTITUDE' ? fast : hz])
   }
 
   /** Work out why the flight controller is saying nothing: when the link has
