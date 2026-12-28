@@ -1,9 +1,10 @@
 #!/bin/bash
 # The version without a backend: build it, then run every part of web.js, each
 # with a page server and a pretend board of its own, web_radio.js, web_site.js
-# and web_ble.js. About a minute.
+# and web_ble.js. In two groups, because more than a dozen browsers at once are
+# too slow for the time limits. About two minutes.
 #
-#   bash browser/run_web.sh              all parts, side by side
+#   bash browser/run_web.sh              all parts
 #   bash browser/run_web.sh cable        just one
 #
 # PYTHON and OUT say which Python has pymavlink and where screenshots go.
@@ -39,6 +40,8 @@ run 9 status   "--armed --alt 2 --pose=20,-10,90,3.2,-0.6 --battery=13.1,11 --gp
 run 10 loading "--params 600 --drop 0 --burst 6"
 run 11 bluetooth "--reboot-s 3 --drop 0"
 run 12 search   "--drop 0"
+all () { for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=(); }
+all
 for name in radio site ble; do    # these start their own of everything
   if [ -n "$ONLY" ] && [ "$ONLY" != $name ]; then continue; fi
   (PYTHON=$PYTHON node web_$name.js > "$OUT/$name.txt" 2>&1; rc=$?
@@ -46,6 +49,6 @@ for name in radio site ble; do    # these start their own of everything
    grep -E "FAIL|left out|^Error" "$OUT/$name.txt"
    exit $rc) & pids+=($!)
 done
-for p in "${pids[@]}"; do wait "$p" || rc=1; done
+all
 echo "screenshots and logs: $OUT"
 exit $rc

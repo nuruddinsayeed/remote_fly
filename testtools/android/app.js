@@ -366,6 +366,14 @@ const PARTS = {
     openApp()
     ok(await page.evaluate(() => window.__same) && await v.up(3), 'and the app is as it was when it is opened again', await v.bar())
 
+    await v.tab('Status')
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await wait(400); shot('92-app-legal')
+    await v.touch(page.getByRole('link', { name: 'Impressum' }))
+    const asked = () => sh('dumpsys activity activities').match(/dat=https:\/\/remotefly\.de\S*/)?.[0]
+    ok(await until(() => !inFront() && asked(), 6), 'the Impressum opens in the phone\'s browser', `${inFront()} ${asked()}`)
+    openApp()
+    ok(await page.evaluate(() => window.__same) && await v.up(3), 'and the drone is still there after it', await v.bar())
+
     // the same page in other sizes: nothing is cut off, nothing scrolls sideways, nothing starts again
     const pages = async (what) => {
       const wrong = []

@@ -110,7 +110,7 @@ async function visit (context, url, { expected = /$^/, before } = {}) {
     if (m.type() === 'error' && !expected.test(`${m.text()} ${m.location().url}`)) errs.push(`${m.text()} ${m.location().url}`)
   })
   await page.goto(url, { waitUntil: 'load' })
-  await page.locator('header').first().waitFor()
+  await page.locator('header').first().waitFor({ timeout: 30000 })     // a dozen browsers that start at once need 7 s
   return new Visitor(page)
 }
 

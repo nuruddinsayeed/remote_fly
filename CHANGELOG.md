@@ -4,6 +4,20 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.4.5] - 2026-12-28
+
+Added
+
+- The website and the Android app link to an Impressum (site notice) and a
+  privacy page, at the end of every page. The links are hidden while the drone
+  is armed. A copy at another address does not show them, and neither does
+  `./start.sh`.
+
+Fixed
+
+- Status tab: after a quick scroll, the floating log line could stay and cover
+  the end of the page although the log itself was in sight.
+
 ## [1.4.4] - 2026-12-28
 
 Changed

@@ -202,7 +202,7 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 231 connecting, the pages, a cable
+    bash browser/run_web.sh              # 237 connecting, the pages, a cable
                                          #     that is pulled, two ports,
                                          #     Bluetooth, the line that shows
                                          #     the parameters loading, a
@@ -240,7 +240,7 @@ helper changes (`.github/workflows/radio.yml`).
 The Android app shows the same pages. What it adds to them is tested in a
 simulated phone:
 
-    bash android/run.sh                  # 117 Bluetooth, with and without
+    bash android/run.sh                  # 119 Bluetooth, with and without
                                          #     pairing, out of reach, switched
                                          #     off; the radio, also in a Wi-Fi
                                          #     without internet; a flight

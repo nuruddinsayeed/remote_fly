@@ -9,7 +9,8 @@ import { tr } from '../../i18n'
 function useInView (ref) {
   const [inView, setInView] = useState(true)
   useEffect(() => {
-    const watch = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: '0px 0px -180px' })
+    // a busy page hears of several changes at once, the oldest first
+    const watch = new IntersectionObserver((all) => setInView(all.at(-1).isIntersecting), { rootMargin: '0px 0px -180px' })
     watch.observe(ref.current)
     return () => watch.disconnect()
   }, [ref])

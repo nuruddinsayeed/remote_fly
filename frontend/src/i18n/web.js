@@ -4,6 +4,9 @@
 // where that text talks about the backend, a mission or the slow radio; without
 // `en` the text exists only in this version, and `de` is its translation.
 export default {
+  // ── below every page; the other link is called Impressum in both languages
+  'Privacy': { de: 'Datenschutz' },
+
   // ── the connection
   'BACKEND OFF': { en: 'LOADING', de: 'LÄDT' },
   'backend off': { en: 'loading', de: 'lädt' },
