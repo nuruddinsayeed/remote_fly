@@ -240,6 +240,13 @@ const PARTS = {
     ok(!await picker.count() && await at() === 'config', 'Back closes that as well', await at())
     await back(); const one = await at(); await back(); const two = await at()
     ok(one === 'params' && two === 'status', 'then it goes to the pages before', `${one} ${two}`)
+    const log = page.locator('button[title="Show the log"]')
+    ok(await until(() => log.count(), 4), 'the newest line of the log floats above the tabs')
+    await log.click(); await wait(500)
+    const whole = await page.locator('main section', { has: page.locator('button[aria-label="Close"]') }).boundingBox()
+    ok(!await log.count() && whole?.height > 300 && whole.y > 60, 'a tap opens the whole log', JSON.stringify(whole)); shot('92-app-log')
+    await back()
+    ok(await log.count() === 1 && inFront(), 'and Back closes it')
 
     for (const click of [1, 2]) { void click; await page.locator('header button[aria-pressed]').click(); await wait(250) }
     ok(await until(async () => /(^|\W)ARMED/.test(await v.bar()), 5), 'the drone is armed', await v.bar())

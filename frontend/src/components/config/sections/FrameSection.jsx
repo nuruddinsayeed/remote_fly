@@ -25,7 +25,7 @@ export default function FrameSection({ form }) {
 
   return (
     <>
-      <Panel title={tr('Frame class')} icon="drone"
+      <Panel title={tr('Frame class')} icon="frame"
         actions={<span className={`${styles.pname} mono`}>FRAME_CLASS = {form.value('FRAME_CLASS', 0)}</span>}>
         <p className={styles.sectionHint}>
           {tr('How many motors the aircraft has and how they are arranged. Changing it rebuilds the whole mixer, so it needs a reboot before the aircraft will fly on it.')}

@@ -36,6 +36,7 @@ export const MESSAGES = {
   RANGEFINDER: { id: 173, crc: 83, size: 8, fields: 'distance:f32@0 voltage:f32@4' },
   MAG_CAL_PROGRESS: { id: 191, crc: 92, size: 27, fields: 'compass_id:u8@12 cal_mask:u8@13 cal_status:u8@14 attempt:u8@15 completion_pct:u8@16 completion_mask:u8[10]@17 direction_x:f32@0 direction_y:f32@4 direction_z:f32@8' },
   MAG_CAL_REPORT: { id: 192, crc: 36, size: 44, fields: 'compass_id:u8@40 cal_mask:u8@41 cal_status:u8@42 autosaved:u8@43 fitness:f32@0 ofs_x:f32@4 ofs_y:f32@8 ofs_z:f32@12 diag_x:f32@16 diag_y:f32@20 diag_z:f32@24 offdiag_x:f32@28 offdiag_y:f32@32 offdiag_z:f32@36' },
+  EKF_STATUS_REPORT: { id: 193, crc: 71, size: 22, fields: 'flags:u16@20 velocity_variance:f32@0 pos_horiz_variance:f32@4 pos_vert_variance:f32@8 compass_variance:f32@12 terrain_alt_variance:f32@16' },
   STATUSTEXT: { id: 253, crc: 83, size: 51, fields: 'severity:u8@0 text:char[50]@1' },
 }
 

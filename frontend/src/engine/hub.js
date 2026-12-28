@@ -48,7 +48,7 @@ const ID = (name) => MESSAGES[name].id
 // what is asked for (Hz); kept low because the ELRS link is narrow
 const STREAMS = [['ATTITUDE', 4], ['VFR_HUD', 4], ['GLOBAL_POSITION_INT', 2],
   ['LOCAL_POSITION_NED', 2], ['DISTANCE_SENSOR', 4], ['SYS_STATUS', 1],
-  ['BATTERY_STATUS', 1], ['GPS_RAW_INT', 1]]
+  ['BATTERY_STATUS', 1], ['GPS_RAW_INT', 1], ['EKF_STATUS_REPORT', 1]]
 // A wire is not narrow, so attitude comes fast enough over it for the Status
 // tab's drone to move with the real one.
 const WIRE_ATTITUDE_HZ = 50
@@ -113,6 +113,9 @@ const blank = () => ({
   altitude: { relative_m: null, rangefinder_m: null, source: null },
   speed: { ground_mps: null, vertical_mps: null },
   gps: { fix_type: null, fix_label: null, satellites: null, lat: null, lon: null, hdop: null },
+  // how far each measurement is from what the EKF expects: 0 is a perfect
+  // match, and from 1 on it is not believed
+  ekf: { flags: null, velocity: null, position: null, height: null, compass: null, terrain: null },
   heading_deg: null,
   attitude: { roll_deg: null, pitch_deg: null, yaw_deg: null },
   local: { x: null, y: null, z: null },
@@ -363,6 +366,11 @@ export class Hub {
       T.gps.fix_label = GPS_FIX[f.fix_type] ?? '?'
       T.gps.satellites = f.satellites_visible === 255 ? null : f.satellites_visible
       T.gps.hdop = f.eph === 65535 ? null : f.eph / 100
+    } else if (name === 'EKF_STATUS_REPORT') {
+      this.seen.ekf = now
+      const off = (v) => (Number.isFinite(v) ? v : 1)      // an EKF that has come apart sends NaN: as bad as it gets
+      T.ekf = { flags: f.flags, velocity: off(f.velocity_variance), position: off(f.pos_horiz_variance),
+        height: off(f.pos_vert_variance), compass: off(f.compass_variance), terrain: off(f.terrain_alt_variance) }
     } else if (name === 'RADIO_STATUS') {
       if (T.link.rssi === null) this.lastStreamReq = 0     // a radio after all: see streams()
       T.link.rssi = f.rssi
@@ -473,7 +481,7 @@ export class Hub {
     }
     Object.assign(T.link, this.link ? this.link.describe() : { transport: null, drone_addr: null })
     // seconds since each group last arrived (null: never)
-    T.ages = Object.fromEntries(['battery', 'gps', 'attitude', 'range', 'local', 'hud', 'sys'].map((k) =>
+    T.ages = Object.fromEntries(['battery', 'gps', 'ekf', 'attitude', 'range', 'local', 'hud', 'sys'].map((k) =>
       [k, k in this.seen ? r1(now - this.seen[k]) : null]))
     const e = this.eland
     // the FC left LAND (radio mode switch, or a cancel): forget it. The grace

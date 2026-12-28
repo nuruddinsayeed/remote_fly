@@ -23,4 +23,6 @@
 }
 @keyframes in { from { transform: translateY(8px); opacity: 0; } }
 
+/* above the newest log line, while that floats there (mission/FloatingLog.jsx) */
+body:has([data-floating-log]) .stack { bottom: calc(var(--bottombar-h) + 60px); }
 @media (max-width: 760px) { .stack { left: 12px; right: 12px; max-width: none; } }

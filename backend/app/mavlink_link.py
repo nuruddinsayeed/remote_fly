@@ -72,7 +72,7 @@ STREAMS = {ml.MAVLINK_MSG_ID_HEARTBEAT: 0, ml.MAVLINK_MSG_ID_ATTITUDE: 4,
            ml.MAVLINK_MSG_ID_VFR_HUD: 4, ml.MAVLINK_MSG_ID_GLOBAL_POSITION_INT: 2,
            ml.MAVLINK_MSG_ID_LOCAL_POSITION_NED: 2, ml.MAVLINK_MSG_ID_DISTANCE_SENSOR: 4,
            ml.MAVLINK_MSG_ID_SYS_STATUS: 1, ml.MAVLINK_MSG_ID_BATTERY_STATUS: 1,
-           ml.MAVLINK_MSG_ID_GPS_RAW_INT: 1}
+           ml.MAVLINK_MSG_ID_GPS_RAW_INT: 1, ml.MAVLINK_MSG_ID_EKF_STATUS_REPORT: 1}
 
 # A wire is not narrow, so attitude comes fast enough over it for the Status
 # tab's drone to move with the real one: 50 messages of 40 bytes are 2 kB/s,
@@ -467,6 +467,10 @@ def _blank() -> Dict[str, Any]:
         "speed": {"ground_mps": None, "vertical_mps": None},
         "gps": {"fix_type": None, "fix_label": None, "satellites": None,
                 "lat": None, "lon": None, "hdop": None},
+        # how far each measurement is from what the EKF expects: 0 is a perfect
+        # match, and from 1 on it is not believed
+        "ekf": {"flags": None, "velocity": None, "position": None, "height": None,
+                "compass": None, "terrain": None},
         "heading_deg": None,
         "attitude": {"roll_deg": None, "pitch_deg": None, "yaw_deg": None},
         "local": {"x": None, "y": None, "z": None},
@@ -884,6 +888,14 @@ class MavlinkHub:
                 T["gps"].update(fix_type=m.fix_type, fix_label=GPS_FIX.get(m.fix_type, "?"),
                                 satellites=None if m.satellites_visible == 255 else m.satellites_visible,
                                 hdop=None if m.eph == 65535 else m.eph / 100)
+            elif t == "EKF_STATUS_REPORT":
+                self._seen["ekf"] = now
+                off = {"velocity": m.velocity_variance, "position": m.pos_horiz_variance,
+                       "height": m.pos_vert_variance, "compass": m.compass_variance,
+                       "terrain": m.terrain_alt_variance}
+                # an EKF that has come apart sends NaN: as bad as it gets, and no JSON
+                T["ekf"] = {"flags": m.flags,
+                            **{k: v if math.isfinite(v) else 1.0 for k, v in off.items()}}
             elif t == "RADIO_STATUS":
                 if T["link"]["rssi"] is None:
                     self._last_stream_req = 0.0     # a radio after all: see _streams()
@@ -1021,7 +1033,7 @@ class MavlinkHub:
                                  else {"transport": None, "drone_addr": None})
                 # seconds since each group last arrived (None: never)
                 T["ages"] = {k: round(now - self._seen[k], 1) if k in self._seen else None
-                             for k in ("battery", "gps", "attitude", "range", "local", "hud", "sys")}
+                             for k in ("battery", "gps", "ekf", "attitude", "range", "local", "hud", "sys")}
             if SIM:
                 T["state_known"] = True
             e = self._eland
@@ -1799,6 +1811,12 @@ class MavlinkHub:
                                  "yaw_deg": s["yaw"]}
                 T["gps"] = {"fix_type": 1, "fix_label": "no fix", "satellites": 4,
                             "lat": None, "lon": None, "hdop": None}
+                # indoors the EKF goes by the flow sensor and the rangefinder:
+                # attitude, speed, height, and a position relative to the start
+                T["ekf"] = {"flags": 0x6F, "velocity": round(0.12 + 0.04 * math.sin(tt * 0.9), 2),
+                            "position": round(0.08 + 0.03 * math.sin(tt * 0.7), 2),
+                            "height": round(0.05 + 0.02 * math.sin(tt * 1.1), 2),
+                            "compass": round(0.21 + 0.05 * math.sin(tt * 0.5), 2), "terrain": 0.03}
                 # what the simulated board would report in SYS_STATUS: the
                 # MicoAir743v2's own sensors, a flow sensor and a rangefinder,
                 # no external vision. Indoors, so no 3D fix, so GPS unhealthy.

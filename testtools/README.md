@@ -197,12 +197,14 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 171 connecting, the pages, a cable
+    bash browser/run_web.sh              # 180 connecting, the pages, a cable
                                          #     that is pulled, two ports, the
                                          #     line that shows the parameters
                                          #     loading, a landing, the drone in
-                                         #     3D and the flight display, the
-                                         #     radio, the website (a minute)
+                                         #     3D, what is below it and the
+                                         #     flight display, the floating
+                                         #     log, the radio, the website (a
+                                         #     minute)
     bash browser/run_web.sh cable        #     or one part of it
 
     RF_PLUGGED=1 node browser/web_server.mjs 8011     # and fake_fc.py, then
@@ -229,7 +231,7 @@ helper changes (`.github/workflows/radio.yml`).
 The Android app shows the same pages. What it adds to them is tested in a
 simulated phone:
 
-    bash android/run.sh                  # 81  the radio, also in a Wi-Fi without
+    bash android/run.sh                  # 84  the radio, also in a Wi-Fi without
                                          #     internet; a flight controller that
                                          #     is plugged in, restarts and is
                                          #     pulled out; saving and opening

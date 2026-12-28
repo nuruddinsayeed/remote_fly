@@ -13,6 +13,12 @@ table.
 --pose=R,P,Y,V,C  sit or fly like this all the time: roll, pitch and yaw in
              degrees, ground speed and climb in m/s (default: nearly level,
              turning slowly)
+--battery=V,PCT  the battery's voltage and what is left in it (default: 15.8,72)
+--gps=FIX,SATS,HDOP  also report a GPS, e.g. 3,14,0.8 for a 3D fix
+--ekf=V,P,H,C,T[,FLAGS]  what the EKF reports about velocity, position, height,
+             compass and terrain, 0 is good and 1 is bad (default:
+             0.12,0.08,0.05,0.21,0.03 and flags 0x6F, a drone that goes by its
+             flow sensor)
 Arming obeys MAV_CMD_COMPONENT_ARM_DISARM like ArduCopter: not in LAND/RTL,
 no disarm while flying, auto-disarm after 10 s armed on the ground.
 
@@ -51,6 +57,9 @@ ap.add_argument("--no-loiter", action="store_true")
 ap.add_argument("--prearm-fail", default="")
 ap.add_argument("--booting", type=float, default=0.0)
 ap.add_argument("--pose", default="")
+ap.add_argument("--battery", default="15.8,72")
+ap.add_argument("--gps", default="")
+ap.add_argument("--ekf", default="0.12,0.08,0.05,0.21,0.03")
 ap.add_argument("--params", type=int, default=420)
 ap.add_argument("--drop", type=int, default=7)
 ap.add_argument("--drop-fill", action="store_true")
@@ -76,6 +85,9 @@ ap.add_argument("--reboot-s", type=float, default=4.0)
 ap.add_argument("--serial", default="")
 a = ap.parse_args()
 pose = [float(v) for v in a.pose.split(",")] if a.pose else None
+volts, left = [float(v) for v in a.battery.split(",")]
+gps = [float(v) for v in a.gps.split(",")] if a.gps else None
+*ekf, ekf_flags = [float(v) for v in a.ekf.split(",")[:5]] + [int((a.ekf.split(",") + ["0x6F"])[5], 0)]
 
 ml = mavutil.mavlink
 NUM = {v: k for k, v in mavutil.mode_mapping_acm.items()}
@@ -409,7 +421,11 @@ while time.time() - t0 < a.seconds:
         send(mav.vfr_hud_encode(0, speed, int(yaw) % 360, 40 if armed else 0, alt, climb))
         send(mav.distance_sensor_encode(up_ms, 2, 700, max(2, int(alt * 100)), 10, 1,
                                         ml.MAV_SENSOR_ROTATION_PITCH_270, 0))
-        send(mav.sys_status_encode(0, 0, 0, 500, 15800, 950, 72, 0, 0, 0, 0, 0, 0))
+        send(mav.sys_status_encode(0, 0, 0, 500, int(volts * 1000), 950, int(left), 0, 0, 0, 0, 0, 0))
+        send(mav.ekf_status_report_encode(ekf_flags, *ekf))
+        if gps:
+            send(mav.gps_raw_int_encode(int((now - boot) * 1e6), int(gps[0]), 0, 0, 0, int(gps[2] * 100), 0, 0, 0,
+                                        int(gps[1])))
     if sensor_every and now >= sensor_next:
         sensor_next = now + sensor_every
         send_sensors(t, armed)

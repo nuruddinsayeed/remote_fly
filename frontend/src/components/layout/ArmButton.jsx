@@ -54,7 +54,7 @@ export default function ArmButton() {
 
   return (
     <button type="button" onClick={click} disabled={!known || locked || busy}
-      className={`${styles.btn} ${tone}`} aria-pressed={armed} title={title}>
+      className={`${styles.btn} ${tone}`} aria-pressed={armed} aria-busy={busy} title={title}>
       <span className={styles.icon}><Icon name="power" size={17} strokeWidth={2.4} /></span>
       <span className={styles.text}>
         <strong>{label}</strong>

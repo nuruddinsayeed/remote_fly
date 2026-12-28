@@ -1,5 +1,5 @@
 import { useDrone } from '../../context/DroneContext'
-import Icon from '../common/Icon'
+import Logo from '../common/Logo'
 import StatusPill from '../common/StatusPill'
 import ArmButton from './ArmButton'
 import ConnectButton from './ConnectButton'
@@ -28,7 +28,7 @@ export default function TopBar ({ tab, onTab }) {
   return (
     <header className={bar.bar}>
       <div className={bar.brand} title={`RemoteFly Mission Control v${__APP_VERSION__}`}>
-        <span className={bar.logo}><Icon name="drone" size={20} strokeWidth={2} /></span>
+        <Logo />
         <div className={bar.brandText}>
           <strong>RemoteFly</strong>
           <span>Mission Control</span>

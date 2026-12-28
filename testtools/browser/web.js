@@ -299,12 +299,24 @@ const PARTS = {
     ok(d.blue.x > d.red.x + 0.15, 'facing east, its nose points to the right', JSON.stringify(d))
     await page.screenshot({ path: `${OUT}/75-web-status.png` })
 
+    // the row below it, for an empty battery, a good GPS, and an EKF that no longer believes the position
+    const row = page.locator('main [class*="_glance_"]')
+    const says = await row.locator('[title]').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label') || e.title).join(' | '))
+    ok(says === 'Mode: GUIDED | Battery: 11% | GPS: 3D fix | EKF: Unhealthy, Velocity 0.12, Position 1.60, Altitude 0.55, Compass 0.21, Terrain 0.03',
+      'below it: the mode, the battery, the GPS and the EKF', says)
+    ok(await row.innerText().then((x) => x.replace(/\s+/g, ' ')) === 'GUIDED 13.1 V 14 EKF VEL POS HGT MAG TER', 'in very few words', await row.innerText())
+    const bars = await row.locator('[role="img"] i > i').evaluateAll((all) => all.map((e) => `${parseFloat(e.style.width)} ${getComputedStyle(e).backgroundColor}`))
+    const [good, bad, poor] = bars.map((x) => x.slice(x.indexOf(' ') + 1))
+    ok(bars.join() === `12 ${good},100 ${bad},55 ${poor},21 ${good},3 ${good}` && new Set([good, bad, poor]).size === 3, 'the worse a measurement, the longer its bar, in three colours', bars.join())
+
     await button(/^Reset front$/).click()
     ok(await until(async () => /front 90°/.test(await main()), 2), 'the front is where the nose points')
     await page.waitForTimeout(1200)
-    d = await seen(page, DRONE)
-    ok(Math.abs(d.blue.x - d.red.x) < 0.08 && d.blue.y < d.red.y - 0.05, 'and now it points away from the viewer', JSON.stringify(d))
-    ok(d.blue.tilt > 0.1, 'with its right side down', JSON.stringify(d.blue))
+    const some = []                                       // the middle of a colour swings with the spinning props
+    for (let i = 0; i < 12; i++) { some.push(d = await seen(page, DRONE)); await page.waitForTimeout(80) }
+    const [x, y, tilt] = [(p) => p.blue.x - p.red.x, (p) => p.blue.y - p.red.y, (p) => p.blue.tilt].map((of) => some.reduce((sum, p) => sum + of(p), 0) / some.length)
+    ok(Math.abs(x) < 0.08 && y < -0.05, 'and now it points away from the viewer', `${x} ${y}`)
+    ok(tilt > 0.1, 'with its right side down', tilt)
 
     await page.evaluate((selector) => {
       const lose = document.querySelector(selector).getContext('webgl2').getExtension('WEBGL_lose_context')
@@ -329,13 +341,34 @@ const PARTS = {
       await page.setViewportSize({ width: w, height: tall })
       await page.waitForTimeout(250)
       const bad = await page.evaluate((selectors) => {
-        const boxes = selectors.map((x) => document.querySelector(x).getBoundingClientRect())
-        const apart = boxes[0].right <= boxes[1].left + 1 || boxes[0].bottom <= boxes[1].top + 17
-        return document.documentElement.scrollWidth > window.innerWidth || !apart || boxes.some((b) => b.width < 230 || b.height < 230)
-      }, [DRONE, DISPLAY])
+        const [drone, display, row] = selectors.map((x) => document.querySelector(x).getBoundingClientRect())
+        const apart = drone.right <= display.left + 1 || row.bottom <= display.top
+        const whole = [...document.querySelectorAll(`${selectors[2]} *`)].every((e) => { const b = e.getBoundingClientRect(); return b.left >= row.left && b.right <= row.right && b.bottom <= row.bottom })
+        return document.documentElement.scrollWidth > window.innerWidth || !apart || drone.bottom > row.top || !whole || row.height > 75
+          || [drone, display].some((b) => b.width < 230 || b.height < 230)
+      }, [DRONE, DISPLAY, 'main [class*="_glance_"]'])
       if (bad) cut.push(w)
     }
-    ok(!cut.length, 'both have their room, from a phone to a big monitor', cut.join(' '))
+    ok(!cut.length, 'all three have their room, from a phone to a big monitor', cut.join(' '))
+
+    // the log: at the end of the page in a small window, so its newest line floats at the bottom
+    const newest = page.locator('button[title="Show the log"]'), whole = page.locator('main section', { has: page.locator('button[aria-label="Close"]') })
+    ok(!await newest.count(), 'the log is on the page of a big monitor')
+    await page.setViewportSize({ width: 360, height: 740 })
+    ok(await until(() => newest.count(), 3), 'on a phone, where it is further down, its newest line floats')
+    await page.waitForTimeout(300)                        // it slides in
+    const line = await page.evaluate(() => {
+      const float = document.querySelector('[data-floating-log]'), box = float.getBoundingClientRect(), tabs = [...document.querySelectorAll('nav')].pop().getBoundingClientRect()
+      return { same: float.innerText.trim() === [...document.querySelectorAll('main [class*="_list_"] [class*="_text_"]')].pop().innerText.trim(), gap: tabs.top - box.bottom, left: box.left, right: innerWidth - box.right }
+    })
+    ok(line.same && line.gap > 0 && line.left >= 0 && line.right >= 0, 'just above the tabs', JSON.stringify(line))
+    await newest.click()
+    ok(await whole.count() === 1 && await whole.locator('[class*="_line_"]').count() > 3 && !await newest.count(), 'a tap opens the whole log')
+    await page.screenshot({ path: `${OUT}/77-web-status-log.png` })
+    await page.keyboard.press('Escape')
+    ok(await until(async () => !await whole.count() && await newest.count(), 2), 'Escape closes it')
+    await page.evaluate(() => window.scrollTo(0, 1e6))
+    ok(await until(async () => !await newest.count(), 2), 'at the end of the page, where the log is, nothing floats')
 
     const plain = await page.context().newPage()          // a computer that cannot draw in 3D
     await plain.addInitScript(() => {

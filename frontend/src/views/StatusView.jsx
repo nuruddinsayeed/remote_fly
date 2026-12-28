@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDrone } from '../context/DroneContext'
 import Button from '../components/common/Button'
 import Icon from '../components/common/Icon'
 import Panel from '../components/common/Panel'
 import EmergencyLandButton from '../components/layout/EmergencyLandButton'
+import FloatingLog from '../components/mission/FloatingLog'
 import MissionLog from '../components/mission/MissionLog'
+import AtAGlance from '../components/status/AtAGlance'
 import FlightDisplay from '../components/status/FlightDisplay'
 import LiveDrone from '../components/status/LiveDrone'
 import SensorGrid from '../components/status/SensorGrid'
@@ -64,10 +66,13 @@ function Attitude ({ t }) {
       )}>
       <div className={s.stage}>
         <div className={s.view}>
-          <LiveDrone attitude={attitude} view={front} armed={!!t?.armed} dim={dim} />
-          {t?.armed ? <span className={`${s.badge} ${s.badgeArmed}`}><Icon name="fan" size={13} /> {tr('Armed')}</span>
-            : stale ? <span className={`${s.badge} ${s.badgeWarn}`}>{tr('{s} s old', { s: Math.round(age) })}</span>
-              : !has ? <span className={s.badge}>{t?.connected ? tr('Waiting for attitude') : tr('No drone')}</span> : null}
+          <div className={s.scene}>
+            <LiveDrone attitude={attitude} view={front} armed={!!t?.armed} dim={dim} />
+            {t?.armed ? <span className={`${s.badge} ${s.badgeArmed}`}><Icon name="fan" size={13} /> {tr('Armed')}</span>
+              : stale ? <span className={`${s.badge} ${s.badgeWarn}`}>{tr('{s} s old', { s: Math.round(age) })}</span>
+                : !has ? <span className={s.badge}>{t?.connected ? tr('Waiting for attitude') : tr('No drone')}</span> : null}
+          </div>
+          <AtAGlance t={t} dim={!t?.connected} />
         </div>
         <FlightDisplay attitude={attitude} dim={dim} speed={t?.speed?.ground_mps} climb={t?.speed?.vertical_mps}
           height={t?.altitude?.rangefinder_m ?? t?.altitude?.relative_m} />
@@ -78,6 +83,7 @@ function Attitude ({ t }) {
 
 export default function StatusView () {
   const { telemetry: t, wsUp } = useDrone()
+  const log = useRef(null)
   return (
     <div className={styles.status}>
       <div className={styles.stCol}>
@@ -88,8 +94,9 @@ export default function StatusView () {
       <div className={`${styles.stCol} ${styles.stSide}`} {...(__AUTOFLIGHT__ ? {} : { style: { minHeight: 'max-content' } })}>
         <div className={styles.elandBig}><EmergencyLandButton /></div>
         <VehicleInfo t={t} wsUp={wsUp} />
-        <div className={styles.stLog}><MissionLog /></div>
+        <div ref={log} className={styles.stLog}><MissionLog /></div>
       </div>
+      <FloatingLog of={log} />
     </div>
   )
 }

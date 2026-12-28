@@ -176,7 +176,7 @@ def main():
         same(name, method, path, body, forgive=forgive_page)
 
     print("a board on the link")
-    fcs = boards("--params", "420", "--drop", "7", "--clamp", "ATC_RAT_PIT_P=0.2", "--ignore", "FENCE_ALT_MAX",
+    fcs = boards("--params", "420", "--drop", "7", "--clamp", "ATC_RAT_PIT_P=0.2", "--ignore", "FENCE_ALT_MAX", "--gps=3,14,0.8",
                  "--logs", "41:30000,42:9000", "--log-drop", "0", "--burst", "60")
     check("both see it", wait_both("/api/telemetry", lambda t: t["connected"] and t["fc"]["board"], 20))
     same("telemetry", "GET", "/api/telemetry", forgive=forgive_live)
@@ -273,8 +273,10 @@ def main():
         p.send_signal(signal.SIGTERM)
         p.wait(5)
     time.sleep(5.2)                      # long enough to be taken for another one
-    boards("--prearm-fail", "PreArm: Throttle too high", "--mode", "RTL", "--params", "40")
+    boards("--prearm-fail", "PreArm: Throttle too high", "--mode", "RTL", "--params", "40", "--ekf=nan,0.6,0,0,0,0x400")
     wait_both("/api/telemetry", lambda t: t["state_known"] and t["mode"] == "RTL", 10)
+    check("an EKF that sends no numbers counts as bad", wait_both("/api/telemetry", lambda t: t["ekf"]["velocity"] == 1, 5))
+    same("and is told the same way", "GET", "/api/telemetry", forgive=lambda t: t["ekf"])
     check("both read the new board's table", wait_both("/api/params", lambda p: p["progress"]["status"] == "ready"
                                                        and len(p["params"]) == 41, 20))
     same("arm: refused, with the board's reason", "POST", "/api/arm")

@@ -53,6 +53,37 @@
   .src { display: none; }
 }
 
+/* ───────── floating over the page, while the log itself is out of sight */
+.floating {
+  position: fixed; right: 18px; bottom: calc(var(--bottombar-h) + 10px); z-index: 15;
+  width: min(480px, calc(100% - 36px));
+  border: 1px solid var(--line-2); border-radius: 12px;
+  box-shadow: var(--shadow);
+  animation: rise 0.18s ease-out;
+}
+@keyframes rise { from { transform: translateY(10px); opacity: 0; } }
+.newest {
+  display: flex; align-items: center; gap: 10px;
+  height: 40px; padding: 0 12px;
+  background: var(--panel-2); color: var(--text-3); text-align: left; cursor: pointer;
+}
+.newest svg { flex: none; }
+.newest .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up { transform: rotate(-90deg); }
+.whole { display: flex; height: min(440px, 62%); }
+.whole > section { flex: 1; min-width: 0; border: 0; border-radius: inherit; box-shadow: none; }
+.close {
+  display: grid; place-items: center; width: 32px; height: 32px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer;
+}
+.close:hover { color: var(--text); background: var(--panel-3); }
+.close svg { transform: rotate(90deg); }
+@media (max-width: 760px) { .floating { right: 10px; width: calc(100% - 20px); } }
+@media (max-height: 420px) {              /* a phone held sideways */
+  .newest { width: 300px; height: 34px; }
+  .whole { height: calc(100% - var(--topbar-h) - var(--bottombar-h) - 20px); }
+}
+
 /* the flight controller is not sending status messages at all: why, and
    where to fix it (see components/config/statustext.js) */
 .quiet {

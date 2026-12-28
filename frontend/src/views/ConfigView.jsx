@@ -29,7 +29,7 @@ import { trb } from '../i18n/backend'
 // its sensors read, what flies it, then tuning and the things that catch a
 // flight going wrong.
 const SECTIONS = [
-  { id: 'frame', label: 'Frame type', icon: 'drone', Body: FrameSection },
+  { id: 'frame', label: 'Frame type', icon: 'frame', Body: FrameSection },
   { id: 'ports', label: 'Ports', icon: 'link', Body: PortsSection },
   { id: 'accel', label: 'Accelerometer', icon: 'speed', Body: AccelSection },
   { id: 'compass', label: 'Compass', icon: 'compass', Body: CompassSection },

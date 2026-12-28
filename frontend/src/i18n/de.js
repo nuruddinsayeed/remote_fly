@@ -5,7 +5,7 @@ export default {
   // ── layout: arm switch
   "NO LINK": "KEIN LINK",
   "DISARMING…": "ENTSCHÄRFE…",
-  "ARMING…": "SCHARF SCHALTEN…",
+  "ARMING…": "SCHÄRFE…",
   "CONFIRM DISARM": "ENTSCHÄRFEN?",
   "CONFIRM ARM": "SCHARF?",
   "ARMED": "SCHARF",
@@ -196,6 +196,7 @@ export default {
   // ── common
   "About {what}": "Über {what}",
   "this field": "dieses Feld",
+  "Close": "Schließen",
   // ── flight: video, compass, telemetry
   "E": "O",
   "Heading {deg} degrees": "Kurs {deg} Grad",
@@ -244,6 +245,7 @@ export default {
   "No mode change or pre-arm message has arrived in {s} s, and none of the MAVLink option bits explain it. Check that the link is MAVLink 2 end to end.": "Seit {s} s ist kein Moduswechsel und keine Pre-Arm-Meldung angekommen, und keines der MAVLink-Optionsbits erklärt das. Prüfen, ob die Verbindung durchgehend MAVLink 2 ist.",
   "Checking which parameter is blocking them…": "Prüfe, welcher Parameter sie blockiert…",
   "No log lines yet.": "Noch keine Logzeilen.",
+  "Show the log": "Log anzeigen",
   // ── mission: progress
   "Idle": "Bereit",
   "Awaiting approval": "Wartet auf Freigabe",
@@ -366,6 +368,11 @@ export default {
   "Armed": "Scharf",
   "Waiting for attitude": "Warte auf Fluglage",
   "No drone": "Keine Drohne",
+  "Velocity": "Geschwindigkeit",
+  "Terrain": "Gelände",
+  "not ready": "nicht bereit",
+  "no position": "keine Position",
+  "doubtful": "fraglich",
   // ── logs: page
   "Flight controller logs": "Logs des Flugcontrollers",
   "Filter review": "Filterprüfung",

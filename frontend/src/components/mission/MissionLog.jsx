@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDrone } from '../../context/DroneContext'
 import Button from '../common/Button'
+import Icon from '../common/Icon'
 import Panel from '../common/Panel'
 import styles from './MissionLog.module.css'
 import { tr } from '../../i18n'
@@ -11,7 +12,8 @@ const FILTERS = [
   ...(__AUTOFLIGHT__ ? [['planner', 'Planner']] : []), ['safety', 'Safety'], ['fc', 'FC'],
 ]
 
-export default function MissionLog({ height }) {
+/** onClose: given when it floats over the page (FloatingLog.jsx). */
+export default function MissionLog({ height, onClose }) {
   const { logs, telemetry, notify } = useDrone()
   const [filter, setFilter] = useState('all')
   const [follow, setFollow] = useState(true)
@@ -51,7 +53,16 @@ export default function MissionLog({ height }) {
 
   return (
     <Panel title={tr('Logs')} icon="log" className={styles.panel} bodyClass={styles.body}
-      actions={<Button size="sm" variant="ghost" onClick={download}>{tr('Export')}</Button>}>
+      actions={(
+        <>
+          <Button size="sm" variant="ghost" onClick={download}>{tr('Export')}</Button>
+          {onClose && (
+            <button type="button" className={styles.close} onClick={onClose} aria-label={tr('Close')} title={tr('Close')}>
+              <Icon name="chevron" size={18} />
+            </button>
+          )}
+        </>
+      )}>
       <div className={styles.toolbar}>
         <div className={styles.filters} role="tablist">
           {FILTERS.map(([id, label]) => (

@@ -35,7 +35,7 @@ run 3 cable    "--reboot-s 2 --drop 0"   RF_BOOT_S=1.2
 run 4 twoports ""                        RF_PORTS=2
 run 5 relay    "--reboot-s 2 --drop 0"   RF_BOOT_S=1.2 RF_RELAY=1
 run 6 layout   "--mode GUIDED_NOGPS"     RF_PLUGGED=1
-run 9 status   "--armed --alt 2 --pose=20,-10,90,3.2,-0.6" RF_PLUGGED=1
+run 9 status   "--armed --alt 2 --pose=20,-10,90,3.2,-0.6 --battery=13.1,11 --gps=3,14,0.8 --ekf=0.12,1.6,0.55,0.21,0.03" RF_PLUGGED=1
 run 10 loading "--params 600 --drop 0 --burst 6"
 for name in radio site; do        # these two start their own of everything
   if [ -n "$ONLY" ] && [ "$ONLY" != $name ]; then continue; fi

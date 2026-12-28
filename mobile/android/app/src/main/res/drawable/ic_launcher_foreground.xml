@@ -1,14 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The drawing of the logo; the original is frontend/src/components/common/Logo.jsx. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M54,54 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0"
-        android:strokeWidth="7"
-        android:strokeColor="#ff8a1f" />
+        android:pathData="M25.5,44H48M60,44h22.5"
+        android:strokeColor="#d3ebfb"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.8" />
     <path
-        android:fillColor="#3dd6f5"
-        android:pathData="M54,54 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+        android:pathData="M54,47.5v-7"
+        android:strokeColor="#ffffff"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M51.2,39h5.6M37,51h34"
+        android:strokeColor="#ffffff"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+    <path
+        android:pathData="M37,45.5v4.7M71,45.5v4.7"
+        android:strokeColor="#ffffff"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.8" />
+    <path
+        android:pathData="M47.3,56l-5.8,14.8M60.7,56l5.8,14.8"
+        android:strokeColor="#ffffff"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:pathData="M36.6,71.3h9.8M61.6,71.3h9.8"
+        android:strokeColor="#ffffff"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M47.5,45.8h13q2.8,0 3.3,2.7l0.9,4.5q0.5,3.6 -3,3.6H46.3q-3.5,0 -3,-3.6l0.9,-4.5q0.5,-2.7 3.3,-2.7z" />
+    <path
+        android:fillColor="#ffffff"
+        android:fillType="evenOdd"
+        android:pathData="M49,58.1h10v4a5,5 0 0,1 -10,0zM54,60a2.3,2.3 0 1,0 0,4.6a2.3,2.3 0 0,0 0,-4.6z" />
 </vector>

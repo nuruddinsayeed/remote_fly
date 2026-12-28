@@ -1,6 +1,6 @@
 # RemoteFly Mission Control
 
-![version](https://img.shields.io/badge/version-1.4.0-2D89CC)
+![version](https://img.shields.io/badge/version-1.4.1-2D89CC)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-555)](CHANGELOG.md)
 [![Android app](https://img.shields.io/badge/Android_app-download-2D89CC)](https://github.com/nuruddinsayeed/remote_fly/releases/latest)
 
@@ -9,7 +9,7 @@ A web dashboard for flying and setting up an ArduPilot drone with the
 spoken), a local LLM turns it into a plan, you review and approve it, and then
 watch the flight with live FPV video, telemetry and logs.
 
-![The Status tab: the drone's live attitude, sensors, battery, link and logs](docs/status.png)
+![The Status tab: the drone's live attitude, flight mode, battery, GPS, EKF, sensors and logs](docs/status.png)
 
 [![Watch the demo video](https://img.youtube.com/vi/ula6TBf8P14/hqdefault.jpg)](https://youtu.be/ula6TBf8P14)
 
@@ -39,9 +39,9 @@ have the radio.
 - **Missions with camera.** Find a person, a drone, a chair and more, and land
   1.5 m away. Ready-made plans, no LLM; you approve them like any plan.
 - **The drone at a glance.** A live 3D view of how the drone is sitting or
-  flying, a flight display with horizon, speed, height and heading, which of
-  its sensors are fitted and healthy, battery, radio link, GPS and the log, on
-  one screen.
+  flying, with flight mode, battery, GPS and EKF right below it, a flight
+  display with horizon, speed, height and heading, which of its sensors are
+  fitted and healthy, the radio link and the log, on one screen.
 - **Safety first.** An **Emergency Land** button is on every screen, plus an
   arm/disarm switch and a reboot button for the flight controller.
 - **Set up the flight controller.** Frame type, motor test and direction,

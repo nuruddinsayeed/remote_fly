@@ -4,6 +4,29 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.4.1] - 2026-12-28
+
+Added
+
+- **Status** tab, right below the drone: the flight mode, the battery's
+  voltage, the number of satellites, and five bars for how well the EKF gets
+  on with its measurements: velocity, position, height, compass and terrain.
+  Short and green is good, long and red is bad. In both versions and on every
+  screen.
+- **Status** tab on a phone, a tablet or in a small window: while the log is
+  out of sight, its newest line floats at the bottom. A tap opens the whole
+  log there.
+
+Changed
+
+- A new logo, a drone on its landing legs: on the phone's home screen, in the
+  top bar, on the website and on the browser's tab.
+
+Fixed
+
+- On a phone the top bar was too wide while it asked whether to arm or disarm.
+- German: some buttons still said "Close".
+
 ## [1.4.0] - 2026-12-27
 
 Added

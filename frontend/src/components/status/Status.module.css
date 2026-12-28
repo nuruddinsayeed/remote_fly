@@ -4,19 +4,44 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, min(39%, 450px));
   gap: 14px;
-  height: clamp(250px, 46vh, 440px);
+  /* on a tablet held sideways it all ends above the floating log line */
+  height: clamp(220px, min(46vh, 100svh - 280px), 440px);
 }
-.view, .display { position: relative; min-width: 0; min-height: 0; }
+.view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.scene, .display { position: relative; min-width: 0; min-height: 0; }
+.scene { flex: 1; }
 .display { border-radius: 14px; overflow: hidden; background: var(--panel-3); }
-.drone { position: absolute; inset: -16px -14px -16px -16px; }      /* it goes to the edges of the panel */
+.drone { position: absolute; inset: -16px -14px 0 -16px; }          /* it goes to the edges of the panel */
 .drone canvas, .display > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .plain { position: absolute; inset: 8px 0 6px; }                      /* the simple drawing, which keeps its shape in there */
 .dim { opacity: 0.45; filter: saturate(0.3); }
 @container (max-width: 560px) {
   .stage { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .view { height: clamp(230px, 38vh, 340px); }
+  .view { height: clamp(250px, 41vh, 370px); }
   .display { height: clamp(300px, 46vh, 400px); }
 }
+/* below the drone: one line where there is room for it, two on a phone */
+.glance {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px 24px;
+  padding: 9px 14px; border-radius: 12px;
+  background: var(--bg-2); border: 1px solid var(--line);
+}
+.r_ok { --tone: var(--ok); }
+.r_warn { --tone: var(--warn); }
+.r_bad { --tone: var(--danger); }
+.readings { flex: 1 1 auto; min-width: 0; max-width: 100%; display: flex; justify-content: space-between; gap: 16px; }
+.readings > span { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
+.readings b { font-weight: 700; }
+.readings small { margin-left: -3px; font-size: 12px; color: var(--text-3); }
+.readings svg { flex: none; color: var(--tone, var(--text-3)); }
+.readings .mode { min-width: 0; }
+.mode b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ekf { flex: 2 1 230px; display: flex; align-items: center; gap: 8px; }
+.ekf > b { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--tone, var(--text-3)); }
+.ekf > span { flex: 1; min-width: 0; font-size: 10px; line-height: 10px; letter-spacing: 0.06em; color: var(--text-3); text-align: center; }
+.ekf i { display: block; height: 4px; border-radius: 2px; }
+.ekf > span > i { margin: 3px 0 4px; background: var(--line-2); overflow: hidden; }
+.ekf i > i { background: var(--tone); transition: width 0.4s; }
 .badge {
   position: absolute; left: 0; top: 0;
   display: inline-flex; align-items: center; gap: 6px;
@@ -28,6 +53,7 @@
 .badgeWarn { background: var(--warn-soft); color: var(--warn-text); border-color: rgba(251, 191, 36, 0.45); }
 .front { display: inline-flex; align-items: center; gap: 6px; }
 .offset { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+@container (max-width: 400px) { .offset { display: none; } }
 .iconBtn {
   width: 28px; height: 28px; display: grid; place-items: center;
   border-radius: 8px; border: 1px solid var(--line-2);
