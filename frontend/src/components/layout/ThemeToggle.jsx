@@ -17,7 +17,7 @@ export default function ThemeToggle () {
       onClick={() => applyTheme(other)}
       title={tr('Switch to {other} theme', { other: tr(other) })}
       aria-label={tr('Switch to {other} theme', { other: tr(other) })}>
-      <Icon name={theme === 'light' ? 'moon' : 'sun'} size={17} />
+      <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} strokeWidth={2.2} />
     </button>
   )
 }

@@ -219,7 +219,7 @@ without a graphics card gets.
 The version without a backend has a drive of its own, and the ones above run
 against it as well:
 
-    bash browser/run_web.sh              # 296 connecting, the pages, a cable
+    bash browser/run_web.sh              # 297 connecting, the pages, a cable
                                          #     that is pulled, two ports,
                                          #     Bluetooth, the line that shows
                                          #     the parameters loading, a

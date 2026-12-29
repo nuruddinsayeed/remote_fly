@@ -62,20 +62,26 @@
 }
 
 /* reboot sits beside the arm switch: a parameter marked REBOOT does
-   nothing until the board restarts, so the restart has to be to hand */
-.arm { flex: none; display: flex; align-items: center; gap: 8px; }
+   nothing until the board restarts, so the restart has to be to hand.
+   The buttons look like one row: all of them are --h high, and those with words
+   --w wide. These sizes are set here and nowhere else. */
+.arm { --h: 42px; --w: 154px; --round: 12px; --words: 13.5px; flex: none; display: flex; align-items: center; gap: 8px; }
 
 /* The rest has fixed widths, and gives way in steps, the buttons with it:
-   testtools/browser/web.js looks for anything that gets cut off. Connect keeps
-   its words to the end, it is the button to find. */
+   testtools/browser/web.js looks for anything that gets cut off or is uneven.
+   Connect keeps its words to the end, it is the button to find. */
 @media (max-width: 1720px) {
   .brandText span { display: none; }              /* "Mission Control" */
   .tab { padding: 0 10px; }
+  .arm { --w: 132px; --words: 13px; }             /* one line of words from here on */
 }
 @media (max-width: 1560px) {
   .brandText { display: none; }                   /* the logo alone (its tooltip names the app) */
-  .bar { gap: 14px; }
+  .bar { gap: 12px; }
   :global(html[lang="de"]) .tab { padding: 0 8px; }                /* Konfigurieren, Parameter */
+}
+@media (min-width: 1201px) and (max-width: 1560px) {
+  .arm { --w: 118px; --words: 12.5px; gap: 6px; } /* or the readings would have no room beside the tabs */
 }
 @media (max-width: 1200px) {
   .tabs { display: none; }                        /* the bottom bar takes over: tabs + LAND */
@@ -84,11 +90,14 @@
   .bar { gap: 10px; padding: 0 12px; }
 }
 @media (max-width: 560px) {
-  .arm { gap: 5px; }
+  .arm { --h: 40px; --round: 10px; gap: 5px; }
 }
 @media (max-width: 430px) {
   .bar { gap: 6px; padding: 0 8px; }
   .arm { gap: 3px; }
+}
+@media (max-width: 380px) {
+  .arm { --h: 36px; --words: 12.5px; }
 }
 @media (max-width: 350px) {
   .brand { display: none; }

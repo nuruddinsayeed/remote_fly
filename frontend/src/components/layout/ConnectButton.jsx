@@ -91,7 +91,7 @@ export default function ConnectButton() {
         aria-haspopup="dialog" aria-expanded={open}
         title={sim ? tr('The backend is running the simulator.') : tr('Choose how the dashboard reaches the drone')}>
         <Icon name={transport === 'browser' || transport === 'serial' ? 'usb' : transport === 'udp' ? 'radio' : 'plug'}
-          size={20} strokeWidth={2.2} />
+          size={18} strokeWidth={2.2} />
         <span className={styles.text}>
           <strong>{label}</strong>
           <small>{sub}</small>

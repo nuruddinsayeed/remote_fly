@@ -4,6 +4,18 @@ All notable changes to RemoteFly Mission Control. Versions follow
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 New sections are started by `scripts/release.sh`.
 
+## [1.5.1] - 2026-12-29
+
+Changed
+
+- Top bar: all buttons have the same height, on every screen. On a computer
+  Connect and Reboot are also equally wide.
+
+Fixed
+
+- The restart button stays amber under the mouse while it waits for the second
+  click.
+
 ## [1.5.0] - 2026-12-29
 
 Added

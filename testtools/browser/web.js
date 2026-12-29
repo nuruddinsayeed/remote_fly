@@ -753,10 +753,11 @@ const PARTS = {
   // the top bar, for the longest flight mode, in both languages
   async layout () {
     /** The widths, from a small phone to a large monitor, at which something in
-        the top bar is cut off, and at which Connect is not its biggest button.
-        With a button to click: while it asks for the second click. */
+        the top bar is cut off, and at which its buttons are not like one row: all
+        equally high, none wider than Connect, and Reboot as wide as that wherever
+        it has words. With a button to click: while it asks for the second click. */
     const sweep = async (asker) => {
-      const cut = [], small = []
+      const cut = [], uneven = []
       let words = ''
       const measure = () => page.evaluate(() => {
         const header = document.querySelector('header')
@@ -769,15 +770,19 @@ const PARTS = {
           return r.width && r.top < row.bottom + 2 && (r.left < row.left - 1 || r.right > row.right + 1 || r.bottom > row.bottom + 1)
         }
         const asks = header.querySelector('[data-asking] strong')
-        const connect = box(header.querySelector('button[aria-haspopup="dialog"]'))
-        const others = [...header.querySelectorAll('button:not([aria-haspopup="dialog"])')]
-          .filter((e) => e.offsetWidth && !e.closest('nav')).map(box)
+        const buttons = [...header.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.closest('nav, [role="dialog"]'))
+        const [, connect, reboot, arm] = buttons, { width, height } = box(connect)
+        const crammed = (e) => [...e.querySelectorAll('svg, strong, small')].map(box)
+          .some((r) => r.width > 1.5 && (r.left < box(e).left + 3 || r.right > box(e).right - 3))
+        const differs = (a, b) => Math.abs(a - b) > 0.5
         return {
           cut: kids.some((e) => e.scrollWidth > e.clientWidth + 1)
             || kids.slice(1).some((e, i) => box(e).left < box(kids[i]).right - 1)
             || [...header.querySelectorAll('[class*="_live_"] > *, [class*="_fc_"] > *')].some(inPart)
+            || [connect, reboot, arm].some(crammed)
             || document.documentElement.scrollWidth > window.innerWidth,
-          small: !others.length || others.some((r) => r.height > connect.height || r.width * r.height >= connect.width * connect.height),
+          uneven: connect.getAttribute('aria-haspopup') !== 'dialog' || buttons.some((e) => differs(box(e).height, height))
+            || (window.innerWidth > 960 && differs(box(reboot).width, width)) || (!asks && buttons.some((e) => box(e).width > width + 0.5)),
           asks: asks && (asks.offsetWidth ? asks.innerText : ''),
         }
       })
@@ -791,9 +796,9 @@ const PARTS = {
         }
         if (asker) words = bad.asks || words
         if (bad.cut || bad.asks === '') cut.push(w)
-        if (bad.small) small.push(w)
+        if (bad.uneven) uneven.push(w)
       }
-      return { cut, small, words }
+      return { cut, uneven, words }
     }
     for (const lang of ['de', 'en']) {
       for (const there of [true, false]) {
@@ -802,18 +807,48 @@ const PARTS = {
         await page.waitForTimeout(1500)
         await page.locator('header nav button', { hasText: 'Logs' }).click()      // without the 3D drone it is much faster
         const linked = /ARMED|SCHARF/.test(await bar())
-        const { cut, small } = await sweep()
+        const { cut, uneven } = await sweep()
         const when = `(${lang}, ${there ? 'a drone' : 'no drone'})`
         ok(linked === there && !cut.length, `nothing in the top bar is cut off ${when}`, `${linked} ${cut.join(' ')}`)
-        ok(!small.length, `and Connect is its biggest button ${when}`, small.join(' '))
+        ok(!uneven.length, `and its buttons are like one row ${when}`, uneven.join(' '))
         if (lang === 'en' || !there) continue
         for (const [asker, what] of [['title^="Flugcontroller neu starten"', 'BESTÄTIGEN'], ['aria-pressed', 'SCHARF?']]) {
           const asking = await sweep(page.locator(`header button[${asker}]`))
-          ok(asking.words === what && !asking.cut.length, `nor while a button asks: ${what}`, `${asking.words} ${asking.cut.join(' ')}`)
+          ok(asking.words === what && !asking.cut.length && !asking.uneven.length, `nor while a button asks: ${what}`,
+            `${asking.words} cut ${asking.cut.join(' ')} uneven ${asking.uneven.join(' ')}`)
           await until(async () => !await page.locator('header [data-asking]').count(), 6)
         }
       }
     }
+    // words that are only there for a moment, the longest of them put in by hand
+    const long = []
+    for (const w of [961, 1201, 1561, 1721]) {
+      await page.setViewportSize({ width: w, height: 900 })
+      long.push(...await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), all = [...document.querySelectorAll('header button')]
+        const connect = all.find((e) => e.getAttribute('aria-haspopup') === 'dialog'), reboot = all[all.indexOf(connect) + 1]
+        const names = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((r) => r.selectorText).join(' ')
+        /** The class a button has while it is busy: _busy_<file>_<line>. */
+        const busy = (e) => names.match(new RegExp(`_busy_${e.className.match(/_btn_(\w+?)_/)[1]}_\\d+`))[0]
+        return [
+          [connect, 'BLUETOOTH', 'warte auf Drohne'],
+          [connect, 'CONNECTING', 'please wait', busy(connect)],
+          [reboot, 'NEUSTART…', 'warte auf das Board', busy(reboot)],
+          [reboot, 'REBOOTING', 'waiting for the board', busy(reboot)],
+        ].filter(([button, word, below, state]) => {
+          button.querySelector('strong').textContent = word
+          button.querySelector('small').textContent = below
+          button.classList.toggle(state, true)
+          const { left, right } = box(button)
+          const crammed = [...button.querySelectorAll('svg, strong, small')].map(box)
+            .some((r) => r.width && (r.left < left + 3 || r.right > right - 3))
+          button.classList.toggle(state, false)
+          return crammed
+        }).map(([, word]) => `${word} at ${window.innerWidth} px`)
+      }))
+    }
+    ok(!long.length, 'the longest words fit into their buttons', long.join(', '))
+    await page.reload()
     await cable('plug'); await up()
     await tab('Params'); await tableLoaded()
     const cut = []

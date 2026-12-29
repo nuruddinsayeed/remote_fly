@@ -56,7 +56,7 @@ export default function ArmButton() {
     <button type="button" onClick={click} disabled={!known || locked || busy}
       className={`${styles.btn} ${tone}`} aria-pressed={armed} aria-busy={busy} title={title}
       data-asking={confirm || busy || undefined}>
-      <span className={styles.icon}><Icon name={known ? 'power' : 'nolink'} size={17} strokeWidth={2.4} /></span>
+      <span className={styles.icon}><Icon name={known ? 'power' : 'nolink'} size={18} strokeWidth={2.4} /></span>
       <span className={styles.text}>
         <strong>{label}</strong>
         {sub && <small>{sub}</small>}

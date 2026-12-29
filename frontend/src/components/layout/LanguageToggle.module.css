@@ -2,7 +2,7 @@
    another control competing with the arm switch beside it. */
 .btn {
   display: grid; place-items: center;
-  width: 34px; height: 42px; flex: none;
+  width: 34px; height: var(--h); flex: none;
   padding: 0; border: 0; background: transparent;
   cursor: pointer;
 }

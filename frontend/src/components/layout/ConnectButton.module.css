@@ -1,11 +1,12 @@
-/* Nothing works without a connection, so this is the biggest button of the bar
-   at every width. testtools/browser/web.js measures it against the others. */
+/* As high as the other buttons of the bar and as wide as Reboot: the sizes are
+   in TopBar.module.css. Without a drone it is the one with colour, and on a
+   phone, where the others have no room for words, it keeps its own. */
 .wrap { position: relative; flex: none; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  height: 50px; min-width: 178px; padding: 0 18px;
-  border-radius: 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: var(--w); height: var(--h); padding: 0;
+  border-radius: var(--round);
   border: 1.5px solid var(--line-2);
   background: var(--panel-2);
   color: var(--text-2);
@@ -18,8 +19,8 @@
 .btn:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
 
 .text { display: flex; flex-direction: column; line-height: 1.15; }
-.text strong { font-size: 15.5px; font-weight: 800; letter-spacing: 0.06em; }
-.text small { font-size: 11.5px; color: var(--text-3); letter-spacing: 0.02em; }
+.text strong { font-size: var(--words); font-weight: 800; letter-spacing: 0.05em; }
+.text small { font-size: 11px; color: var(--text-3); letter-spacing: 0.02em; }
 
 /* connected: the live colour; waiting: amber; nothing: the accent, asking to be clicked */
 .on { border-color: rgba(var(--live-rgb), 0.45); color: var(--live); }
@@ -73,17 +74,19 @@ button.opt:hover:not(:disabled) { background: var(--panel-3); border-color: var(
 /* like the reboot button it gives up its sub-label, but never its words */
 @media (max-width: 1720px) {
   .text small { display: none; }
-  .btn { height: 46px; min-width: 150px; padding: 0 14px; }
+}
+@media (min-width: 1201px) and (max-width: 1560px) {
+  .btn { gap: 6px; }
+  .busy svg { display: none; }                       /* CONNECTING */
 }
 @media (max-width: 560px) {
-  .btn { height: 44px; min-width: 110px; padding: 0 10px; gap: 6px; }
-  .text strong { font-size: 13.5px; letter-spacing: 0.03em; }
+  .btn { width: auto; min-width: 110px; padding: 0 10px; gap: 6px; }
+  .text strong { letter-spacing: 0.03em; }
 }
-/* While another button asks for a second click its words need the room: on
-   phones, and where the tabs just fit into the bar. */
-@media (max-width: 640px), (min-width: 1201px) and (max-width: 1300px) {
+/* while another button asks for a second click, its words need the room */
+@media (max-width: 640px) {
   :global(header:has([data-asking])) .text { display: none; }
-  :global(header:has([data-asking])) .btn { min-width: 0; }
+  :global(header:has([data-asking])) .btn { width: var(--h); min-width: 0; padding: 0; }
 }
 @media (max-width: 430px) {
   .btn { min-width: 100px; padding: 0 8px; }

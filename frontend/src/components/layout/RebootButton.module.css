@@ -1,12 +1,15 @@
 /* Sits beside the arm switch, deliberately quieter than it: restarting the
-   board is routine after a parameter change, arming is not. */
+   board is routine after a parameter change, arming is not. The sizes are in
+   TopBar.module.css. */
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  height: 42px;
-  padding: 0 14px;
-  border-radius: 12px;
+  width: var(--w);
+  height: var(--h);
+  padding: 0;
+  border-radius: var(--round);
   border: 1.5px solid var(--line-2);
   background: var(--panel-2);
   color: var(--text-2);
@@ -16,12 +19,12 @@
   white-space: nowrap;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.btn:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.btn:hover:not(:disabled, .confirm) { background: var(--panel-3); color: var(--text); }
 .btn:disabled { cursor: not-allowed; opacity: 0.45; }
 .btn:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
 
 .text { display: flex; flex-direction: column; line-height: 1.15; }
-.text strong { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.text strong { font-size: var(--words); font-weight: 800; letter-spacing: 0.05em; }
 .text small { font-size: 11px; color: var(--text-3); letter-spacing: 0.02em; }
 
 .confirm {
@@ -37,14 +40,18 @@
 /* the sub-label is the first thing to go when the bar narrows */
 @media (max-width: 1720px) {
   .text small { display: none; }
-  .btn { height: 38px; }
 }
-/* then the words, except while it asks (the tabs are still in the bar down to 1200px) */
-@media (max-width: 1560px) {
+@media (min-width: 1201px) and (max-width: 1560px) {
+  .btn { gap: 6px; }
+  .confirm svg, .busy svg { display: none; }         /* its longest words */
+}
+/* on tablets and phones the words as well, except while it asks */
+@media (max-width: 960px) {
+  .btn { width: var(--h); }
   .btn:not(.confirm) .text, .confirm svg { display: none; }
-  .btn { padding: 0 10px; }
+  .confirm { width: auto; padding: 0 12px; }
 }
 @media (max-width: 560px) {
-  .btn { height: 36px; padding: 0 8px; border-radius: 10px; }
-  .confirm .text strong { font-size: 12.5px; letter-spacing: 0.03em; }
+  .confirm { padding: 0 9px; }
+  .confirm .text strong { letter-spacing: 0.03em; }
 }

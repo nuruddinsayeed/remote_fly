@@ -90,7 +90,7 @@ export default function RebootButton() {
   return (
     <button type="button" onClick={click} disabled={disabled} title={title} data-asking={confirm || undefined}
       className={`${styles.btn} ${confirm ? styles.confirm : ''} ${phase ? styles.busy : ''}`}>
-      <Icon name="refresh" size={16} strokeWidth={2.2} />
+      <Icon name="refresh" size={18} strokeWidth={2.2} />
       <span className={styles.text}>
         <strong>{label}</strong>
         <small>{sub}</small>

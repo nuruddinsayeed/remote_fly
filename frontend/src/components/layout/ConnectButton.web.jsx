@@ -175,7 +175,7 @@ export default function ConnectButton () {
       <button type="button" className={`${styles.btn} ${styles[tone]} ${bluetooth ? styles.long : ''}`}
         onClick={() => { setError(null); setPage(null); setOpen((v) => !v) }} disabled={flashing}
         aria-haspopup="dialog" aria-expanded={open} title={tr('Connect the drone by radio, Bluetooth or USB')}>
-        <Icon name={usb ? 'usb' : radio ? 'radio' : bluetooth ? 'bluetooth' : 'plug'} size={20} strokeWidth={2.2} />
+        <Icon name={usb ? 'usb' : radio ? 'radio' : bluetooth ? 'bluetooth' : 'plug'} size={18} strokeWidth={2.2} />
         <span className={styles.text}>
           <strong>{label}</strong>
           <small>{sub}</small>
